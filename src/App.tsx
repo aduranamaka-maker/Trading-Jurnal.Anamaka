@@ -434,10 +434,11 @@ export default function App() {
         onSave={handleCreateJournal}
       />
 
-      {/* Interactive Candle Replay Foundation Modal */}
+      {/* Interactive Candle Replay Engine Modal */}
       <ReplayModal
         isOpen={!!replayTrade}
         trade={replayTrade}
+        userId={currentUser?.id || 'demo_local'}
         onClose={() => setReplayTrade(null)}
       />
 

@@ -18,7 +18,11 @@ import {
   KeyRound,
   Trash2,
   Lock,
+  Download,
+  Activity,
+  Radio,
   ExternalLink,
+  Code,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SupabaseTradeRepository, MT5ConnectionRecord } from '../services/supabaseTradeRepository';
@@ -47,12 +51,12 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
   const [copiedToken, setCopiedToken] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  // Revoke state
-  const [revokingConnectionId, setRevokingConnectionId] = useState<string | null>(null);
+  // Revoke / delete state
+  const [deletingConnectionId, setDeletingConnectionId] = useState<string | null>(null);
 
-  const ingestEndpointUrl = isConfigured && import.meta.env.VITE_SUPABASE_URL
-    ? `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mt5-ingest`
-    : 'https://your-project.supabase.co/functions/v1/mt5-ingest';
+  // The live Supabase edge function ingestion endpoint
+  const configuredBaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://zodviluhritleedbqmmw.supabase.co';
+  const ingestEndpointUrl = `${configuredBaseUrl}/functions/v1/mt5-ingest`;
 
   useEffect(() => {
     if (isConfigured && supabase) {
@@ -88,7 +92,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       try {
         const repo = new SupabaseTradeRepository(supabase);
         const connection = await repo.createMt5Connection(newAccountLabel, newBrokerServer);
-        // Generate initial ingest token
+        // Generate initial ingest token (SHA-256 hashed on server)
         const { plaintextToken } = await repo.generateMt5Token(connection.id, `${newAccountLabel} EA Token`);
         setRevealedToken(plaintextToken);
         setIsAddConnectionOpen(false);
@@ -117,6 +121,23 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
     }
   };
 
+  const handleDeleteConnection = async () => {
+    if (!deletingConnectionId) return;
+
+    if (isConfigured && supabase && currentUser) {
+      try {
+        const repo = new SupabaseTradeRepository(supabase);
+        await repo.deleteMt5Connection(deletingConnectionId);
+        await loadConnections(currentUser.id);
+      } catch (err: any) {
+        console.error('Failed to delete connection:', err);
+      }
+    } else {
+      setConnections(connections.filter((c) => c.id !== deletingConnectionId));
+    }
+    setDeletingConnectionId(null);
+  };
+
   const copyToClipboard = (text: string, isToken: boolean) => {
     navigator.clipboard?.writeText(text);
     if (isToken) {
@@ -128,90 +149,160 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
     }
   };
 
+  /**
+   * Genuine Health State Evaluator:
+   * Requires actual recent heartbeat within 5 minutes. Never marks as healthy purely from record presence.
+   */
+  const getConnectionHealth = (conn: MT5ConnectionRecord) => {
+    if (!conn.lastHeartbeatAt && !conn.lastSyncAt) {
+      return {
+        label: 'Awaiting First Sync',
+        badgeClass: 'bg-slate-800 text-slate-400 border-slate-700',
+        detail: 'Terminal not yet transmitting events',
+        isHealthy: false,
+      };
+    }
+
+    const lastTime = new Date(conn.lastHeartbeatAt || conn.lastSyncAt!).getTime();
+    const ageMinutes = (Date.now() - lastTime) / (1000 * 60);
+
+    if (ageMinutes <= 5) {
+      return {
+        label: 'Connected & Active',
+        badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+        detail: `Heartbeat received ${Math.round(ageMinutes)}m ago`,
+        isHealthy: true,
+      };
+    } else {
+      return {
+        label: 'Connection Stale',
+        badgeClass: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+        detail: `Last heartbeat ${Math.round(ageMinutes)}m ago`,
+        isHealthy: false,
+      };
+    }
+  };
+
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150 max-w-5xl">
-      {/* Top Banner: Status Header */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              <Unplug className="h-6 w-6" />
+      {/* SECTION 1: PROMINENT CONNECT METATRADER 5 BANNER */}
+      <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900/90 via-[#0B0F17] to-slate-900/70 p-6 sm:p-7 relative overflow-hidden">
+        <div className="flex flex-wrap items-start justify-between gap-5 relative z-10">
+          <div className="flex items-start gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-inner">
+              <Cable className="h-7 w-7" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-slate-100">
-                  MetaTrader 5 (MT5) Desktop Connector
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  Status: Not Connected
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-xl font-bold text-slate-100">
+                  Connect MetaTrader 5 (MT5) Desktop
+                </h1>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  Stage 3 Real Ingestion Protocol
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-1">
-                {isConfigured && currentUser
-                  ? `Authenticated as ${currentUser.email} · Supabase Cloud Ingestion Active`
-                  : 'Stage 2 Ingestion Protocol · Running in Local Demo Mode'}
+              <p className="text-xs sm:text-sm text-slate-400 max-w-2xl leading-relaxed">
+                Stream live trade transactions, chart screenshots, and M1/M5/M15 historical candle datasets directly from your MT5 terminal using the custom MQL5 Expert Advisor. Zero lookahead bias, durable offline event queue, and encrypted per-terminal tokens.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {!currentUser && isConfigured && onOpenAuthModal && (
-              <button
-                onClick={onOpenAuthModal}
-                className="px-3.5 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors"
-              >
-                Sign In to Cloud
-              </button>
-            )}
-            <span className="text-xs font-mono px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400">
-              Environment:{' '}
-              <strong className={isConfigured ? 'text-emerald-400' : 'text-cyan-400'}>
-                {isConfigured ? 'Supabase Configured' : 'Demo Prototype'}
-              </strong>
+          {/* Download EA Action Button */}
+          <div className="flex flex-col sm:items-end gap-2 shrink-0">
+            <a
+              href="/TradeJournalConnector.mq5"
+              download="TradeJournalConnector.mq5"
+              className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-lg hover:shadow-emerald-900/30"
+            >
+              <Download className="h-4 w-4" />
+              <span>Download MT5 Expert Advisor</span>
+            </a>
+            <span className="text-[11px] font-mono text-slate-400">
+              Source file: <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.00 · ~23 KB)
             </span>
           </div>
         </div>
 
-        {/* Sync Telemetry Diagnostics strip */}
+        {/* Cloud Ingestion Environment Diagnostics */}
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80 font-mono text-xs">
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Active Terminals</span>
-            <span className="text-slate-300 font-semibold">{connections.length} registered</span>
-          </div>
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Last Heartbeat</span>
-            <span className="text-slate-500">
-              {connections[0]?.lastHeartbeatAt
-                ? new Date(connections[0].lastHeartbeatAt).toLocaleTimeString()
-                : 'Awaiting first event'}
+            <span className="text-[10px] text-slate-500 block uppercase">Ingestion Target</span>
+            <span className="text-slate-300 font-semibold truncate block">
+              {configuredBaseUrl.replace('https://', '')}
             </span>
           </div>
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Ingestion Queue</span>
-            <span className="text-slate-300 font-semibold">Durable Local Queue</span>
+            <span className="text-[10px] text-slate-500 block uppercase">Environment State</span>
+            <span className={isConfigured ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+              {isConfigured ? 'Supabase Project Active' : 'Local Demo Fallback'}
+            </span>
           </div>
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Ingest Endpoint</span>
-            <span className="text-emerald-400">HTTPS Ready</span>
+            <span className="text-[10px] text-slate-500 block uppercase">Active Terminals</span>
+            <span className="text-slate-200 font-semibold">{connections.length} registered</span>
+          </div>
+          <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
+            <span className="text-[10px] text-slate-500 block uppercase">Account Session</span>
+            <span className="text-slate-300 truncate block">
+              {currentUser ? currentUser.email : 'Local Demo Session'}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Connection Management & Token Provisioning */}
+      {/* SECTION 2: WEB REQUEST CONFIGURATION */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+            <Terminal className="h-4 w-4 text-cyan-400" />
+            MetaTrader 5 WebRequest Permission URL
+          </h3>
+          <span className="text-[11px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+            Required for HTTPS HTTP WebRequest
+          </span>
+        </div>
+        <p className="text-xs text-slate-400 leading-relaxed">
+          MT5 requires you to whitelist the exact HTTPS endpoint before any EA can make external HTTP requests. In MetaTrader 5, open <strong className="text-slate-200">Tools → Options → Expert Advisors</strong>, check <strong className="text-slate-200">"Allow WebRequest for listed URL"</strong>, and add this exact URL:
+        </p>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            readOnly
+            value={ingestEndpointUrl}
+            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-400 focus:outline-none"
+          />
+          <button
+            onClick={() => copyToClipboard(ingestEndpointUrl, false)}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors text-xs font-semibold shrink-0"
+          >
+            {copiedUrl ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copiedUrl ? 'Copied!' : 'Copy URL'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* SECTION 3: REGISTERED MT5 TERMINALS & TOKENS */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-emerald-400" />
               Registered MT5 Terminals & Ingest Credentials
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Each terminal uses a dedicated hashed token. Tokens are never stored in plaintext on the server.
+              Unique per-connection SHA-256 hashed credentials. Never share your secret ingest token.
             </p>
           </div>
           <button
-            onClick={() => setIsAddConnectionOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+            onClick={() => {
+              if (!currentUser && isConfigured && onOpenAuthModal) {
+                onOpenAuthModal();
+              } else {
+                setIsAddConnectionOpen(true);
+              }
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Register MT5 Terminal</span>
@@ -220,135 +311,97 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
 
         {/* Connections List */}
         {connections.length === 0 ? (
-          <div className="p-6 text-center text-slate-500 rounded-xl border border-dashed border-slate-800">
-            <Unplug className="h-8 w-8 mx-auto mb-2 text-slate-600" />
-            <p className="text-xs text-slate-400">No MT5 desktop connections registered yet.</p>
-            <p className="text-[11px] text-slate-500 mt-1">
-              Click "Register MT5 Terminal" to generate an ingest token for your EA.
+          <div className="p-8 text-center text-slate-500 rounded-xl border border-dashed border-slate-800 space-y-2">
+            <Unplug className="h-8 w-8 mx-auto text-slate-600" />
+            <p className="text-xs text-slate-300 font-medium">No MT5 desktop connections registered yet.</p>
+            <p className="text-[11px] text-slate-500 max-w-md mx-auto">
+              Click "Register MT5 Terminal" above to generate a unique ingest token, then configure it in your MT5 Expert Advisor.
             </p>
           </div>
         ) : (
           <div className="space-y-3">
-            {connections.map((conn) => (
-              <div
-                key={conn.id}
-                className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-slate-800 bg-slate-950/70"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-xs text-slate-200">
-                      {conn.accountLabel}
-                    </span>
-                    <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded ${
-                        conn.status === 'CONNECTED'
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                          : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                      }`}
-                    >
-                      {conn.status}
-                    </span>
+            {connections.map((conn) => {
+              const health = getConnectionHealth(conn);
+              return (
+                <div
+                  key={conn.id}
+                  className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-slate-800 bg-slate-950/70"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-bold text-xs text-slate-200">
+                        {conn.accountLabel}
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded border ${health.badgeClass}`}
+                      >
+                        {health.label}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span>Server: {conn.brokerServer || 'Auto-detecting'}</span>
+                      {conn.mt5AccountNumber && <span>· Account #{conn.mt5AccountNumber}</span>}
+                      <span>· {health.detail}</span>
+                    </div>
                   </div>
-                  <div className="mt-1 text-[11px] font-mono text-slate-400 space-x-2">
-                    <span>Server: {conn.brokerServer || 'Auto-detecting'}</span>
-                    {conn.mt5AccountNumber && <span>· Account #{conn.mt5AccountNumber}</span>}
-                    <span>· Created: {new Date(conn.createdAt).toLocaleDateString()}</span>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-mono text-slate-500">
-                    {conn.lastSyncAt ? `Last Sync: ${new Date(conn.lastSyncAt).toLocaleTimeString()}` : 'No events yet'}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setDeletingConnectionId(conn.id)}
+                      className="p-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-400 hover:text-rose-400 hover:border-rose-500/30 transition-colors"
+                      title="Revoke and delete connection"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Target Ingest WebRequest Endpoint Card */}
+      {/* SECTION 4: COMPLETE 12-STEP INSTALLATION GUIDE */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-          <Terminal className="h-4 w-4 text-cyan-400" />
-          MT5 Terminal WebRequest Configuration
-        </h3>
-        <p className="text-xs text-slate-400 leading-relaxed">
-          In your MetaTrader 5 desktop terminal, open <strong className="text-slate-200">Tools → Options → Expert Advisors</strong>, check <strong className="text-slate-200">Allow WebRequest for listed URL</strong>, and add this exact HTTPS URL:
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+            <FileCode className="h-4 w-4 text-purple-400" />
+            Complete MT5 Expert Advisor Setup Guide (12 Steps)
+          </h3>
+          <span className="text-[10px] font-mono text-slate-400">MetaEditor Compiler Required</span>
+        </div>
+        <p className="text-xs text-slate-400">
+          Follow these sequential steps to install the MQL5 Expert Advisor into your MetaTrader 5 terminal:
         </p>
 
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            readOnly
-            value={ingestEndpointUrl}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-300 focus:outline-none"
-          />
-          <button
-            onClick={() => copyToClipboard(ingestEndpointUrl, false)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors text-xs shrink-0"
-          >
-            {copiedUrl ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copiedUrl ? 'Copied' : 'Copy URL'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Step-by-Step Installation Guide for MQL5 EA */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-          <FileCode className="h-4 w-4 text-purple-400" />
-          MQL5 Expert Advisor Installation Steps
-        </h3>
-
-        <div className="space-y-3 text-xs text-slate-300">
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400 font-mono font-bold text-[10px]">
-              1
-            </span>
-            <div>
-              <strong className="text-slate-100">Locate Source File:</strong>
-              <p className="text-slate-400 mt-0.5">
-                Copy <code className="text-emerald-300 bg-slate-900 px-1 py-0.5 rounded">mt5/TradeJournalConnector.mq5</code> from this project into your MT5 terminal directory: <code className="text-slate-400 bg-slate-900 px-1 py-0.5 rounded">MQL5\Experts\</code>.
-              </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          {[
+            { step: 1, title: 'Download the EA source', desc: 'Click "Download MT5 Expert Advisor" to get TradeJournalConnector.mq5' },
+            { step: 2, title: 'Open MetaTrader 5', desc: 'Launch your MT5 desktop terminal on Windows or VPS.' },
+            { step: 3, title: 'Open Data Folder', desc: 'In MT5 top menu, click File > Open Data Folder.' },
+            { step: 4, title: 'Open Experts Directory', desc: 'Navigate inside the opened folder to MQL5 > Experts.' },
+            { step: 5, title: 'Copy the EA Source File', desc: 'Paste TradeJournalConnector.mq5 into the MQL5\\Experts folder.' },
+            { step: 6, title: 'Compile in MetaEditor', desc: 'Press F4 to open MetaEditor, open the file, and press F7 (Compile). Verify 0 errors.' },
+            { step: 7, title: 'Refresh Navigator in MT5', desc: 'Return to MT5, right-click Navigator > Expert Advisors, and select Refresh.' },
+            { step: 8, title: 'Attach EA to Chart', desc: 'Drag TradeJournalConnector onto any active chart window.' },
+            { step: 9, title: 'Enable Algo Trading', desc: 'Click the "Algo Trading" button on the MT5 top toolbar to green/active.' },
+            { step: 10, title: 'Allow WebRequest URL', desc: 'In Tools > Options > Expert Advisors, check Allow WebRequest and add the HTTPS URL above.' },
+            { step: 11, title: 'Configure EA Inputs', desc: 'Paste your secret InpIngestToken into the EA Inputs tab and confirm endpoint matches.' },
+            { step: 12, title: 'Verify Connection Status', desc: 'Return to this page to see the live heartbeat and your incoming synced trades.' },
+          ].map((item) => (
+            <div
+              key={item.step}
+              className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800/80"
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400 font-mono font-bold text-[10px]">
+                {item.step}
+              </span>
+              <div>
+                <strong className="text-slate-200 block text-xs">{item.title}</strong>
+                <p className="text-slate-400 text-[11px] mt-0.5 leading-relaxed">{item.desc}</p>
+              </div>
             </div>
-          </div>
-
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-400 font-mono font-bold text-[10px]">
-              2
-            </span>
-            <div>
-              <strong className="text-slate-100">Compile in MetaEditor:</strong>
-              <p className="text-slate-400 mt-0.5">
-                Open MetaEditor (press F4 in MT5), open <code className="text-slate-300">TradeJournalConnector.mq5</code>, and click <strong className="text-slate-200">Compile (F7)</strong>. Verify 0 errors.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/10 text-cyan-400 font-mono font-bold text-[10px]">
-              3
-            </span>
-            <div>
-              <strong className="text-slate-100">Attach to Chart & Enter Parameters:</strong>
-              <p className="text-slate-400 mt-0.5">
-                Drag the EA onto any chart. In the Inputs tab, paste your <code className="text-slate-300">InpIngestToken</code> and confirm the <code className="text-slate-300">InpApiEndpoint</code> matches the URL above.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-purple-500/10 text-purple-400 font-mono font-bold text-[10px]">
-              4
-            </span>
-            <div>
-              <strong className="text-slate-100">Durable Offline Queue:</strong>
-              <p className="text-slate-400 mt-0.5">
-                The EA persists events to <code className="text-slate-300">MQL5\Files\TradeJournal_EventQueue.txt</code> until the server acknowledges them with an HTTP 200 receipt, preventing lost trades.
-              </p>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
@@ -427,7 +480,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               </h3>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Copy this token now and paste it into the <code className="text-emerald-300">InpIngestToken</code> parameter of your MT5 EA. For security, only the SHA-256 hash is stored and this plaintext token will not be displayed again.
+              Copy this token now and paste it into the <code className="text-emerald-300">InpIngestToken</code> parameter of your MT5 EA. For security, only the SHA-256 hash is stored on the server and this plaintext token will not be displayed again.
             </p>
 
             <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
@@ -454,6 +507,17 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Revocation Confirmation Dialog */}
+      <ConfirmationModal
+        isOpen={!!deletingConnectionId}
+        title="Revoke MT5 Connection"
+        message="Are you sure you want to revoke this MT5 connection? The EA will no longer be able to transmit trades with its existing token."
+        confirmLabel="Revoke Connection"
+        isDestructive={true}
+        onConfirm={handleDeleteConnection}
+        onCancel={() => setDeletingConnectionId(null)}
+      />
     </div>
   );
 };

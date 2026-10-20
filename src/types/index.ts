@@ -215,3 +215,29 @@ export interface DayPerformance {
   netPnl: number;
   trades: Trade[];
 }
+
+export type ReplayTimeframe = 'M1' | 'M5' | 'M15';
+export type ReplayPlaybackSpeed = '0.25x' | '0.5x' | '1x' | '2x' | '5x' | '10x';
+
+export interface CandleBar {
+  time: number; // Unix timestamp in seconds (candle OPEN time)
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  isClosed?: boolean;
+}
+
+export interface ReplayDataset {
+  id: string;
+  userId?: string;
+  symbol: string;
+  timeframe: ReplayTimeframe;
+  startTime: number; // in seconds
+  endTime: number; // in seconds
+  bars: CandleBar[];
+  source: 'MT5_CLOUD' | 'INDEXED_DB' | 'DEMO_SEED';
+  cachedAt?: string;
+}
+

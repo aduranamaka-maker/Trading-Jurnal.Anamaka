@@ -28,12 +28,34 @@ interface MT5EventPayload {
   screenshot_name?: string;
 }
 
-interface IngestBatchRequest {
-  account_label: string;
-  account_number: string;
+interface IngestCandleBar {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+interface IngestRequestPayload {
+  action?: "event_batch" | "candle_batch" | "screenshot_upload";
+  account_label?: string;
+  account_number?: string | number;
   broker_server?: string;
   terminal_build?: number;
-  events: MT5EventPayload[];
+  // For event_batch
+  events?: MT5EventPayload[];
+  // For candle_batch
+  position_ticket?: string | number;
+  symbol?: string;
+  timeframe?: "M1" | "M5" | "M15" | "H1" | "D1";
+  bar_count?: number;
+  bars?: IngestCandleBar[];
+  // For screenshot_upload
+  screenshot_type?: "ENTRY" | "EXIT" | "ANALYSIS";
+  filename?: string;
+  image_base64?: string;
+  timestamp?: number | string;
 }
 
 serve(async (req) => {
@@ -99,8 +121,37 @@ serve(async (req) => {
     );
   }
 
+  // Explicitly reject if non-null token expiration has passed
+  if (tokenRecord.expires_at) {
+    const expiresAtMs = new Date(tokenRecord.expires_at).getTime();
+    if (!isNaN(expiresAtMs) && expiresAtMs <= Date.now()) {
+      return new Response(
+        JSON.stringify({
+          error: "Unauthorized. Ingest token has expired.",
+          expired_at: tokenRecord.expires_at,
+        }),
+        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+  }
+
   const userId = tokenRecord.user_id;
   const connectionId = tokenRecord.connection_id;
+
+  // Verify connection belongs to user
+  const { data: connectionRecord, error: connErr } = await supabase
+    .from("mt5_connections")
+    .select("id, user_id")
+    .eq("id", connectionId)
+    .eq("user_id", userId)
+    .single();
+
+  if (connErr || !connectionRecord) {
+    return new Response(
+      JSON.stringify({ error: "Unauthorized. Connection record does not match authenticated token owner." }),
+      { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
 
   // Update token last_used_at timestamp
   await supabase
@@ -109,7 +160,7 @@ serve(async (req) => {
     .eq("id", tokenRecord.id);
 
   // 2. Parse & Validate Payload Body
-  let payload: IngestBatchRequest;
+  let payload: IngestRequestPayload;
   try {
     payload = await req.json();
   } catch (_e) {
@@ -119,19 +170,12 @@ serve(async (req) => {
     );
   }
 
-  if (!payload.events || !Array.isArray(payload.events)) {
-    return new Response(
-      JSON.stringify({ error: "Payload must contain an 'events' array." }),
-      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  }
-
   // Update connection heartbeat & terminal metadata
   await supabase
     .from("mt5_connections")
     .update({
       status: "CONNECTED",
-      mt5_account_number: payload.account_number || null,
+      mt5_account_number: payload.account_number ? String(payload.account_number) : null,
       broker_server: payload.broker_server || null,
       terminal_build: payload.terminal_build || null,
       last_sync_at: new Date().toISOString(),
@@ -140,6 +184,190 @@ serve(async (req) => {
     })
     .eq("id", connectionId)
     .eq("user_id", userId);
+
+  // ROUTE A: HISTORICAL CANDLE BATCH INGESTION
+  if (payload.action === "candle_batch" && payload.bars) {
+    if (!payload.symbol || !payload.timeframe || !Array.isArray(payload.bars)) {
+      return new Response(
+        JSON.stringify({ error: "candle_batch payload must include 'symbol', 'timeframe', and 'bars' array." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const validTimeframes = ["M1", "M5", "M15", "H1", "D1"];
+    if (!validTimeframes.includes(payload.timeframe)) {
+      return new Response(
+        JSON.stringify({ error: `Invalid timeframe '${payload.timeframe}'. Supported: ${validTimeframes.join(", ")}.` }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Validate OHLC mathematical consistency for every candle
+    const validRows = [];
+    let minTime = Infinity;
+    let maxTime = -Infinity;
+
+    for (const bar of payload.bars) {
+      if (typeof bar.time !== "number" || bar.time <= 0) continue;
+      if (bar.open <= 0 || bar.close <= 0) continue;
+      if (bar.high < bar.low || bar.high < bar.open || bar.high < bar.close) continue;
+      if (bar.low > bar.open || bar.low > bar.close) continue;
+
+      const barDate = new Date(bar.time * 1000).toISOString();
+      if (bar.time < minTime) minTime = bar.time;
+      if (bar.time > maxTime) maxTime = bar.time;
+
+      validRows.push({
+        connection_id: connectionId,
+        user_id: userId,
+        symbol: payload.symbol.toUpperCase().trim(),
+        timeframe: payload.timeframe,
+        bar_time: barDate,
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        close: bar.close,
+        tick_volume: bar.volume || 0,
+      });
+    }
+
+    if (validRows.length > 0) {
+      // Upsert candle bars into database
+      const { error: upsertErr } = await supabase
+        .from("mt5_candle_bars")
+        .upsert(validRows, { onConflict: "connection_id, symbol, timeframe, bar_time" });
+
+      if (upsertErr) {
+        return new Response(
+          JSON.stringify({ error: "Failed to persist candle bars", details: upsertErr.message }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // Update dataset metadata
+      if (minTime !== Infinity && maxTime !== -Infinity) {
+        await supabase
+          .from("mt5_candle_datasets")
+          .upsert(
+            {
+              connection_id: connectionId,
+              user_id: userId,
+              symbol: payload.symbol.toUpperCase().trim(),
+              timeframe: payload.timeframe,
+              start_time: new Date(minTime * 1000).toISOString(),
+              end_time: new Date(maxTime * 1000).toISOString(),
+              bar_count: validRows.length,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "connection_id, symbol, timeframe" }
+          );
+      }
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        action: "candle_batch",
+        symbol: payload.symbol,
+        timeframe: payload.timeframe,
+        bars_stored: validRows.length,
+        timestamp: new Date().toISOString(),
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  // ROUTE B: SCREENSHOT BINARY UPLOAD
+  if (payload.action === "screenshot_upload" && payload.image_base64) {
+    if (!payload.symbol || !payload.position_ticket) {
+      return new Response(
+        JSON.stringify({ error: "screenshot_upload requires 'symbol' and 'position_ticket'." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Decode base64 image data
+    let imageBytes: Uint8Array;
+    try {
+      const binaryString = atob(payload.image_base64);
+      imageBytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) {
+        imageBytes[i] = binaryString.charCodeAt(i);
+      }
+    } catch (_err) {
+      return new Response(
+        JSON.stringify({ error: "Failed to decode base64 image data." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Find corresponding trade
+    const positionTicket = String(payload.position_ticket);
+    const { data: matchedTrades } = await supabase
+      .from("trades")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("mt5_ticket", positionTicket)
+      .limit(1);
+
+    const tradeId = matchedTrades && matchedTrades.length > 0 ? matchedTrades[0].id : null;
+    const cleanFilename = (payload.filename || `screenshot_${Date.now()}.png`).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const storagePath = `${userId}/${tradeId || "unmatched"}/${Date.now()}_${cleanFilename}`;
+
+    // Upload to private Supabase Storage
+    const { error: storageErr } = await supabase.storage
+      .from("trade-screenshots")
+      .upload(storagePath, imageBytes, {
+        contentType: "image/png",
+        upsert: false,
+      });
+
+    if (storageErr) {
+      return new Response(
+        JSON.stringify({ error: "Storage upload failed", details: storageErr.message }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Record screenshot metadata in database if trade is matched
+    if (tradeId) {
+      await supabase.from("trade_screenshots").insert({
+        user_id: userId,
+        trade_id: tradeId,
+        storage_path: storagePath,
+        screenshot_type: payload.screenshot_type || "ENTRY",
+        timeframe: "M5",
+        caption: `MT5 Auto Capture: ${cleanFilename}`,
+      });
+    }
+
+    return new Response(
+      JSON.stringify({
+        success: true,
+        action: "screenshot_upload",
+        storage_path: storagePath,
+        trade_id: tradeId,
+        timestamp: new Date().toISOString(),
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  // ROUTE C: TRADE EVENT BATCH INGESTION (Default)
+  if (!payload.events || !Array.isArray(payload.events)) {
+    return new Response(
+      JSON.stringify({ error: "Payload must contain an 'events' array or specify valid action." }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  // Limit maximum batch size
+  if (payload.events.length > 100) {
+    return new Response(
+      JSON.stringify({ error: "Batch size exceeds maximum limit of 100 events per request." }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
 
   // Find or create default journal for this user to associate incoming MT5 trades
   let journalId: string;
@@ -159,8 +387,8 @@ serve(async (req) => {
       .from("journals")
       .insert({
         user_id: userId,
-        name: payload.account_label || `MT5 Account #${payload.account_number}`,
-        account_label: `MT5 #${payload.account_number}`,
+        name: payload.account_label || `MT5 Account #${payload.account_number || "Default"}`,
+        account_label: `MT5 #${payload.account_number || "Default"}`,
         currency: "USD",
         initial_balance: 100000.0,
         current_balance: 100000.0,
@@ -171,7 +399,7 @@ serve(async (req) => {
     journalId = newJournal?.id || "";
   }
 
-  // 3. Process Events with Idempotency & Reconciliation
+  // Process Events with Idempotency & Reconciliation
   const processedEventKeys: string[] = [];
   const duplicateSkippedKeys: string[] = [];
 
@@ -209,7 +437,7 @@ serve(async (req) => {
       const existingTrade = matchedTrades[0];
       tradeId = existingTrade.id;
 
-      // Update trade based on transaction event
+      // Update trade based on transaction event without touching user reviews or notes
       if (ev.event_type === "SL_MODIFIED" || ev.event_type === "TP_MODIFIED") {
         await supabase
           .from("trades")
@@ -268,7 +496,7 @@ serve(async (req) => {
           gross_pnl: ev.profit || 0,
           net_pnl: (ev.profit || 0) + (ev.commission || 0) + (ev.swap || 0),
           mt5_ticket: positionTicket,
-          mt5_account: String(payload.account_number),
+          mt5_account: String(payload.account_number || ""),
           broker_server: payload.broker_server || null,
           source: "MT5_EA",
         })
@@ -284,7 +512,7 @@ serve(async (req) => {
           trade_id: tradeId,
           is_complete: false,
           strategy: "MT5 Automated Ingest",
-          entry_rationale: `Executed via MT5 Terminal #${payload.account_number}`,
+          entry_rationale: `Executed via MT5 Terminal #${payload.account_number || "Default"}`,
         });
       }
     }
@@ -323,6 +551,7 @@ serve(async (req) => {
   return new Response(
     JSON.stringify({
       success: true,
+      action: "event_batch",
       connection_id: connectionId,
       processed_events: processedEventKeys,
       duplicate_skipped: duplicateSkippedKeys,

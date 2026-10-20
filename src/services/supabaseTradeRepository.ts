@@ -574,6 +574,18 @@ export class SupabaseTradeRepository implements ITradeRepository {
     };
   }
 
+  async deleteMt5Connection(connectionId: string): Promise<boolean> {
+    const userId = await this.getUserId();
+    const { error } = await this.client
+      .from('mt5_connections')
+      .delete()
+      .eq('id', connectionId)
+      .eq('user_id', userId);
+
+    if (error) throw new Error(`Failed to delete connection: ${error.message}`);
+    return true;
+  }
+
   async generateMt5Token(connectionId: string, name: string = 'MT5 EA Token'): Promise<{ plaintextToken: string; tokenRecord: MT5IngestTokenRecord }> {
     const userId = await this.getUserId();
     // Generate high-entropy 32-byte cryptographically random token

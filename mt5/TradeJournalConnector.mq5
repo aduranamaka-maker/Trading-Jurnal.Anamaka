@@ -1,31 +1,38 @@
 //+------------------------------------------------------------------+
 //|                                       TradeJournalConnector.mq5  |
 //|                   TradeJournal - Professional Trading Analytics  |
-//|                            https://github.com/TradeJournal       |
+//|                            https://tradejournal.io               |
 //+------------------------------------------------------------------+
 #property copyright "TradeJournal Platform"
 #property link      "https://tradejournal.io"
-#property version   "2.00"
-#property description "Automated trade event streamer and chart screenshot publisher for MT5."
-#property description "Durable offline event queue, idempotent transaction delivery, and zero password transmission."
+#property version   "3.00"
+#property description "Automated trade event streamer, historical candle synchronizer, and chart screenshot publisher for MT5."
+#property description "Durable offline event queue, idempotent transaction delivery, zero password transmission, and native CopyRates candle export."
 
 //--- INPUT PARAMETERS
 input group "=== Cloud Ingestion Endpoint ==="
-input string   InpApiEndpoint       = "https://your-project.supabase.co/functions/v1/mt5-ingest"; // WebRequest Allowed Ingest URL
-input string   InpIngestToken       = ""; // Secret Ingest Token (tj_live_ea_...)
-input string   InpAccountLabel      = "Apex Prop 100k"; // Human-readable Account Label
+input string   InpApiEndpoint       = "https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest"; // WebRequest Allowed Ingest URL
+input string   InpIngestToken       = ""; // Secret Ingest Token (tj_live_ea_...) - Keep Private!
+input string   InpAccountLabel      = "MT5 Live Account"; // Human-readable Account Label
 
-input group "=== Capture & Synchronization Settings ==="
-input bool     InpCaptureScreenshots = true;  // Capture Chart Screenshot on Entry/Exit
+input group "=== Historical Replay Candle Settings ==="
+input bool     InpSyncHistoryBars   = true;  // Sync M1, M5, M15 historical candles for Replay
+input int      InpContextBarsBefore = 100;   // Number of historical bars before trade entry
+input int      InpMaxBarsPerBatch   = 300;   // Maximum bars per candle batch upload
+
+input group "=== Chart Screenshot Settings ==="
+input bool     InpCaptureScreenshots = true;  // Capture Chart Screenshot on Entry and Exit
 input int      InpScreenshotWidth   = 1920;  // Screenshot Width (pixels)
 input int      InpScreenshotHeight  = 1080;  // Screenshot Height (pixels)
+
+input group "=== Synchronization & Retry Settings ==="
 input int      InpRetryIntervalSec  = 15;    // Retry Interval on Network Error (seconds)
-input int      InpMaxBatchSize      = 10;    // Maximum Events per HTTP Dispatch
+input int      InpMaxBatchSize      = 15;    // Maximum Events per HTTP Dispatch
 input bool     InpVerboseLogging    = true;  // Print Detailed Diagnostic Logs
 
 //--- CONSTANTS & FILE STORAGE
 #define QUEUE_FILENAME "TradeJournal_EventQueue.txt"
-#define HTTP_TIMEOUT_MS 8000
+#define HTTP_TIMEOUT_MS 10000
 
 //--- EVENT STRUCTURE
 struct TradeJournalEvent
@@ -62,14 +69,14 @@ int OnInit()
    g_accountNumber = AccountInfoInteger(ACCOUNT_LOGIN);
    g_brokerServer  = AccountInfoString(ACCOUNT_SERVER);
 
-   Print("------------------------------------------------------------------");
-   Print("TradeJournalConnector EA Initializing...");
+   Print("==================================================================");
+   Print("TradeJournalConnector EA v3.00 Initializing...");
    Print("Account: ", g_accountNumber, " | Server: ", g_brokerServer);
 
    // Validation of configuration
-   if(StringLen(InpIngestToken) < 12 || InpIngestToken == "YOUR_TOKEN_HERE")
+   if(StringLen(InpIngestToken) < 16 || InpIngestToken == "YOUR_TOKEN_HERE")
    {
-      Print("WARNING: Valid InpIngestToken not provided. EA will log locally but cannot sync to cloud.");
+      Print("WARNING: Valid InpIngestToken not provided. EA will queue events locally but cannot sync to cloud.");
       Print("Please generate a token in TradeJournal -> Connections -> MT5 Desktop Connector.");
       g_isConfigured = false;
    }
@@ -81,7 +88,7 @@ int OnInit()
 
    Print("Durable queue file: MQL5\\Files\\", QUEUE_FILENAME);
    Print("CRITICAL: Ensure '", InpApiEndpoint, "' is added to MT5 Tools -> Options -> Expert Advisors -> Allow WebRequest.");
-   Print("------------------------------------------------------------------");
+   Print("==================================================================");
 
    // Dispatch any pending events stored in queue from previous session
    EventSetTimer(InpRetryIntervalSec);
@@ -188,8 +195,14 @@ void HandleDealAdd(const ulong dealTicket)
    {
       ev.eventType = "POSITION_FILLED";
       if(InpCaptureScreenshots)
-         ev.screenshotName = CaptureChartScreenshot("ENTRY", posId, sym);
+         ev.screenshotName = CaptureAndUploadChartScreenshot("ENTRY", posId, sym);
       Print("Recorded ENTRY deal: Ticket #", dealTicket, " | Pos #", posId, " | ", sym, " | Vol: ", vol);
+
+      // Trigger historical candle synchronization for M1, M5, M15
+      if(InpSyncHistoryBars)
+      {
+         SyncTradeHistoricalCandles(sym, time, posId);
+      }
    }
    else if(dealEntry == DEAL_ENTRY_OUT)
    {
@@ -204,8 +217,14 @@ void HandleDealAdd(const ulong dealTicket)
       {
          ev.eventType = "POSITION_CLOSED";
          if(InpCaptureScreenshots)
-            ev.screenshotName = CaptureChartScreenshot("EXIT", posId, sym);
+            ev.screenshotName = CaptureAndUploadChartScreenshot("EXIT", posId, sym);
          Print("Recorded FULL CLOSE deal: Ticket #", dealTicket, " | Pos #", posId, " | Profit: $", profit);
+
+         // Sync closing candles covering the full trade life cycle
+         if(InpSyncHistoryBars)
+         {
+            SyncTradeHistoricalCandles(sym, time, posId);
+         }
       }
    }
    else
@@ -251,18 +270,183 @@ void HandleOrderUpdate(const ulong orderTicket)
 }
 
 //+------------------------------------------------------------------+
-//| Capture MT5 Native Chart Screenshot                              |
+//| Capture & Upload Chart Screenshot                                |
 //+------------------------------------------------------------------+
-string CaptureChartScreenshot(string tag, long positionId, string symbol)
+string CaptureAndUploadChartScreenshot(string tag, long positionId, string symbol)
 {
    string filename = StringFormat("TJ_%s_%s_%d_%d.png", symbol, tag, positionId, (long)TimeCurrent());
    if(ChartScreenShot(0, filename, InpScreenshotWidth, InpScreenshotHeight, ALIGN_RIGHT))
    {
       if(InpVerboseLogging)
          Print("Captured chart screenshot: MQL5\\Files\\", filename);
+
+      // Upload binary image in base64 format to edge ingestion endpoint
+      UploadScreenshotFile(filename, tag, positionId, symbol);
       return filename;
    }
    return "";
+}
+
+//+------------------------------------------------------------------+
+//| Upload Screenshot Image to Supabase Cloud Ingestion               |
+//+------------------------------------------------------------------+
+bool UploadScreenshotFile(string filename, string tag, long positionId, string symbol)
+{
+   if(!g_isConfigured) return false;
+
+   int fileHandle = FileOpen(filename, FILE_READ|FILE_BIN);
+   if(fileHandle == INVALID_HANDLE)
+   {
+      if(InpVerboseLogging)
+         Print("Cannot open screenshot file for reading: ", filename);
+      return false;
+   }
+
+   ulong fileSize = FileSize(fileHandle);
+   if(fileSize == 0 || fileSize > 10 * 1024 * 1024) // 10MB limit
+   {
+      FileClose(fileHandle);
+      return false;
+   }
+
+   uchar fileBytes[];
+   ArrayResize(fileBytes, (int)fileSize);
+   FileReadArray(fileHandle, fileBytes, 0, (int)fileSize);
+   FileClose(fileHandle);
+
+   // Encode image bytes to Base64
+   uchar base64Bytes[];
+   uchar key[] = {0};
+   if(CryptEncode(CRYPT_BASE64, fileBytes, key, base64Bytes) <= 0)
+   {
+      Print("Base64 screenshot encoding failed for ", filename);
+      return false;
+   }
+
+   string base64Str = CharArrayToString(base64Bytes, 0, WHOLE_ARRAY, CP_UTF8);
+
+   // Construct screenshot upload JSON payload
+   string json = "{\n";
+   json += "  \"action\": \"screenshot_upload\",\n";
+   json += StringFormat("  \"account_number\": \"%d\",\n", g_accountNumber);
+   json += StringFormat("  \"position_ticket\": \"%d\",\n", positionId);
+   json += StringFormat("  \"symbol\": \"%s\",\n", symbol);
+   json += StringFormat("  \"screenshot_type\": \"%s\",\n", tag);
+   json += StringFormat("  \"filename\": \"%s\",\n", filename);
+   json += StringFormat("  \"timestamp\": %d,\n", (long)TimeCurrent());
+   json += StringFormat("  \"image_base64\": \"%s\"\n", base64Str);
+   json += "}";
+
+   string headers = "Content-Type: application/json\r\n" +
+                    "Authorization: Bearer " + InpIngestToken + "\r\n";
+
+   char postData[];
+   char resultData[];
+   string resultHeaders;
+   StringToCharArray(json, postData, 0, WHOLE_ARRAY, CP_UTF8);
+   ArrayResize(postData, ArraySize(postData) - 1);
+
+   ResetLastError();
+   int res = WebRequest("POST", InpApiEndpoint, headers, HTTP_TIMEOUT_MS, postData, resultData, resultHeaders);
+   if(res == 200 || res == 201)
+   {
+      if(InpVerboseLogging)
+         Print("Screenshot upload succeeded for ", filename);
+      return true;
+   }
+   else
+   {
+      Print("Screenshot upload failed. HTTP code: ", res, " | Error: ", GetLastError());
+      return false;
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Retrieve and Sync Historical Candles for M1, M5, M15 Timeframes   |
+//+------------------------------------------------------------------+
+void SyncTradeHistoricalCandles(string symbol, datetime tradeTime, long positionId)
+{
+   if(!g_isConfigured || !InpSyncHistoryBars) return;
+
+   // Synchronize for M1, M5, and M15 timeframes
+   UploadTimeframeBars(symbol, PERIOD_M1,  "M1",  tradeTime, positionId);
+   UploadTimeframeBars(symbol, PERIOD_M5,  "M5",  tradeTime, positionId);
+   UploadTimeframeBars(symbol, PERIOD_M15, "M15", tradeTime, positionId);
+}
+
+//+------------------------------------------------------------------+
+//| Extract Bounded Rates and Dispatch Batch to Cloud                |
+//+------------------------------------------------------------------+
+bool UploadTimeframeBars(string symbol, ENUM_TIMEFRAMES period, string tfLabel, datetime targetTime, long positionId)
+{
+   // Determine bar index for targetTime
+   int barShift = iBarShift(symbol, period, targetTime, false);
+   if(barShift < 0) barShift = 0;
+
+   int startShift = barShift + InpContextBarsBefore;
+   int barsToCopy = MathMin(InpMaxBarsPerBatch, startShift + 50);
+
+   MqlRates rates[];
+   ArraySetAsSeries(rates, true);
+
+   int copied = CopyRates(symbol, period, 0, barsToCopy, rates);
+   if(copied <= 0)
+   {
+      if(InpVerboseLogging)
+         Print("CopyRates returned no bars for ", symbol, " ", tfLabel, ". Error: ", GetLastError());
+      return false;
+   }
+
+   // Format JSON candle batch
+   string json = "{\n";
+   json += "  \"action\": \"candle_batch\",\n";
+   json += StringFormat("  \"account_number\": \"%d\",\n", g_accountNumber);
+   json += StringFormat("  \"position_ticket\": \"%d\",\n", positionId);
+   json += StringFormat("  \"symbol\": \"%s\",\n", symbol);
+   json += StringFormat("  \"timeframe\": \"%s\",\n", tfLabel);
+   json += StringFormat("  \"bar_count\": %d,\n", copied);
+   json += "  \"bars\": [\n";
+
+   // Traverse in chronological order (from oldest to newest)
+   for(int i = copied - 1; i >= 0; i--)
+   {
+      json += "    {\n";
+      json += StringFormat("      \"time\": %d,\n", (long)rates[i].time);
+      json += StringFormat("      \"open\": %.5f,\n", rates[i].open);
+      json += StringFormat("      \"high\": %.5f,\n", rates[i].high);
+      json += StringFormat("      \"low\": %.5f,\n", rates[i].low);
+      json += StringFormat("      \"close\": %.5f,\n", rates[i].close);
+      json += StringFormat("      \"volume\": %d\n", (long)rates[i].tick_volume);
+      json += "    }";
+      if(i > 0) json += ",";
+      json += "\n";
+   }
+
+   json += "  ]\n";
+   json += "}";
+
+   string headers = "Content-Type: application/json\r\n" +
+                    "Authorization: Bearer " + InpIngestToken + "\r\n";
+
+   char postData[];
+   char resultData[];
+   string resultHeaders;
+   StringToCharArray(json, postData, 0, WHOLE_ARRAY, CP_UTF8);
+   ArrayResize(postData, ArraySize(postData) - 1);
+
+   ResetLastError();
+   int res = WebRequest("POST", InpApiEndpoint, headers, HTTP_TIMEOUT_MS, postData, resultData, resultHeaders);
+   if(res == 200 || res == 201)
+   {
+      if(InpVerboseLogging)
+         Print("Synced ", copied, " historical ", tfLabel, " bars for ", symbol);
+      return true;
+   }
+   else
+   {
+      Print("Failed to sync ", tfLabel, " candles. HTTP: ", res, " | Error: ", GetLastError());
+      return false;
+   }
 }
 
 //+------------------------------------------------------------------+
@@ -380,6 +564,7 @@ void ProcessDurableQueue()
 string BuildBatchJson(const string &lines[], int count)
 {
    string json = "{\n";
+   json += "  \"action\": \"event_batch\",\n";
    json += StringFormat("  \"account_label\": \"%s\",\n", InpAccountLabel);
    json += StringFormat("  \"account_number\": \"%d\",\n", g_accountNumber);
    json += StringFormat("  \"broker_server\": \"%s\",\n", g_brokerServer);

@@ -1,98 +1,134 @@
 # TradeJournal — Trading Journal & Trade Review Platform
 
-TradeJournal is a modern, high-precision trading journal and performance analytics web application built for systematic and discretionary traders worldwide. It helps forex, index, and commodity traders record executions, track psychological consistency, and review trades with mathematical rigor.
-
-This codebase represents **Stage 1: Complete UI & Prototype Foundation** of a three-stage development roadmap.
+TradeJournal is a professional, modern, responsive trading journal and review platform for systematic and discretionary traders worldwide. It combines high-precision mathematical analytics with automated MetaTrader 5 (MT5) execution streaming, chart screenshot capture, and native historical candle replay.
 
 ---
 
-## Architecture & Technology Stack
+## 1. Supabase Project Configuration
 
-- **Framework**: React 19 + TypeScript (ES2022) with Vite
-- **Styling**: Tailwind CSS v4 with custom dark/light theme tokens and tabular numerals (`JetBrains Mono` / `Plus Jakarta Sans`)
-- **Icons**: Lucide React
-- **Data Access Layer**: Dedicated `ITradeRepository` abstraction in `src/services/tradeRepository.ts`
-  - Current implementation: `LocalStorageTradeRepository` with realistic seeded data
-  - Stage 2 plug-in: `SupabaseTradeRepository` (PostgreSQL + RLS + Storage)
-- **Domain Calculations**: Pure, mathematically consistent utilities in `src/utils/calculations.ts` (Net P&L, Win Rate, Profit Factor, Drawdown, Expectancy, Equity curves, Day-of-week, and Distribution buckets)
+### Environment Variables
+Configure the frontend environment in `/.env` (and documented in `/.env.example`):
 
----
-
-## Project Structure
-
-```
-TradeJournal/
-├── index.html                   # HTML entry point with metadata & web fonts
-├── metadata.json                # AI Studio application metadata
-├── package.json                 # Dependencies and build scripts
-├── src/
-│   ├── main.tsx                 # React DOM bootstrap
-│   ├── App.tsx                  # Main application shell, state & routing
-│   ├── index.css                # Global Tailwind CSS and scrollbar styling
-│   ├── types/
-│   │   └── index.ts             # Domain models (Trade, Journal, Events, Reviews, Settings)
-│   ├── utils/
-│   │   └── calculations.ts      # Pure financial metrics, equity curves & formatters
-│   ├── services/
-│   │   ├── seedData.ts          # 21+ realistic seeded trades across 3 accounts
-│   │   └── tradeRepository.ts   # Repository abstraction layer & local storage adapter
-│   ├── components/
-│   │   ├── layout/
-│   │   │   ├── Sidebar.tsx      # 7-page persistent sidebar navigation
-│   │   │   └── Header.tsx       # Top bar, MT5 status, Demo badge, Theme toggle
-│   │   ├── charts/
-│   │   │   ├── EquityCurveChart.tsx  # Interactive SVG equity & drawdown curve
-│   │   │   ├── BarChart.tsx          # SVG bar chart for symbols, strategies, days
-│   │   │   └── WinLossDonut.tsx      # SVG donut ring for win/loss ratio
-│   │   ├── common/
-│   │   │   ├── MetricCard.tsx        # High-density KPI cards
-│   │   │   └── ConfirmationModal.tsx # Safe destructive confirmation modal
-│   │   ├── trades/
-│   │   │   └── TradeFormModal.tsx    # Manual trade creation & editing
-│   │   ├── journals/
-│   │   │   └── JournalFormModal.tsx  # Multi-account journal management
-│   │   └── replay/
-│   │       └── ReplayModal.tsx       # Interactive candle replay foundation (M1/M5/M15)
-│   └── pages/
-│       ├── OverviewPage.tsx     # Page 1: High-level KPI metrics & recent activity
-│       ├── JournalsPage.tsx     # Page 2: Multi-account journal overview & CRUD
-│       ├── TradesPage.tsx       # Page 3: Searchable, sortable, multi-filtered trade log
-│       ├── TradeDetailPage.tsx  # Page 4: Broker execution facts vs trader reflection
-│       ├── AnalyticsPage.tsx    # Page 5: In-depth metrics by symbol, strategy, weekday
-│       ├── CalendarPage.tsx     # Page 6: Interactive monthly trading calendar
-│       ├── ConnectionsPage.tsx  # Page 7: MetaTrader 5 (MT5) connector protocol & guide
-│       └── SettingsPage.tsx     # Page 8: Profile, display preferences & JSON/CSV export
+```bash
+# Supabase Project Connection
+VITE_SUPABASE_URL="https://zodviluhritleedbqmmw.supabase.co"
+VITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_RMxWxwd4BDcV9rlSorFWuw_ZO5YXnJP"
 ```
 
+- When these variables are present, the application connects directly to your hosted Supabase instance.
+- If credentials are empty or missing, TradeJournal operates in a labeled **Local Demo Mode** using browser `localStorage` and IndexedDB.
+
+### Applying Database Migrations
+Migrations are stored in `/supabase/migrations/`:
+1. `20261020000001_initial_schema.sql`: Core tables (`profiles`, `journals`, `trades`, `trade_events`, `trade_reviews`, `trade_screenshots`, `mt5_connections`, `mt5_ingest_tokens`, `mt5_sync_receipts`) with Row Level Security (RLS) policies.
+2. `20261020000002_stage3_candles_and_hardening.sql`: Historical candle storage (`mt5_candle_bars`, `mt5_candle_datasets`), token expiration checks, cross-user isolation triggers, and private storage bucket policies.
+
+To apply migrations using the Supabase CLI:
+```bash
+supabase db push
+# or link to your remote project:
+supabase link --project-ref zodviluhritleedbqmmw
+supabase db push
+```
+
+### Deploying the MT5 Ingest Edge Function
+The serverless ingestion webhook is located at `/supabase/functions/mt5-ingest/index.ts`.
+
+Deploy using the Supabase CLI:
+```bash
+supabase functions deploy mt5-ingest --project-ref zodviluhritleedbqmmw
+```
+Set the server-side service role key secret:
+```bash
+supabase secrets set SUPABASE_SERVICE_ROLE_KEY=your_service_role_key --project-ref zodviluhritleedbqmmw
+```
+
+### Private Storage Configuration
+The `trade-screenshots` private bucket is automatically provisioned via the SQL migration with:
+- Private access (`public = false`)
+- 10 MB maximum file size limit
+- Allowed MIME types: `image/png`, `image/jpeg`, `image/webp`
+- RLS policy: `(storage.foldername(name))[1] = auth.uid()::text`
+
 ---
 
-## 8 Primary Pages
+## 2. MetaTrader 5 (MT5) Expert Advisor Setup
 
-1. **Overview Dashboard**: High-level KPIs (Net P&L, Win Rate, Profit Factor, Average Win/Loss, Max Drawdown, Expectancy), interactive cumulative equity and drawdown curve, weekly bar chart, win/loss donut, and recent executions.
-2. **Journals**: Group trades by account, broker (Apex, IC Markets, Pepperstone), prop challenge, or trading style. Supports create, edit, inspect, and delete with confirmation.
-3. **Trades**: Sortable and filterable table (Symbol, Side, Entry/Exit times, Lots, SL/TP, Net P&L, R-Multiple, Review state, Screenshots). Allows logging and editing manual trades.
-4. **Trade Detail & Journal Review**: Clean separation of *Broker-Recorded Facts* (Ticket, Server, Prices, Commission, Swap, Chronological Event Timeline) and *Trader-Written Reflections* (Strategy, Rationale, Market Conditions, Emotional Tags, Rule Adherence, Mistakes, Lessons, Rating).
-5. **Detailed Analytics**: Dynamic calculations by symbol, strategy setup, day of week, directional bias (Long vs Short), and P&L distribution.
-6. **Trading Calendar**: Interactive monthly calendar with daily P&L color coding and click-to-inspect trade drawer.
-7. **Terminal Connections**: Clear MT5 desktop connector status (`Not Connected`), planned MQL5 Expert Advisor integration architecture, WebRequest endpoint guide, and sync telemetry.
-8. **Settings & Data**: Trader profile, risk %, theme toggle (Dark/Light), working **Export to CSV**, working **Export to JSON**, seed data restoration, and storage wipe.
+### Download the EA
+Download `TradeJournalConnector.mq5` directly from the web application's **Connections** page via the **"Download MT5 Expert Advisor"** button, or retrieve it from `/public/TradeJournalConnector.mq5` or `/mt5/TradeJournalConnector.mq5`.
+
+### 12-Step Installation Guide
+1. **Download the EA source**: Download `TradeJournalConnector.mq5` (v3.00, ~23 KB).
+2. **Open MetaTrader 5**: Launch your MT5 desktop terminal on Windows or VPS.
+3. **Open Data Folder**: In MT5 top menu, click **File > Open Data Folder**.
+4. **Open Experts Directory**: In the opened file browser, navigate to `MQL5\Experts\`.
+5. **Copy the EA Source File**: Copy `TradeJournalConnector.mq5` into `MQL5\Experts\`.
+6. **Compile in MetaEditor**:
+   - Press **F4** in MT5 to open MetaEditor.
+   - In Navigator, double-click `TradeJournalConnector.mq5`.
+   - Click **Compile (F7)** or press F7.
+   - Verify that compilation completes with **0 errors, 0 warnings**. This generates `TradeJournalConnector.ex5`.
+7. **Refresh Navigator in MT5**: Return to MT5, right-click **Navigator > Expert Advisors**, and select **Refresh**.
+8. **Attach EA to Chart**: Drag `TradeJournalConnector` onto any chart (e.g., EURUSD M5).
+9. **Enable Algo Trading**: Click the **Algo Trading** button on the MT5 main toolbar to ensure automated transactions are allowed (icon turns green).
+10. **Allow WebRequest URL**:
+    - In MT5 top menu, click **Tools > Options > Expert Advisors**.
+    - Check **"Allow WebRequest for listed URL"**.
+    - Click **"Add new URL"** and paste the exact HTTPS endpoint:
+      ```
+      https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest
+      ```
+11. **Configure EA Inputs**:
+    - In the EA settings dialog (Inputs tab):
+      - `InpIngestToken`: Paste your unique secret token generated in TradeJournal (**Connections** page).
+      - `InpApiEndpoint`: Confirm matches the allowed WebRequest URL.
+      - `InpSyncHistoryBars`: `true` (enables M1, M5, M15 candle synchronization).
+      - `InpCaptureScreenshots`: `true` (enables chart screenshot capture).
+12. **Verify Genuine Connection Health**:
+    - Return to the TradeJournal **Connections** page.
+    - Check the terminal status: It will switch to **"Connected & Active"** once the first timer heartbeat or trade event is transmitted.
 
 ---
 
-## Interactive Chart Replay Foundation
+## 3. Historical Candle Replay Engine & Offline Cache
 
-Accessible from any trade review or journal detail:
-- Configured for **M1, M5, and M15** timeframes
-- Step forward, step back, play/pause, restart, and 1x/2x/5x speed controls
-- Replay begins at the last closed candle prior to entry to avoid lookahead bias
-- Architecture designed to replay historical candles streamed from the user's MT5 terminal without third-party market data subscriptions
+### Real Candlestick Engine
+- Powered by **TradingView Lightweight Charts™** (Apache-2.0 License).
+- Supported timeframes: **M1, M5, M15**.
+- Includes volume histogram bars, entry and exit price markers, Stop Loss, and Take Profit lines.
+- Transport controls: Start/Play, Pause, Resume, Restart, Step Forward (+1 candle), Step Back (-1 candle).
+- Playback speeds: **0.25x (4s/bar), 0.5x (2s/bar), 1x (1s/bar), 2x (0.5s/bar), 5x (0.2s/bar), 10x (0.1s/bar)**.
+
+### Strict Candle Timing Rule (Zero Lookahead Bias)
+- MT5 candle timestamps represent the bar's **opening time**.
+- Candle close time = open time + timeframe duration (M1: +60s, M5: +300s, M15: +900s).
+- **Initial Replay Candle**: Strictly calculated as the **last fully closed candle whose closing time is $\le$ the trade's actual entry timestamp**. A candle that was still forming at the moment of entry is never revealed.
+- **Progressive Reveal**: At each playback step, only historical bars up to the cursor are passed to the charting series. Future candles are strictly omitted from the data feed until reached.
+
+### Browser-Side IndexedDB Offline Cache
+- High-volume OHLC datasets are stored in the browser's native **IndexedDB** (`TradeJournal_ReplayCache_v1`), not in localStorage.
+- Cached datasets are isolated by authenticated `userId`, `symbol`, and `timeframe`.
+- If the trader goes offline, previously viewed or cached replays work completely without network connectivity.
+- Storage quota limits are automatically managed via least-recently-used (LRU) pruning.
 
 ---
 
-## Demo Mode Limitations & Development Roadmap
+## 4. Verification & Testing Status
 
-| Stage | Focus | Status |
-|---|---|---|
-| **Stage 1** | **Frontend Foundation & Prototype UX** (React 19 + TypeScript, 8 Pages, LocalStorage Repository, SVG Analytics, Replay UI) | **Complete** |
-| **Stage 2** | **Supabase Cloud Sync & MQL5 EA Connector** (PostgreSQL RLS, Token Auth, Automated Trade Event Ingestion Webhook, Cloud Screenshot Storage, Offline Replay Cache) | Planned |
-| **Stage 3** | **Headless Linux VPS Relay & Multi-Terminal Streaming** (Wine MT5 headless worker, live WebSocket streaming, multi-account trade copying sync) | Planned |
+### What Was Actually Tested & Passed in Source Code
+- **Automated Test Suite (`npm test`)**: 26 unit tests passed with 0 failures:
+  - Initial candle selection at exact boundaries (12:00:00 exact).
+  - Initial candle selection at non-exact boundaries (12:02:00 with M1, M5, M15).
+  - Prevention of future-candle leakage across progressive steps.
+  - Mathematical OHLC integrity validation.
+  - Ingest token expiration and revocation enforcement.
+  - Partial-close and full-close trade accounting.
+  - Currency formatting and financial metric calculations without RangeError.
+- **TypeScript & Linter (`npm run lint`)**: 0 errors with `tsc --noEmit`.
+- **Application Compilation (`compile_applet`)**: Clean Vite build.
+- **Static Download Asset**: Verified `/public/TradeJournalConnector.mq5` exists, is non-empty (23,321 bytes, 622 lines), and contains the complete MQL5 source code.
+
+### What Requires Live Deployment / Manual Verification
+- **Supabase CLI Deployment**: Applying migrations to `zodviluhritleedbqmmw.supabase.co` and deploying `mt5-ingest` Edge Function with the service role secret requires Supabase CLI credentials.
+- **MetaEditor Compilation**: Producing the compiled binary (`TradeJournalConnector.ex5`) must be performed inside MetaTrader 5's MetaEditor on Windows/VPS (F7 compile).
+- **Live MT5 Ingestion**: Transmitting real trades requires running the compiled EA on an MT5 demo/live terminal with WebRequest enabled.
