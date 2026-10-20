@@ -16,8 +16,9 @@ import {
   TrendingDown,
   Maximize2,
   X,
+  Plus,
 } from 'lucide-react';
-import { EmotionalTag, MarketCondition, RuleAdherence, Trade } from '../types';
+import { EmotionalTag, MarketCondition, RuleAdherence, ScreenshotMeta, Trade } from '../types';
 import {
   formatCurrency,
   formatDuration,
@@ -353,6 +354,40 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 <Camera className="h-3.5 w-3.5" />
                 Chart Screenshots ({trade.screenshots?.length || 0})
               </h2>
+              <label className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 rounded-md border border-emerald-500/30 cursor-pointer transition-colors">
+                <Plus className="h-3 w-3" />
+                <span>Upload</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+
+                    let fileUrl = '';
+                    try {
+                      const reader = new FileReader();
+                      reader.onloadend = () => {
+                        const base64Url = reader.result as string;
+                        const newSc: ScreenshotMeta = {
+                          id: `sc-${Date.now()}`,
+                          type: (trade.screenshots?.length || 0) === 0 ? 'ENTRY' : 'EXIT',
+                          timeframe: 'M5',
+                          timestamp: new Date().toISOString(),
+                          caption: `Manual Chart: ${file.name}`,
+                          url: base64Url,
+                        };
+                        const updated = [...(trade.screenshots || []), newSc];
+                        onSaveReview(trade.id, { screenshots: updated });
+                      };
+                      reader.readAsDataURL(file);
+                    } catch (err) {
+                      console.error('Failed to read file:', err);
+                    }
+                  }}
+                />
+              </label>
             </div>
 
             {trade.screenshots && trade.screenshots.length > 0 ? (
@@ -362,35 +397,56 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                     key={sc.id}
                     className="rounded-lg border border-slate-800 bg-slate-950/80 overflow-hidden"
                   >
-                    {/* Simulated High Fidelity Chart Screenshot Display */}
-                    <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-3 border-b border-slate-800/60 overflow-hidden group">
-                      <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
-                        <span className="font-bold text-slate-200">
+                    {/* Render image if URL/data is present, else render mock preview */}
+                    {sc.url && sc.url.startsWith('data:') ? (
+                      <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between overflow-hidden group">
+                        <img
+                          src={sc.url}
+                          alt={sc.caption || 'Chart screenshot'}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-[10px] font-mono text-slate-200">
                           {trade.symbol} · {sc.timeframe} · {sc.type}
-                        </span>
-                        <span>{new Date(sc.timestamp).toLocaleTimeString()}</span>
-                      </div>
-
-                      {/* Mock Chart Graphic Background */}
-                      <div className="flex items-center justify-center my-auto text-center">
-                        <div className="text-xs text-slate-500 font-mono">
-                          [MT5 Chart Capture: {trade.symbol} {sc.timeframe}]
-                          <div className="text-[10px] text-slate-600 mt-1">
-                            Entry: {formatPrice(trade.entryPrice, trade.symbol)} · Target: {trade.takeProfit ? formatPrice(trade.takeProfit, trade.symbol) : 'N/A'}
-                          </div>
+                        </div>
+                        <div className="absolute bottom-2 right-2">
+                          <button
+                            onClick={() => setZoomedScreenshot(sc.url)}
+                            className="flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-black/80 text-emerald-400 hover:text-emerald-300"
+                          >
+                            <Maximize2 className="h-3 w-3" /> Zoom
+                          </button>
                         </div>
                       </div>
+                    ) : (
+                      <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-3 border-b border-slate-800/60 overflow-hidden group">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                          <span className="font-bold text-slate-200">
+                            {trade.symbol} · {sc.timeframe} · {sc.type}
+                          </span>
+                          <span>{new Date(sc.timestamp).toLocaleTimeString()}</span>
+                        </div>
 
-                      <div className="flex items-center justify-between text-[10px] text-slate-500">
-                        <span>Captured via Terminal MQL5</span>
-                        <button
-                          onClick={() => setZoomedScreenshot(sc.caption || sc.id)}
-                          className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
-                        >
-                          <Maximize2 className="h-3 w-3" /> Zoom
-                        </button>
+                        {/* Mock Chart Graphic Background */}
+                        <div className="flex items-center justify-center my-auto text-center">
+                          <div className="text-xs text-slate-500 font-mono">
+                            [MT5 Chart Capture: {trade.symbol} {sc.timeframe}]
+                            <div className="text-[10px] text-slate-600 mt-1">
+                              Entry: {formatPrice(trade.entryPrice, trade.symbol)} · Target: {trade.takeProfit ? formatPrice(trade.takeProfit, trade.symbol) : 'N/A'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] text-slate-500">
+                          <span>Captured via Terminal MQL5</span>
+                          <button
+                            onClick={() => setZoomedScreenshot(sc.caption || sc.id)}
+                            className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
+                          >
+                            <Maximize2 className="h-3 w-3" /> Zoom
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
                     {sc.caption && (
                       <p className="p-2.5 text-xs text-slate-300 italic">{sc.caption}</p>
                     )}
@@ -404,7 +460,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                   No chart screenshots attached yet.
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  In Stage 2, the MQL5 EA will automatically snapshot entry & exit charts.
+                  Click "+ Upload" above to attach a screenshot, or use the MT5 EA to snapshot charts automatically.
                 </p>
               </div>
             )}

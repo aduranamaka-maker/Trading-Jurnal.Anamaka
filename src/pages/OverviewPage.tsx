@@ -93,9 +93,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     });
   }, [trades, selectedJournalId, dateRange]);
 
-  // Active journal info
-  const activeJournal = journals.find((j) => j.id === selectedJournalId);
-  const initialBalance = activeJournal ? activeJournal.initialBalance : 100000;
+  // Multi-journal baseline balance calculation (sum of active journals when All selected)
+  const initialBalance = useMemo(() => {
+    if (selectedJournalId !== 'all') {
+      const activeJournal = journals.find((j) => j.id === selectedJournalId);
+      return activeJournal ? activeJournal.initialBalance : 100000;
+    }
+    const totalStartingBalance = journals.reduce((sum, j) => sum + (j.initialBalance || 0), 0);
+    return totalStartingBalance > 0 ? totalStartingBalance : 100000;
+  }, [journals, selectedJournalId]);
 
   // Calculate metrics dynamically based on filtered set
   const metrics = useMemo(

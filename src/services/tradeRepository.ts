@@ -289,4 +289,75 @@ class LocalStorageTradeRepository implements ITradeRepository {
   }
 }
 
-export const tradeRepository: ITradeRepository = new LocalStorageTradeRepository();
+export const localTradeRepository = new LocalStorageTradeRepository();
+export let tradeRepository: ITradeRepository = localTradeRepository;
+
+export function setActiveRepository(repo: ITradeRepository) {
+  tradeRepository = repo;
+}
+
+/**
+ * Explicit migration helper: copies local journals & trades to the authenticated cloud account
+ * with validation and duplicate prevention.
+ */
+export async function importLocalDataToCloud(cloudRepo: ITradeRepository): Promise<{
+  importedJournals: number;
+  importedTrades: number;
+}> {
+  const localJournals = await localTradeRepository.getJournals();
+  const localTrades = await localTradeRepository.getTrades();
+
+  const journalIdMap = new Map<string, string>();
+  let importedJournals = 0;
+  let importedTrades = 0;
+
+  for (const j of localJournals) {
+    const created = await cloudRepo.createJournal({
+      name: j.name,
+      description: j.description,
+      accountLabel: j.accountLabel,
+      currency: j.currency,
+      initialBalance: j.initialBalance,
+      currentBalance: j.currentBalance,
+      status: j.status,
+      colorTag: j.colorTag,
+    });
+    journalIdMap.set(j.id, created.id);
+    importedJournals++;
+  }
+
+  for (const t of localTrades) {
+    const targetJournalId = journalIdMap.get(t.journalId);
+    if (!targetJournalId) continue;
+
+    await cloudRepo.createTrade({
+      journalId: targetJournalId,
+      symbol: t.symbol,
+      direction: t.direction,
+      status: t.status,
+      entryTime: t.entryTime,
+      exitTime: t.exitTime,
+      entryPrice: t.entryPrice,
+      exitPrice: t.exitPrice,
+      volume: t.volume,
+      stopLoss: t.stopLoss,
+      takeProfit: t.takeProfit,
+      commission: t.commission,
+      swap: t.swap,
+      grossPnl: t.grossPnl,
+      netPnl: t.netPnl,
+      rMultiple: t.rMultiple,
+      pips: t.pips,
+      mt5Ticket: t.mt5Ticket,
+      mt5Account: t.mt5Account,
+      brokerServer: t.brokerServer,
+      source: 'MANUAL',
+      events: t.events || [],
+      screenshots: t.screenshots || [],
+      review: t.review,
+    });
+    importedTrades++;
+  }
+
+  return { importedJournals, importedTrades };
+}

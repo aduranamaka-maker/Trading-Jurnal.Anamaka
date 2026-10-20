@@ -23,6 +23,9 @@ interface SettingsPageProps {
   onExportCSV: () => void;
   onResetSeedData: () => void;
   onClearAllData: () => void;
+  currentUser?: any | null;
+  isCloudConfigured?: boolean;
+  onImportLocalToCloud?: () => Promise<{ importedJournals: number; importedTrades: number }>;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -32,6 +35,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onExportCSV,
   onResetSeedData,
   onClearAllData,
+  currentUser,
+  isCloudConfigured = false,
+  onImportLocalToCloud,
 }) => {
   const [traderName, setTraderName] = useState(settings.traderName);
   const [email, setEmail] = useState(settings.email);
@@ -44,8 +50,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [theme, setTheme] = useState(settings.theme);
 
   const [savedNotice, setSavedNotice] = useState(false);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
+  const [isImportConfirmOpen, setIsImportConfirmOpen] = useState(false);
 
   const handleSavePreferences = (e: React.FormEvent) => {
     e.preventDefault();
@@ -292,18 +300,47 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Explicit Cloud Transition: Local Data to Cloud Account */}
+        {currentUser && onImportLocalToCloud && (
+          <div className="mt-4 pt-4 border-t border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-semibold text-slate-200">
+                  Import Local Demo Data to Cloud Account
+                </h4>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Explicitly migrate your local browser demo journals and trades to your authenticated Supabase PostgreSQL account ({currentUser.email}).
+                </p>
+              </div>
+              <button
+                onClick={() => setIsImportConfirmOpen(true)}
+                className="px-3 py-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-colors shrink-0"
+              >
+                Import Local Data
+              </button>
+            </div>
+            {importNotice && (
+              <p className="text-xs font-mono text-emerald-400">{importNotice}</p>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Section 4: Security & Cloud Integration Roadmap Notice */}
+      {/* Section 4: Security & Cloud Integration Status */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3">
         <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
           <Shield className="h-4 w-4 text-purple-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            Account Authentication & Cloud Security Roadmap
+            Account Authentication & Cloud Security Status
           </h2>
         </div>
         <p className="text-xs text-slate-400 leading-relaxed">
-          In this Stage 1 prototype, data is stored locally in your browser. In Stage 2, user accounts will be managed with Supabase Authentication (OAuth / Magic Link), PostgreSQL row-level security (RLS) ensuring strict multi-tenant isolation, and encrypted token management for the MT5 EA.
+          {currentUser
+            ? `Signed in as ${currentUser.email}. All data modifications are committed directly to your private Supabase PostgreSQL tables protected by Row Level Security (RLS).`
+            : isCloudConfigured
+            ? 'Supabase client is configured in your environment. Click "Cloud Login" in the header to access your private PostgreSQL database.'
+            : 'Currently running in Local Demo Mode. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your environment to activate authenticated cloud storage.'}
         </p>
       </div>
 
@@ -332,6 +369,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           setIsClearConfirmOpen(false);
         }}
         onCancel={() => setIsClearConfirmOpen(false)}
+      />
+
+      <ConfirmationModal
+        isOpen={isImportConfirmOpen}
+        title="Migrate Local Demo Records to Cloud"
+        message={`Are you sure you want to copy your local demo journals and trades into your cloud account (${currentUser?.email})? This will create cloud records without modifying your local copy.`}
+        confirmLabel="Proceed with Cloud Import"
+        isDestructive={false}
+        onConfirm={async () => {
+          if (onImportLocalToCloud) {
+            try {
+              const res = await onImportLocalToCloud();
+              setImportNotice(`Import complete: ${res.importedJournals} journals, ${res.importedTrades} trades copied to cloud.`);
+            } catch (err: any) {
+              setImportNotice(`Import failed: ${err?.message}`);
+            }
+          }
+          setIsImportConfirmOpen(false);
+        }}
+        onCancel={() => setIsImportConfirmOpen(false)}
       />
     </div>
   );

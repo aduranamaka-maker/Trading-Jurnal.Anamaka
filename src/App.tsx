@@ -4,7 +4,14 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { tradeRepository } from './services/tradeRepository';
+import {
+  tradeRepository,
+  localTradeRepository,
+  setActiveRepository,
+  importLocalDataToCloud,
+} from './services/tradeRepository';
+import { SupabaseTradeRepository } from './services/supabaseTradeRepository';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { Journal, Trade, UserSettings } from './types';
 import { Sidebar, NavPage } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
@@ -19,6 +26,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { TradeFormModal } from './components/trades/TradeFormModal';
 import { JournalFormModal } from './components/journals/JournalFormModal';
 import { ReplayModal } from './components/replay/ReplayModal';
+import { AuthModal } from './components/auth/AuthModal';
 import { SEED_USER_SETTINGS } from './services/seedData';
 
 export default function App() {
@@ -30,6 +38,11 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Authentication & Cloud Sync state
+  const isCloudConfigured = isSupabaseConfigured();
+  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
   // Modals and detail states
   const [inspectingTrade, setInspectingTrade] = useState<Trade | null>(null);
   const [replayTrade, setReplayTrade] = useState<Trade | null>(null);
@@ -37,7 +50,17 @@ export default function App() {
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
   const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
 
-  // Load initial repository data
+  // Setup repository based on active authentication
+  const setupRepositoryForUser = useCallback((user: any | null) => {
+    if (user && supabase) {
+      const cloudRepo = new SupabaseTradeRepository(supabase);
+      setActiveRepository(cloudRepo);
+    } else {
+      setActiveRepository(localTradeRepository);
+    }
+  }, []);
+
+  // Load repository data
   const loadData = useCallback(async () => {
     try {
       const [loadedJournals, loadedTrades, loadedSettings] = await Promise.all([
@@ -64,9 +87,57 @@ export default function App() {
     }
   }, []);
 
+  // Initialize auth listener
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (supabase) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        const user = session?.user ?? null;
+        setCurrentUser(user);
+        setupRepositoryForUser(user);
+        loadData();
+      });
+
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(
+        (_event, session) => {
+          const user = session?.user ?? null;
+          setCurrentUser(user);
+          setupRepositoryForUser(user);
+          loadData();
+        }
+      );
+
+      return () => {
+        subscription.unsubscribe();
+      };
+    } else {
+      setupRepositoryForUser(null);
+      loadData();
+    }
+  }, [setupRepositoryForUser, loadData]);
+
+  // Sign out handler
+  const handleSignOut = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+      setCurrentUser(null);
+      setupRepositoryForUser(null);
+      await loadData();
+    }
+  };
+
+  // Import local data into cloud account
+  const handleImportLocalToCloud = async (): Promise<{
+    importedJournals: number;
+    importedTrades: number;
+  }> => {
+    if (!supabase || !currentUser) {
+      throw new Error('You must be signed in to import data to your cloud account.');
+    }
+    const cloudRepo = new SupabaseTradeRepository(supabase);
+    const result = await importLocalDataToCloud(cloudRepo);
+    await loadData();
+    return result;
+  };
 
   // Theme toggle
   const handleToggleTheme = async () => {
@@ -239,6 +310,10 @@ export default function App() {
           onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
           settings={settings}
           onToggleTheme={handleToggleTheme}
+          currentUser={currentUser}
+          isCloudConfigured={isCloudConfigured}
+          onOpenAuthModal={() => setIsAuthModalOpen(true)}
+          onSignOut={handleSignOut}
         />
 
         {/* Viewport Scroll Canvas */}
@@ -317,7 +392,9 @@ export default function App() {
               onOpenTrade={handleOpenTradeDetail}
             />
           ) : currentPage === 'connections' ? (
-            <ConnectionsPage />
+            <ConnectionsPage
+              onOpenAuthModal={() => setIsAuthModalOpen(true)}
+            />
           ) : (
             <SettingsPage
               settings={settings}
@@ -329,6 +406,9 @@ export default function App() {
               onExportCSV={handleExportCSV}
               onResetSeedData={handleResetSeedData}
               onClearAllData={handleClearAllData}
+              currentUser={currentUser}
+              isCloudConfigured={isCloudConfigured}
+              onImportLocalToCloud={handleImportLocalToCloud}
             />
           )}
         </main>
@@ -359,6 +439,13 @@ export default function App() {
         isOpen={!!replayTrade}
         trade={replayTrade}
         onClose={() => setReplayTrade(null)}
+      />
+
+      {/* Supabase Authentication Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onAuthSuccess={loadData}
       />
     </div>
   );

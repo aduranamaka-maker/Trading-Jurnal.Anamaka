@@ -20,6 +20,10 @@ interface HeaderProps {
   onToggleMobileMenu: () => void;
   settings: UserSettings;
   onToggleTheme: () => void;
+  currentUser?: any | null;
+  isCloudConfigured?: boolean;
+  onOpenAuthModal?: () => void;
+  onSignOut?: () => void;
 }
 
 const pageTitles: Record<NavPage, { title: string; subtitle: string }> = {
@@ -49,7 +53,7 @@ const pageTitles: Record<NavPage, { title: string; subtitle: string }> = {
   },
   settings: {
     title: 'Settings & Data',
-    subtitle: 'Trader profile, display preferences, and local data management',
+    subtitle: 'Trader profile, display preferences, and cloud data management',
   },
 };
 
@@ -62,6 +66,10 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleMobileMenu,
   settings,
   onToggleTheme,
+  currentUser,
+  isCloudConfigured = false,
+  onOpenAuthModal,
+  onSignOut,
 }) => {
   const meta = pageTitles[currentPage] || { title: 'TradeJournal', subtitle: '' };
 
@@ -97,14 +105,35 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="text-amber-400 font-mono">Not Connected</span>
         </div>
 
-        {/* Demo Mode Indicator */}
-        <div
-          title="Running in local prototype mode with browser storage. No real broker or remote backend."
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-[11px] text-slate-400"
-        >
-          <Database className="h-3.5 w-3.5 text-cyan-400" />
-          <span className="text-cyan-300 font-mono">Demo Mode</span>
-        </div>
+        {/* Cloud Persistence / Demo Indicator */}
+        {currentUser ? (
+          <div
+            title={`Connected to Supabase PostgreSQL as ${currentUser.email}`}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-400"
+          >
+            <Database className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="font-mono hidden sm:inline">Cloud Synced</span>
+            <span className="font-mono sm:hidden">Cloud</span>
+          </div>
+        ) : (
+          <button
+            onClick={onOpenAuthModal}
+            title={
+              isCloudConfigured
+                ? 'Click to sign in to your Supabase cloud account'
+                : 'Running in local prototype mode with browser storage. Click to view cloud configuration.'
+            }
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 text-[11px] text-slate-400 transition-colors cursor-pointer"
+          >
+            <Database className="h-3.5 w-3.5 text-cyan-400" />
+            <span className="text-cyan-300 font-mono">Demo Mode</span>
+            {isCloudConfigured && (
+              <span className="text-[10px] text-emerald-400 font-medium underline ml-1">
+                (Sign In)
+              </span>
+            )}
+          </button>
+        )}
 
         {/* Active Journal Filter Selector */}
         <div className="hidden md:flex items-center gap-2">
@@ -144,14 +173,25 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </button>
 
-        {/* User profile avatar badge */}
+        {/* User profile avatar badge or Sign In / Out */}
         <div className="flex items-center gap-2 pl-1 border-l border-slate-800">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-slate-300 font-mono text-xs border border-slate-700">
-            {settings.traderName ? settings.traderName.charAt(0) : <User className="h-3.5 w-3.5" />}
-          </div>
-          <span className="hidden xl:inline text-xs font-medium text-slate-300">
-            {settings.traderName.split(' ')[0]}
-          </span>
+          <button
+            onClick={currentUser ? onSignOut : onOpenAuthModal}
+            title={currentUser ? `Signed in as ${currentUser.email}. Click to Sign Out.` : 'Sign in to Cloud'}
+            className="flex items-center gap-2 text-left group"
+          >
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-slate-300 font-mono text-xs border border-slate-700 group-hover:border-emerald-500 transition-colors">
+              {settings.traderName ? settings.traderName.charAt(0) : <User className="h-3.5 w-3.5" />}
+            </div>
+            <div className="hidden xl:flex flex-col text-[11px]">
+              <span className="font-medium text-slate-200 truncate max-w-[100px]">
+                {currentUser?.email?.split('@')[0] || settings.traderName.split(' ')[0]}
+              </span>
+              <span className="text-[10px] text-slate-500 group-hover:text-emerald-400 transition-colors">
+                {currentUser ? 'Sign out' : 'Cloud Login'}
+              </span>
+            </div>
+          </button>
         </div>
       </div>
     </header>

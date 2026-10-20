@@ -86,8 +86,18 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
     });
   }, [trades, selectedJournalId, symbolFilter, strategyFilter, dateRange]);
 
-  const metrics = useMemo(() => calculateMetrics(filteredTrades, 100000), [filteredTrades]);
-  const equityPoints = useMemo(() => calculateEquityCurve(filteredTrades, 100000), [filteredTrades]);
+  // Multi-journal baseline balance calculation (sum of active journals when All selected)
+  const initialBalance = useMemo(() => {
+    if (selectedJournalId !== 'all') {
+      const activeJournal = journals.find((j) => j.id === selectedJournalId);
+      return activeJournal ? activeJournal.initialBalance : 100000;
+    }
+    const totalStartingBalance = journals.reduce((sum, j) => sum + (j.initialBalance || 0), 0);
+    return totalStartingBalance > 0 ? totalStartingBalance : 100000;
+  }, [journals, selectedJournalId]);
+
+  const metrics = useMemo(() => calculateMetrics(filteredTrades, initialBalance), [filteredTrades, initialBalance]);
+  const equityPoints = useMemo(() => calculateEquityCurve(filteredTrades, initialBalance), [filteredTrades, initialBalance]);
   const symbolStats = useMemo(() => calculateSymbolPerformance(filteredTrades), [filteredTrades]);
   const strategyStats = useMemo(() => calculateStrategyPerformance(filteredTrades), [filteredTrades]);
   const dayStats = useMemo(() => calculateDayOfWeekPerformance(filteredTrades), [filteredTrades]);
