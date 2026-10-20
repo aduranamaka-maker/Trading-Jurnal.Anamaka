@@ -1,0 +1,415 @@
+import React, { useState, useMemo } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Calendar as CalendarIcon,
+  TrendingUp,
+  TrendingDown,
+  Clock,
+  ArrowRight,
+  Filter,
+} from 'lucide-react';
+import { Journal, Trade } from '../types';
+import {
+  calculateDailyPerformanceMap,
+  formatCurrency,
+  formatPrice,
+  formatRMultiple,
+} from '../utils/calculations';
+
+interface CalendarPageProps {
+  trades: Trade[];
+  journals: Journal[];
+  selectedJournalId: string;
+  onSelectJournal: (id: string) => void;
+  onOpenTrade: (trade: Trade) => void;
+}
+
+export const CalendarPage: React.FC<CalendarPageProps> = ({
+  trades,
+  journals,
+  selectedJournalId,
+  onSelectJournal,
+  onOpenTrade,
+}) => {
+  // Current view date anchor (year and month)
+  // Default to October 2026 where the latest trades are seeded
+  const [currentDate, setCurrentDate] = useState<Date>(() => {
+    if (trades.length > 0) {
+      const latest = new Date(trades[0].entryTime);
+      return new Date(latest.getFullYear(), latest.getMonth(), 1);
+    }
+    return new Date(2026, 9, 1);
+  });
+
+  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
+
+  // Filter trades by journal if needed
+  const activeTrades = useMemo(() => {
+    if (selectedJournalId === 'all') return trades;
+    return trades.filter((t) => t.journalId === selectedJournalId);
+  }, [trades, selectedJournalId]);
+
+  // Daily performance map
+  const dailyMap = useMemo(() => {
+    return calculateDailyPerformanceMap(activeTrades);
+  }, [activeTrades]);
+
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+
+  const handlePrevMonth = () => {
+    setCurrentDate(new Date(year, month - 1, 1));
+    setSelectedDayKey(null);
+  };
+
+  const handleNextMonth = () => {
+    setCurrentDate(new Date(year, month + 1, 1));
+    setSelectedDayKey(null);
+  };
+
+  const handleToday = () => {
+    const today = new Date();
+    setCurrentDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    setSelectedDayKey(null);
+  };
+
+  // Month navigation labels
+  const monthName = currentDate.toLocaleString('en-US', { month: 'long' });
+
+  // Compute days of calendar matrix
+  const calendarDays = useMemo(() => {
+    const firstDayIndex = new Date(year, month, 1).getDay(); // 0 is Sun
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    const days: {
+      dateStr: string;
+      dayNumber: number;
+      isCurrentMonth: boolean;
+      data?: { netPnl: number; count: number; trades: Trade[] };
+    }[] = [];
+
+    // Prev month padding
+    for (let i = firstDayIndex - 1; i >= 0; i--) {
+      const dayNum = daysInPrevMonth - i;
+      const prevDate = new Date(year, month - 1, dayNum);
+      const key = prevDate.toISOString().split('T')[0];
+      days.push({
+        dateStr: key,
+        dayNumber: dayNum,
+        isCurrentMonth: false,
+        data: dailyMap.get(key),
+      });
+    }
+
+    // Current month days
+    for (let i = 1; i <= daysInMonth; i++) {
+      const date = new Date(year, month, i);
+      const key = date.toISOString().split('T')[0];
+      days.push({
+        dateStr: key,
+        dayNumber: i,
+        isCurrentMonth: true,
+        data: dailyMap.get(key),
+      });
+    }
+
+    // Next month padding to fill grid to 35 or 42
+    const totalSlots = days.length <= 35 ? 35 : 42;
+    const remainingSlots = totalSlots - days.length;
+    for (let i = 1; i <= remainingSlots; i++) {
+      const nextDate = new Date(year, month + 1, i);
+      const key = nextDate.toISOString().split('T')[0];
+      days.push({
+        dateStr: key,
+        dayNumber: i,
+        isCurrentMonth: false,
+        data: dailyMap.get(key),
+      });
+    }
+
+    return days;
+  }, [year, month, dailyMap]);
+
+  // Monthly summary metrics
+  const monthSummary = useMemo(() => {
+    let monthlyNet = 0;
+    let tradingDays = 0;
+    let winningDays = 0;
+    let losingDays = 0;
+    let bestDay = -Infinity;
+    let worstDay = Infinity;
+
+    calendarDays.forEach((d) => {
+      if (d.isCurrentMonth && d.data && d.data.count > 0) {
+        tradingDays++;
+        monthlyNet += d.data.netPnl;
+        if (d.data.netPnl > 0.001) winningDays++;
+        else if (d.data.netPnl < -0.001) losingDays++;
+
+        if (d.data.netPnl > bestDay) bestDay = d.data.netPnl;
+        if (d.data.netPnl < worstDay) worstDay = d.data.netPnl;
+      }
+    });
+
+    return {
+      monthlyNet,
+      tradingDays,
+      winningDays,
+      losingDays,
+      winDayPct: tradingDays > 0 ? (winningDays / tradingDays) * 100 : 0,
+      bestDay: bestDay === -Infinity ? 0 : bestDay,
+      worstDay: worstDay === Infinity ? 0 : worstDay,
+    };
+  }, [calendarDays]);
+
+  const selectedDayTrades = useMemo(() => {
+    if (!selectedDayKey) return null;
+    return dailyMap.get(selectedDayKey)?.trades || [];
+  }, [selectedDayKey, dailyMap]);
+
+  return (
+    <div className="space-y-6 pb-12 animate-in fade-in duration-150">
+      {/* Top Header / Month Navigator */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 rounded-lg bg-slate-950 p-1 border border-slate-800">
+            <button
+              onClick={handlePrevMonth}
+              className="p-1.5 text-slate-400 hover:text-slate-100 rounded-md hover:bg-slate-800 transition-colors"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="font-semibold text-sm text-slate-100 px-3 font-sans">
+              {monthName} {year}
+            </span>
+            <button
+              onClick={handleNextMonth}
+              className="p-1.5 text-slate-400 hover:text-slate-100 rounded-md hover:bg-slate-800 transition-colors"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <button
+            onClick={handleToday}
+            className="px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-800 transition-colors"
+          >
+            Jump to Present
+          </button>
+        </div>
+
+        {/* Journal Selector */}
+        <div className="flex items-center gap-2 text-xs">
+          <span className="text-slate-400">Journal:</span>
+          <select
+            value={selectedJournalId}
+            onChange={(e) => onSelectJournal(e.target.value)}
+            className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="all">All Journals</option>
+            {journals.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Monthly KPI Overview Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 font-mono text-xs">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
+          <span className="text-[10px] text-slate-500 block uppercase">Month Net P&L</span>
+          <span
+            className={`text-lg font-bold tabular-nums ${
+              monthSummary.monthlyNet >= 0 ? 'text-emerald-400' : 'text-rose-400'
+            }`}
+          >
+            {monthSummary.monthlyNet >= 0 ? '+' : ''}
+            {formatCurrency(monthSummary.monthlyNet)}
+          </span>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
+          <span className="text-[10px] text-slate-500 block uppercase">Trading Days</span>
+          <span className="text-lg font-bold text-slate-100 tabular-nums">
+            {monthSummary.tradingDays} days
+          </span>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
+          <span className="text-[10px] text-slate-500 block uppercase">Winning Days</span>
+          <span className="text-lg font-bold text-emerald-400 tabular-nums">
+            {monthSummary.winningDays} ({monthSummary.winDayPct.toFixed(0)}%)
+          </span>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
+          <span className="text-[10px] text-slate-500 block uppercase">Best Day</span>
+          <span className="text-lg font-bold text-emerald-400 tabular-nums">
+            +{formatCurrency(monthSummary.bestDay)}
+          </span>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
+          <span className="text-[10px] text-slate-500 block uppercase">Worst Day</span>
+          <span className="text-lg font-bold text-rose-400 tabular-nums">
+            {formatCurrency(monthSummary.worstDay)}
+          </span>
+        </div>
+      </div>
+
+      {/* Calendar Grid */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm">
+        {/* Day of Week Headers */}
+        <div className="grid grid-cols-7 border-b border-slate-800 bg-slate-950 font-mono text-[11px] text-slate-400 text-center py-2.5">
+          <span>Sun</span>
+          <span>Mon</span>
+          <span>Tue</span>
+          <span>Wed</span>
+          <span>Thu</span>
+          <span>Fri</span>
+          <span>Sat</span>
+        </div>
+
+        {/* Days Cells */}
+        <div className="grid grid-cols-7 divide-x divide-y divide-slate-800/80 bg-slate-900/30">
+          {calendarDays.map((day, idx) => {
+            const hasData = day.data && day.data.count > 0;
+            const net = day.data ? day.data.netPnl : 0;
+            const isPositive = net > 0.001;
+            const isNegative = net < -0.001;
+            const isSelected = selectedDayKey === day.dateStr;
+
+            return (
+              <div
+                key={idx}
+                onClick={() => {
+                  if (hasData) {
+                    setSelectedDayKey(isSelected ? null : day.dateStr);
+                  }
+                }}
+                className={`min-h-[92px] p-2 flex flex-col justify-between transition-colors ${
+                  day.isCurrentMonth ? 'bg-slate-900/40' : 'bg-slate-950/40 opacity-40'
+                } ${
+                  hasData ? 'cursor-pointer hover:bg-slate-800/50' : 'cursor-default'
+                } ${
+                  isSelected ? 'ring-2 ring-emerald-500/60 bg-slate-800/70 z-10' : ''
+                }`}
+              >
+                {/* Day Header */}
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`font-mono text-xs ${
+                      day.isCurrentMonth ? 'text-slate-300 font-semibold' : 'text-slate-600'
+                    }`}
+                  >
+                    {day.dayNumber}
+                  </span>
+                  {hasData && (
+                    <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.2 rounded bg-slate-800/80">
+                      {day.data!.count} {day.data!.count === 1 ? 'trade' : 'trades'}
+                    </span>
+                  )}
+                </div>
+
+                {/* Day Trade PnL */}
+                {hasData ? (
+                  <div className="my-auto pt-1 font-mono text-right">
+                    <div
+                      className={`text-xs md:text-sm font-bold tabular-nums ${
+                        isPositive ? 'text-emerald-400' : isNegative ? 'text-rose-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {isPositive ? '+' : ''}
+                      {formatCurrency(net).replace(/\.00$/, '')}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="h-5" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selected Day Inspect Panel */}
+      {selectedDayKey && selectedDayTrades && (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-4 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4 text-emerald-400" />
+                Trades Executed on {new Date(selectedDayKey + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {selectedDayTrades.length} trades recorded on this date
+              </p>
+            </div>
+            <button
+              onClick={() => setSelectedDayKey(null)}
+              className="text-xs text-slate-400 hover:text-slate-200"
+            >
+              Close Panel ✕
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {selectedDayTrades.map((t) => (
+              <div
+                key={t.id}
+                onClick={() => onOpenTrade(t)}
+                className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 hover:border-slate-700 transition-colors cursor-pointer space-y-2"
+              >
+                <div className="flex items-center justify-between font-mono text-xs">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-slate-100">{t.symbol}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[10px] ${
+                        t.direction === 'LONG'
+                          ? 'bg-emerald-500/10 text-emerald-400'
+                          : 'bg-rose-500/10 text-rose-400'
+                      }`}
+                    >
+                      {t.direction}
+                    </span>
+                  </div>
+                  <span
+                    className={`font-bold tabular-nums ${
+                      t.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {t.netPnl >= 0 ? '+' : ''}
+                    {formatCurrency(t.netPnl)}
+                  </span>
+                </div>
+
+                <div className="text-[11px] font-mono text-slate-400 flex justify-between">
+                  <span>Entry: {formatPrice(t.entryPrice, t.symbol)}</span>
+                  <span>{formatRMultiple(t.rMultiple)}</span>
+                </div>
+
+                {t.review?.strategy && (
+                  <div className="text-[11px] text-slate-500 truncate">
+                    Strategy: {t.review.strategy}
+                  </div>
+                )}
+
+                <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-800/80">
+                  <span>
+                    {new Date(t.entryTime).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                  <span className="text-emerald-400 hover:text-emerald-300">
+                    Open Review →
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

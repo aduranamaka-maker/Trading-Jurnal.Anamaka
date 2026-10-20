@@ -1,0 +1,338 @@
+import React, { useState } from 'react';
+import {
+  User,
+  Sliders,
+  DollarSign,
+  Download,
+  RotateCcw,
+  Trash2,
+  Save,
+  CheckCircle2,
+  Shield,
+  Layers,
+  FileSpreadsheet,
+  FileJson,
+} from 'lucide-react';
+import { UserSettings } from '../types';
+import { ConfirmationModal } from '../components/common/ConfirmationModal';
+
+interface SettingsPageProps {
+  settings: UserSettings;
+  onUpdateSettings: (newSettings: Partial<UserSettings>) => void;
+  onExportJSON: () => void;
+  onExportCSV: () => void;
+  onResetSeedData: () => void;
+  onClearAllData: () => void;
+}
+
+export const SettingsPage: React.FC<SettingsPageProps> = ({
+  settings,
+  onUpdateSettings,
+  onExportJSON,
+  onExportCSV,
+  onResetSeedData,
+  onClearAllData,
+}) => {
+  const [traderName, setTraderName] = useState(settings.traderName);
+  const [email, setEmail] = useState(settings.email);
+  const [tradingBio, setTradingBio] = useState(settings.tradingBio);
+  const [experienceLevel, setExperienceLevel] = useState(settings.experienceLevel);
+  const [currency, setCurrency] = useState(settings.currency);
+  const [timeZone, setTimeZone] = useState(settings.timeZone);
+  const [dateFormat, setDateFormat] = useState(settings.dateFormat);
+  const [defaultRiskPercent, setDefaultRiskPercent] = useState(settings.defaultRiskPercent);
+  const [theme, setTheme] = useState(settings.theme);
+
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
+
+  const handleSavePreferences = (e: React.FormEvent) => {
+    e.preventDefault();
+    onUpdateSettings({
+      traderName,
+      email,
+      tradingBio,
+      experienceLevel,
+      currency,
+      timeZone,
+      dateFormat,
+      defaultRiskPercent: Number(defaultRiskPercent),
+      theme,
+    });
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 2500);
+  };
+
+  return (
+    <div className="space-y-6 pb-12 animate-in fade-in duration-150 max-w-4xl">
+      {/* Save Notification Banner */}
+      {savedNotice && (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 flex items-center gap-2 text-xs text-emerald-300">
+          <CheckCircle2 className="h-4 w-4" />
+          <span>Preferences updated and persisted to local storage.</span>
+        </div>
+      )}
+
+      {/* Section 1: Trader Profile */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
+          <User className="h-4 w-4 text-emerald-400" />
+          <h2 className="text-sm font-semibold text-slate-100">
+            Trader Profile
+          </h2>
+        </div>
+
+        <form onSubmit={handleSavePreferences} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-300 mb-1 font-medium">
+                Trader Name
+              </label>
+              <input
+                type="text"
+                value={traderName}
+                onChange={(e) => setTraderName(e.target.value)}
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-300 mb-1 font-medium">
+                Email Address
+              </label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1 font-medium">
+              Trading Bio & Focus
+            </label>
+            <textarea
+              rows={2}
+              value={tradingBio}
+              onChange={(e) => setTradingBio(e.target.value)}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none resize-none leading-relaxed"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-300 mb-1 font-medium">
+                Experience Level
+              </label>
+              <select
+                value={experienceLevel}
+                onChange={(e) => setExperienceLevel(e.target.value as any)}
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="Beginner">Beginner (&lt; 1 year)</option>
+                <option value="Intermediate">Intermediate (1-3 years)</option>
+                <option value="Advanced">Advanced (3-5 years)</option>
+                <option value="Professional">Professional (Full-time / Prop)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-300 mb-1 font-medium">
+                Default Risk per Trade (%)
+              </label>
+              <input
+                type="number"
+                step="0.25"
+                min="0.1"
+                max="10"
+                value={defaultRiskPercent}
+                onChange={(e) => setDefaultRiskPercent(parseFloat(e.target.value) || 1)}
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-slate-200 focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <button
+              type="submit"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+            >
+              <Save className="h-3.5 w-3.5" />
+              <span>Save Profile Changes</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Section 2: Display & Regional Preferences */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
+          <Sliders className="h-4 w-4 text-emerald-400" />
+          <h2 className="text-sm font-semibold text-slate-100">
+            Display & Formatting Preferences
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div>
+            <label className="block text-slate-300 mb-1 font-medium">
+              Base Currency
+            </label>
+            <select
+              value={currency}
+              onChange={(e) => {
+                setCurrency(e.target.value);
+                onUpdateSettings({ currency: e.target.value });
+              }}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+            >
+              <option value="USD">USD ($) - US Dollar</option>
+              <option value="EUR">EUR (€) - Euro</option>
+              <option value="GBP">GBP (£) - British Pound</option>
+              <option value="JPY">JPY (¥) - Japanese Yen</option>
+              <option value="AUD">AUD ($) - Australian Dollar</option>
+              <option value="CAD">CAD ($) - Canadian Dollar</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1 font-medium">
+              Trading Time Zone
+            </label>
+            <select
+              value={timeZone}
+              onChange={(e) => {
+                setTimeZone(e.target.value);
+                onUpdateSettings({ timeZone: e.target.value });
+              }}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+            >
+              <option value="America/New_York">New York (EST/EDT)</option>
+              <option value="Europe/London">London (GMT/BST)</option>
+              <option value="Europe/Frankfurt">Frankfurt / Paris (CET)</option>
+              <option value="Asia/Tokyo">Tokyo (JST)</option>
+              <option value="Asia/Singapore">Singapore (SGT)</option>
+              <option value="UTC">UTC (Coordinated Universal Time)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1 font-medium">
+              Interface Theme
+            </label>
+            <select
+              value={theme}
+              onChange={(e) => {
+                const val = e.target.value as 'dark' | 'light';
+                setTheme(val);
+                onUpdateSettings({ theme: val });
+              }}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+            >
+              <option value="dark">Refined Dark (Default)</option>
+              <option value="light">Clean Light</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Section 3: Data Management & Backup */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
+          <Download className="h-4 w-4 text-emerald-400" />
+          <h2 className="text-sm font-semibold text-slate-100">
+            Data Management & Backups
+          </h2>
+        </div>
+
+        <p className="text-xs text-slate-400 leading-relaxed">
+          Export your complete trading history for tax reporting, personal spreadsheet analysis, or offline backup.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <button
+            onClick={onExportCSV}
+            className="flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+            <span>Export Trades as CSV</span>
+          </button>
+
+          <button
+            onClick={onExportJSON}
+            className="flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
+          >
+            <FileJson className="h-4 w-4 text-cyan-400" />
+            <span>Export Full Backup (JSON)</span>
+          </button>
+        </div>
+
+        {/* Prototype Reset Controls */}
+        <div className="mt-4 pt-4 border-t border-slate-800 space-y-3">
+          <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+            Prototype Data Controls
+          </h3>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => setIsResetConfirmOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-amber-400 hover:text-amber-300 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset to Seed Demo Data</span>
+            </button>
+
+            <button
+              onClick={() => setIsClearConfirmOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-rose-400 hover:text-rose-300 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 transition-colors"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Clear All Local Storage</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Section 4: Security & Cloud Integration Roadmap Notice */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3">
+        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
+          <Shield className="h-4 w-4 text-purple-400" />
+          <h2 className="text-sm font-semibold text-slate-100">
+            Account Authentication & Cloud Security Roadmap
+          </h2>
+        </div>
+        <p className="text-xs text-slate-400 leading-relaxed">
+          In this Stage 1 prototype, data is stored locally in your browser. In Stage 2, user accounts will be managed with Supabase Authentication (OAuth / Magic Link), PostgreSQL row-level security (RLS) ensuring strict multi-tenant isolation, and encrypted token management for the MT5 EA.
+        </p>
+      </div>
+
+      {/* Confirmation Modals */}
+      <ConfirmationModal
+        isOpen={isResetConfirmOpen}
+        title="Reset to Seed Demo Data"
+        message="This will restore all default journals, demo trades, and initial settings. Any manual additions you've made will be reset."
+        confirmLabel="Reset Data"
+        isDestructive={false}
+        onConfirm={() => {
+          onResetSeedData();
+          setIsResetConfirmOpen(false);
+        }}
+        onCancel={() => setIsResetConfirmOpen(false)}
+      />
+
+      <ConfirmationModal
+        isOpen={isClearConfirmOpen}
+        title="Clear All Local Storage"
+        message="Are you sure you want to delete all local trade records and journals? The application will start completely empty."
+        confirmLabel="Clear Everything"
+        isDestructive={true}
+        onConfirm={() => {
+          onClearAllData();
+          setIsClearConfirmOpen(false);
+        }}
+        onCancel={() => setIsClearConfirmOpen(false)}
+      />
+    </div>
+  );
+};

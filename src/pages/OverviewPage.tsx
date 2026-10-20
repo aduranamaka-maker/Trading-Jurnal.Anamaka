@@ -1,0 +1,436 @@
+import React, { useState, useMemo } from 'react';
+import {
+  TrendingUp,
+  ArrowUpRight,
+  ArrowDownRight,
+  DollarSign,
+  Percent,
+  Activity,
+  Layers,
+  Clock,
+  BookOpen,
+  Plus,
+  CheckCircle2,
+  Calendar,
+  Filter,
+} from 'lucide-react';
+import { Journal, Trade, DateRangePreset } from '../types';
+import {
+  calculateMetrics,
+  calculateEquityCurve,
+  calculateWeeklyPerformance,
+  formatCurrency,
+  formatPercent,
+  formatPrice,
+  formatRMultiple,
+} from '../utils/calculations';
+import { MetricCard } from '../components/common/MetricCard';
+import { EquityCurveChart } from '../components/charts/EquityCurveChart';
+import { BarChart, BarChartItem } from '../components/charts/BarChart';
+import { WinLossDonut } from '../components/charts/WinLossDonut';
+
+interface OverviewPageProps {
+  trades: Trade[];
+  journals: Journal[];
+  selectedJournalId: string;
+  onSelectJournal: (id: string) => void;
+  onOpenTrade: (trade: Trade) => void;
+  onOpenNewTrade: () => void;
+  onOpenNewJournal: () => void;
+  onNavigateToTrades: () => void;
+}
+
+export const OverviewPage: React.FC<OverviewPageProps> = ({
+  trades,
+  journals,
+  selectedJournalId,
+  onSelectJournal,
+  onOpenTrade,
+  onOpenNewTrade,
+  onOpenNewJournal,
+  onNavigateToTrades,
+}) => {
+  const [dateRange, setDateRange] = useState<DateRangePreset>('all');
+
+  // Filter trades based on active journal and date range
+  const filteredTrades = useMemo(() => {
+    return trades.filter((trade) => {
+      // Journal filter
+      if (selectedJournalId !== 'all' && trade.journalId !== selectedJournalId) {
+        return false;
+      }
+
+      // Date filter
+      if (dateRange === 'all') return true;
+
+      const tradeDate = new Date(trade.exitTime || trade.entryTime);
+      const now = new Date();
+
+      if (dateRange === 'today') {
+        return tradeDate.toDateString() === now.toDateString();
+      }
+
+      if (dateRange === 'this_week') {
+        const startOfWeek = new Date(now);
+        startOfWeek.setDate(now.getDate() - now.getDay());
+        startOfWeek.setHours(0, 0, 0, 0);
+        return tradeDate >= startOfWeek;
+      }
+
+      if (dateRange === 'this_month') {
+        return (
+          tradeDate.getMonth() === now.getMonth() &&
+          tradeDate.getFullYear() === now.getFullYear()
+        );
+      }
+
+      if (dateRange === 'last_30_days') {
+        const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        return tradeDate >= thirtyDaysAgo;
+      }
+
+      return true;
+    });
+  }, [trades, selectedJournalId, dateRange]);
+
+  // Active journal info
+  const activeJournal = journals.find((j) => j.id === selectedJournalId);
+  const initialBalance = activeJournal ? activeJournal.initialBalance : 100000;
+
+  // Calculate metrics dynamically based on filtered set
+  const metrics = useMemo(
+    () => calculateMetrics(filteredTrades, initialBalance),
+    [filteredTrades, initialBalance]
+  );
+
+  // Calculate equity curve data
+  const equityPoints = useMemo(
+    () => calculateEquityCurve(filteredTrades, initialBalance),
+    [filteredTrades, initialBalance]
+  );
+
+  // Weekly performance bar data
+  const weeklyData = useMemo(() => {
+    const list = calculateWeeklyPerformance(filteredTrades);
+    return list.map(
+      (w): BarChartItem => ({
+        label: w.weekLabel,
+        value: w.netPnl,
+        secondaryValue: w.count,
+      })
+    );
+  }, [filteredTrades]);
+
+  // Recent closed trades
+  const recentTrades = useMemo(() => {
+    return [...filteredTrades]
+      .sort((a, b) => new Date(b.entryTime).getTime() - new Date(a.entryTime).getTime())
+      .slice(0, 6);
+  }, [filteredTrades]);
+
+  // Unreviewed trades count
+  const unreviewedCount = useMemo(() => {
+    return filteredTrades.filter((t) => !t.review?.isComplete).length;
+  }, [filteredTrades]);
+
+  return (
+    <div className="space-y-6 pb-12 animate-in fade-in duration-150">
+      {/* Top Filter and Controls Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-slate-900/40 p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
+            <Filter className="h-3.5 w-3.5 text-slate-500" /> Date Filter:
+          </span>
+          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
+            {(
+              [
+                { id: 'all', label: 'All Time' },
+                { id: 'today', label: 'Today' },
+                { id: 'this_week', label: 'This Week' },
+                { id: 'this_month', label: 'This Month' },
+                { id: 'last_30_days', label: 'Last 30 Days' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setDateRange(item.id)}
+                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                  dateRange === item.id
+                    ? 'bg-slate-800 text-emerald-400 shadow-xs'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-slate-400">Journal:</span>
+          <select
+            value={selectedJournalId}
+            onChange={(e) => onSelectJournal(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+          >
+            <option value="all">All Journals ({journals.length})</option>
+            {journals.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* KPI Metrics Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <MetricCard
+          title="Net P&L"
+          value={`${metrics.totalNetPnl >= 0 ? '+' : ''}${formatCurrency(metrics.totalNetPnl)}`}
+          trend={metrics.totalNetPnl >= 0 ? 'positive' : 'negative'}
+          subtitle={`${metrics.closedTrades} closed trades`}
+          highlight={true}
+        />
+        <MetricCard
+          title="Win Rate"
+          value={formatPercent(metrics.winRate)}
+          trend={metrics.winRate >= 50 ? 'positive' : 'neutral'}
+          subtitle={`${metrics.winningTrades}W / ${metrics.losingTrades}L`}
+        />
+        <MetricCard
+          title="Profit Factor"
+          value={metrics.profitFactor > 99 ? '99.9+' : metrics.profitFactor.toFixed(2)}
+          trend={metrics.profitFactor >= 1.5 ? 'positive' : metrics.profitFactor >= 1 ? 'neutral' : 'negative'}
+          subtitle={`Win/Loss: ${metrics.winLossRatio.toFixed(2)}`}
+        />
+        <MetricCard
+          title="Avg Win / Loss"
+          value={`${formatCurrency(metrics.avgWin)} / -${formatCurrency(metrics.avgLoss)}`}
+          subtitle={`Ratio: ${(metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2)}`}
+        />
+        <MetricCard
+          title="Max Drawdown"
+          value={`-${formatPercent(metrics.maxDrawdownPercent)}`}
+          trend={metrics.maxDrawdownPercent > 10 ? 'negative' : 'neutral'}
+          subtitle={`-${formatCurrency(metrics.maxDrawdownAmount)}`}
+        />
+        <MetricCard
+          title="Expectancy"
+          value={`${metrics.expectancy >= 0 ? '+' : ''}${formatCurrency(metrics.expectancy)}`}
+          trend={metrics.expectancy >= 0 ? 'positive' : 'negative'}
+          subtitle="per executed trade"
+        />
+      </div>
+
+      {/* Chart and Overview Breakdown Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Equity Curve (8 cols) */}
+        <div className="lg:col-span-8 space-y-3 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-emerald-400" />
+                Cumulative Performance Curve
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Chronological equity trajectory with real-time drawdown tracing
+              </p>
+            </div>
+            <span className="text-xs font-mono text-slate-500">
+              Starting: {formatCurrency(initialBalance)}
+            </span>
+          </div>
+
+          <EquityCurveChart data={equityPoints} initialBalance={initialBalance} height={260} />
+        </div>
+
+        {/* Right: Win/Loss Distribution & Review Queue (4 cols) */}
+        <div className="lg:col-span-4 flex flex-col justify-between space-y-4 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-5">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100 mb-1">
+              Win / Loss Distribution
+            </h2>
+            <p className="text-xs text-slate-400 mb-4">
+              Closed trade outcome ratio
+            </p>
+            <WinLossDonut
+              wins={metrics.winningTrades}
+              losses={metrics.losingTrades}
+              breakeven={metrics.breakEvenTrades}
+              winRate={metrics.winRate}
+            />
+          </div>
+
+          {/* Quick Action Banner */}
+          <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-slate-300 font-medium flex items-center gap-1.5">
+                <Activity className="h-3.5 w-3.5 text-amber-400" />
+                Trade Review Status
+              </span>
+              <span className="font-mono text-amber-400 text-xs">
+                {unreviewedCount} unreviewed
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Log psychological reflection, emotional state, and rule adherence to build consistency.
+            </p>
+            <div className="pt-1 flex items-center gap-2">
+              <button
+                onClick={onNavigateToTrades}
+                className="w-full text-center py-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors"
+              >
+                Review Trades Log
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Secondary Row: Weekly P&L Chart & Recent Trades Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Weekly Performance Bar Chart (5 cols) */}
+        <div className="lg:col-span-5 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100">
+                Weekly Performance
+              </h2>
+              <p className="text-xs text-slate-400">
+                Net P&L grouped by trading week
+              </p>
+            </div>
+          </div>
+          <BarChart
+            data={weeklyData}
+            height={190}
+            emptyMessage="No weekly trade clusters in this filter range."
+          />
+        </div>
+
+        {/* Recent Trades Table (7 cols) */}
+        <div className="lg:col-span-7 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100">
+                Recent Trade Activity
+              </h2>
+              <p className="text-xs text-slate-400">
+                Latest executions across active journals
+              </p>
+            </div>
+            <button
+              onClick={onNavigateToTrades}
+              className="text-xs text-emerald-400 hover:text-emerald-300 font-medium"
+            >
+              View all ({trades.length}) →
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-slate-500 font-mono">
+                  <th className="pb-2">Symbol</th>
+                  <th className="pb-2">Type</th>
+                  <th className="pb-2">Date</th>
+                  <th className="pb-2">Lots</th>
+                  <th className="pb-2 text-right">Net P&L</th>
+                  <th className="pb-2 text-right">R-Multiple</th>
+                  <th className="pb-2 text-center">Review</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60 font-mono">
+                {recentTrades.map((trade) => {
+                  const isPositive = trade.netPnl >= 0;
+                  return (
+                    <tr
+                      key={trade.id}
+                      onClick={() => onOpenTrade(trade)}
+                      className="cursor-pointer hover:bg-slate-800/40 transition-colors"
+                    >
+                      <td className="py-2.5 font-bold text-slate-200">
+                        {trade.symbol}
+                      </td>
+                      <td className="py-2.5">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] ${
+                            trade.direction === 'LONG'
+                              ? 'bg-emerald-500/10 text-emerald-400'
+                              : 'bg-rose-500/10 text-rose-400'
+                          }`}
+                        >
+                          {trade.direction}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-slate-400">
+                        {new Date(trade.entryTime).toLocaleDateString([], {
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </td>
+                      <td className="py-2.5 text-slate-300">
+                        {trade.volume.toFixed(2)}
+                      </td>
+                      <td
+                        className={`py-2.5 text-right font-semibold tabular-nums ${
+                          isPositive ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {isPositive ? '+' : ''}
+                        {formatCurrency(trade.netPnl)}
+                      </td>
+                      <td className="py-2.5 text-right text-slate-400 tabular-nums">
+                        {formatRMultiple(trade.rMultiple)}
+                      </td>
+                      <td className="py-2.5 text-center">
+                        {trade.review?.isComplete ? (
+                          <span className="text-[10px] text-emerald-400">Complete</span>
+                        ) : (
+                          <span className="text-[10px] text-amber-400/80">Pending</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Call to action footer strip */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <Plus className="h-5 w-5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold text-slate-200">
+              Ready to record your next trading session?
+            </h3>
+            <p className="text-xs text-slate-400">
+              Log manual trades or organize a new journal dedicated to a specific trading thesis.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onOpenNewJournal}
+            className="px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-800 transition-colors"
+          >
+            Create New Journal
+          </button>
+          <button
+            onClick={onOpenNewTrade}
+            className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+          >
+            Log New Trade
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

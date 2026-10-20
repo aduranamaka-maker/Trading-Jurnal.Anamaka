@@ -1,0 +1,103 @@
+import React, { useState } from 'react';
+import { formatCurrency, formatPercent } from '../../utils/calculations';
+
+export interface BarChartItem {
+  label: string;
+  subLabel?: string;
+  value: number; // e.g. net PnL
+  secondaryValue?: number; // e.g. trade count or win rate
+  color?: string;
+}
+
+interface BarChartProps {
+  data: BarChartItem[];
+  height?: number;
+  valueFormatter?: (val: number) => string;
+  secondaryFormatter?: (val: number) => string;
+  emptyMessage?: string;
+}
+
+export const BarChart: React.FC<BarChartProps> = ({
+  data,
+  height = 180,
+  valueFormatter = (val) => formatCurrency(val),
+  secondaryFormatter = (val) => `${val} trades`,
+  emptyMessage = 'No performance data available.',
+}) => {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex h-40 w-full items-center justify-center rounded-xl border border-slate-800 bg-slate-900/40 text-xs text-slate-500">
+        {emptyMessage}
+      </div>
+    );
+  }
+
+  const maxAbs = Math.max(...data.map((d) => Math.abs(d.value)), 1);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex h-5 items-center justify-between text-xs text-slate-400">
+        {hoverIdx !== null && data[hoverIdx] ? (
+          <div className="font-mono text-slate-300">
+            <span className="font-semibold text-slate-100">
+              {data[hoverIdx].label}
+            </span>
+            : {valueFormatter(data[hoverIdx].value)}{' '}
+            {data[hoverIdx].secondaryValue !== undefined && (
+              <span className="text-slate-500">
+                · {secondaryFormatter(data[hoverIdx].secondaryValue!)}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-slate-500 font-mono text-[11px]">Hover over bar for details</span>
+        )}
+      </div>
+
+      <div
+        className="flex w-full items-end gap-2 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3"
+        style={{ height }}
+        onMouseLeave={() => setHoverIdx(null)}
+      >
+        {data.map((item, idx) => {
+          const isPositive = item.value >= 0;
+          const heightPct = Math.max(8, Math.min(100, (Math.abs(item.value) / maxAbs) * 100));
+          const barColor = item.color
+            ? item.color
+            : isPositive
+            ? 'bg-emerald-500 hover:bg-emerald-400'
+            : 'bg-rose-500 hover:bg-rose-400';
+
+          return (
+            <div
+              key={idx}
+              className="group flex flex-1 flex-col items-center justify-end h-full cursor-pointer"
+              onMouseEnter={() => setHoverIdx(idx)}
+            >
+              <div className="w-full flex flex-col justify-end items-center flex-1">
+                <div
+                  className={`w-full max-w-[40px] rounded-t transition-all duration-200 ${barColor} ${
+                    hoverIdx === idx ? 'ring-2 ring-slate-400/30' : 'opacity-85'
+                  }`}
+                  style={{ height: `${heightPct}%` }}
+                />
+              </div>
+              <div className="mt-2 text-center w-full">
+                <p className="truncate font-mono text-[11px] text-slate-400 group-hover:text-slate-200">
+                  {item.label}
+                </p>
+                {item.subLabel && (
+                  <p className="truncate text-[10px] text-slate-500">
+                    {item.subLabel}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

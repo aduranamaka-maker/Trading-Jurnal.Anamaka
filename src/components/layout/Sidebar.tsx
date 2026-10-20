@@ -1,0 +1,126 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  BookOpen,
+  ArrowLeftRight,
+  BarChart3,
+  Calendar,
+  Cable,
+  Settings,
+  X,
+  TrendingUp,
+} from 'lucide-react';
+
+export type NavPage =
+  | 'overview'
+  | 'journals'
+  | 'trades'
+  | 'analytics'
+  | 'calendar'
+  | 'connections'
+  | 'settings';
+
+interface SidebarProps {
+  currentPage: NavPage;
+  onNavigate: (page: NavPage) => void;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  currentPage,
+  onNavigate,
+  mobileOpen,
+  onCloseMobile,
+}) => {
+  const navItems: { id: NavPage; label: string; icon: React.ReactNode }[] = [
+    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'journals', label: 'Journals', icon: <BookOpen className="h-4 w-4" /> },
+    { id: 'trades', label: 'Trades', icon: <ArrowLeftRight className="h-4 w-4" /> },
+    { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="h-4 w-4" /> },
+    { id: 'calendar', label: 'Calendar', icon: <Calendar className="h-4 w-4" /> },
+    { id: 'connections', label: 'Connections', icon: <Cable className="h-4 w-4" /> },
+    { id: 'settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
+  ];
+
+  return (
+    <>
+      {/* Mobile backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+          onClick={onCloseMobile}
+        />
+      )}
+
+      {/* Sidebar container */}
+      <aside
+        className={`fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0B0F17] transition-transform duration-200 lg:static lg:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Brand Zone */}
+        <div className="flex h-16 items-center justify-between border-b border-slate-800/80 px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <TrendingUp className="h-4 w-4" />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-base tracking-tight text-slate-100 font-sans">
+                TradeJournal
+              </span>
+              <span className="text-[10px] text-slate-500 font-mono tracking-wider uppercase">
+                Trader Suite
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={onCloseMobile}
+            className="p-1 text-slate-400 hover:text-slate-200 lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Navigation list */}
+        <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
+          {navItems.map((item) => {
+            const isActive = currentPage === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  onNavigate(item.id);
+                  onCloseMobile();
+                }}
+                className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-xs font-medium transition-colors ${
+                  isActive
+                    ? 'bg-slate-800/90 text-emerald-400 font-semibold shadow-xs'
+                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                }`}
+              >
+                <span className={isActive ? 'text-emerald-400' : 'text-slate-400'}>
+                  {item.icon}
+                </span>
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar Footer info */}
+        <div className="border-t border-slate-800/80 p-4">
+          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+            <div className="flex items-center justify-between text-[11px] mb-1">
+              <span className="text-slate-400">Environment</span>
+              <span className="font-mono text-emerald-400 text-[10px]">Local Prototype</span>
+            </div>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Stage 1 Foundation. Storage active in browser local storage.
+            </p>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+};

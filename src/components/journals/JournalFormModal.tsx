@@ -1,0 +1,270 @@
+import React, { useState, useEffect } from 'react';
+import { X, AlertCircle } from 'lucide-react';
+import { Journal } from '../../types';
+
+interface JournalFormModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  editingJournal?: Journal | null;
+}
+
+const COLOR_OPTIONS = [
+  { label: 'Blue', hex: '#3B82F6' },
+  { label: 'Emerald', hex: '#10B981' },
+  { label: 'Purple', hex: '#8B5CF6' },
+  { label: 'Amber', hex: '#F59E0B' },
+  { label: 'Rose', hex: '#F43F5E' },
+  { label: 'Cyan', hex: '#06B6D4' },
+];
+
+export const JournalFormModal: React.FC<JournalFormModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  editingJournal,
+}) => {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [accountLabel, setAccountLabel] = useState('');
+  const [currency, setCurrency] = useState('USD');
+  const [initialBalance, setInitialBalance] = useState('100000');
+  const [colorTag, setColorTag] = useState('#3B82F6');
+  const [status, setStatus] = useState<'active' | 'archived'>('active');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (editingJournal) {
+      setName(editingJournal.name);
+      setDescription(editingJournal.description);
+      setAccountLabel(editingJournal.accountLabel);
+      setCurrency(editingJournal.currency);
+      setInitialBalance(editingJournal.initialBalance.toString());
+      setColorTag(editingJournal.colorTag);
+      setStatus(editingJournal.status);
+    } else {
+      setName('');
+      setDescription('');
+      setAccountLabel('');
+      setCurrency('USD');
+      setInitialBalance('50000');
+      setColorTag('#3B82F6');
+      setStatus('active');
+    }
+    setErrors({});
+  }, [editingJournal, isOpen]);
+
+  if (!isOpen) return null;
+
+  const validate = () => {
+    const errs: Record<string, string> = {};
+    if (!name.trim()) errs.name = 'Journal name is required';
+    if (!accountLabel.trim()) errs.accountLabel = 'Account or strategy label is required';
+    const numBalance = parseFloat(initialBalance);
+    if (isNaN(numBalance) || numBalance <= 0) {
+      errs.initialBalance = 'Initial balance must be a positive number';
+    }
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+
+    const numBal = parseFloat(initialBalance);
+    const balanceDiff = editingJournal
+      ? editingJournal.currentBalance - editingJournal.initialBalance
+      : 0;
+
+    onSave({
+      name: name.trim(),
+      description: description.trim(),
+      accountLabel: accountLabel.trim(),
+      currency,
+      initialBalance: numBal,
+      currentBalance: numBal + balanceDiff,
+      status,
+      colorTag,
+    });
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-[#0F172A] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">
+              {editingJournal ? 'Edit Trading Journal' : 'Create New Journal'}
+            </h2>
+            <p className="text-xs text-slate-400">
+              Segregate trades by account, broker, prop challenge, or experiment.
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1">
+              Journal Name <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Apex 100k Challenge, FTMO Swing Account"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            />
+            {errors.name && (
+              <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" /> {errors.name}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1">
+              Account / Strategy Label <span className="text-rose-400">*</span>
+            </label>
+            <input
+              type="text"
+              value={accountLabel}
+              onChange={(e) => setAccountLabel(e.target.value)}
+              placeholder="e.g. Apex #49120, IC Markets Live Raw"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            />
+            {errors.accountLabel && (
+              <p className="text-[11px] text-rose-400 mt-1">{errors.accountLabel}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1">
+              Description / Trading Focus
+            </label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Primary rules, killzones, market focus, and risk parameters"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Initial Account Balance <span className="text-rose-400">*</span>
+              </label>
+              <input
+                type="number"
+                step="any"
+                value={initialBalance}
+                onChange={(e) => setInitialBalance(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              />
+              {errors.initialBalance && (
+                <p className="text-[11px] text-rose-400 mt-1">{errors.initialBalance}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Currency
+              </label>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="JPY">JPY (¥)</option>
+                <option value="AUD">AUD ($)</option>
+                <option value="CAD">CAD ($)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Color tag */}
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              Accent Color
+            </label>
+            <div className="flex items-center gap-3">
+              {COLOR_OPTIONS.map((c) => (
+                <button
+                  key={c.hex}
+                  type="button"
+                  onClick={() => setColorTag(c.hex)}
+                  className={`h-7 w-7 rounded-full transition-transform ${
+                    colorTag === c.hex ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110' : 'opacity-70 hover:opacity-100'
+                  }`}
+                  style={{ backgroundColor: c.hex }}
+                  title={c.label}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Status */}
+          {editingJournal && (
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Status
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStatus('active')}
+                  className={`py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                    status === 'active'
+                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                      : 'border-slate-800 bg-slate-950 text-slate-400'
+                  }`}
+                >
+                  Active
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStatus('archived')}
+                  className={`py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+                    status === 'archived'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                      : 'border-slate-800 bg-slate-950 text-slate-400'
+                  }`}
+                >
+                  Archived
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+            >
+              {editingJournal ? 'Update Journal' : 'Create Journal'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

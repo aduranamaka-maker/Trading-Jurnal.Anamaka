@@ -1,0 +1,6 @@
+{
+  "name": "TradeJournal",
+  "description": "Professional trading journal and trade review platform for traders worldwide with multi-account journals, detailed performance metrics, and MT5 integration readiness.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
