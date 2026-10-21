@@ -27,12 +27,14 @@ import {
 } from '../../utils/replayEngine';
 import { historicalCandleService } from '../../services/historicalCandleService';
 import { ReplayCandleChart } from './ReplayCandleChart';
+import { useTranslation } from '../../i18n';
 
 interface ReplayModalProps {
   trade: Trade | null;
   isOpen: boolean;
   onClose: () => void;
   userId?: string;
+  theme?: 'dark' | 'light';
 }
 
 export const ReplayModal: React.FC<ReplayModalProps> = ({
@@ -40,7 +42,9 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
   isOpen,
   onClose,
   userId = 'demo_local',
+  theme = 'dark',
 }) => {
+  const { t } = useTranslation();
   const [selectedTimeframe, setSelectedTimeframe] = useState<ReplayTimeframe>('M5');
   const [playbackSpeed, setPlaybackSpeed] = useState<ReplayPlaybackSpeed>('1x');
   const [isPlaying, setIsPlaying] = useState(false);
@@ -313,22 +317,23 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
                 entryCandleTime={entryCandleTime}
                 exitCandleTime={exitCandleTime}
                 height={460}
+                theme={theme}
               />
             </div>
           )}
         </div>
 
         {/* Bottom Playback & Timeframe Control Toolbar */}
-        <div className="px-6 py-4 border-t border-slate-800 bg-[#0F172A] flex flex-wrap items-center justify-between gap-4">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-slate-800 bg-[#0F172A] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           {/* Timeframe Selector */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-slate-400">Timeframe:</span>
+            <span className="text-xs font-mono text-slate-400">{t('replay.timeframe')}:</span>
             <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 font-mono text-xs">
               {(['M1', 'M5', 'M15'] as const).map((tf) => (
                 <button
                   key={tf}
                   onClick={() => setSelectedTimeframe(tf)}
-                  className={`px-3 py-1 font-semibold rounded-md transition-colors ${
+                  className={`px-2.5 sm:px-3 py-1 font-semibold rounded-md transition-colors ${
                     selectedTimeframe === tf
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'text-slate-400 hover:text-slate-200'
@@ -341,10 +346,11 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
           </div>
 
           {/* Primary Transport Buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               onClick={handleRestart}
-              title="Restart Replay"
+              title={t('replay.restart')}
+              aria-label={t('replay.restart')}
               className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
             >
               <RotateCcw className="h-4 w-4" />
@@ -352,23 +358,26 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
             <button
               onClick={handleStepBack}
               disabled={stepOffset <= 0}
-              title="Step Back 1 Candle"
+              title={t('replay.stepBack')}
+              aria-label={t('replay.stepBack')}
               className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
             >
               <SkipBack className="h-4 w-4" />
             </button>
             <button
               onClick={() => setIsPlaying(!isPlaying)}
-              title={isPlaying ? 'Pause' : 'Play / Resume'}
-              className="flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm"
+              title={isPlaying ? t('replay.pause') : t('replay.play')}
+              aria-label={isPlaying ? t('replay.pause') : t('replay.play')}
+              className="flex items-center gap-2 px-4 sm:px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm"
             >
               {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-white" />}
-              <span>{isPlaying ? 'Pause' : 'Play'}</span>
+              <span>{isPlaying ? t('replay.pause') : t('replay.play')}</span>
             </button>
             <button
               onClick={handleStepForward}
               disabled={stepOffset >= maxAvailableSteps}
-              title="Step Forward 1 Candle"
+              title={t('replay.stepForward')}
+              aria-label={t('replay.stepForward')}
               className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
             >
               <SkipForward className="h-4 w-4" />
@@ -378,14 +387,14 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
           {/* Playback Speed Controls */}
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono text-slate-400 flex items-center gap-1">
-              <Gauge className="h-3.5 w-3.5 text-slate-500" /> Speed:
+              <Gauge className="h-3.5 w-3.5 text-slate-500" /> {t('replay.speed')}:
             </span>
             <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 font-mono text-xs">
               {(['0.25x', '0.5x', '1x', '2x', '5x', '10x'] as const).map((spd) => (
                 <button
                   key={spd}
                   onClick={() => setPlaybackSpeed(spd)}
-                  className={`px-2 py-0.5 rounded transition-colors text-[11px] ${
+                  className={`px-1.5 sm:px-2 py-0.5 rounded transition-colors text-[11px] ${
                     playbackSpeed === spd
                       ? 'bg-slate-800 text-emerald-400 font-bold'
                       : 'text-slate-400 hover:text-slate-200'

@@ -1,11 +1,88 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Custom scrollbars for clean trader layout */
+/* ==========================================================================
+   CSS Semantic Variables
+   ========================================================================== */
+:root, html.dark {
+  color-scheme: dark;
+  --background: #0B0F17;
+  --foreground: #F8FAFC;
+  --surface: #0F172A;
+  --surface-subtle: rgba(15, 23, 42, 0.6);
+  --card: rgba(15, 23, 42, 0.6);
+  --card-hover: rgba(30, 41, 59, 0.6);
+  --input: #020617;
+  --input-border: #334155;
+  --muted: #94A3B8;
+  --muted-foreground: #64748B;
+  --border: #1E293B;
+  --border-strong: #334155;
+  --primary: #10B981;
+  --positive: #10B981;
+  --negative: #EF4444;
+  --chart-grid: #1E293B;
+  --chart-axis: #64748B;
+  --chart-bg: #070A0F;
+  --header-bg: rgba(11, 15, 23, 0.92);
+  --sidebar-bg: #0B0F17;
+}
+
+html.light {
+  color-scheme: light;
+  --background: #F8FAFC;
+  --foreground: #0F172A;
+  --surface: #FFFFFF;
+  --surface-subtle: #F1F5F9;
+  --card: #FFFFFF;
+  --card-hover: #F8FAFC;
+  --input: #FFFFFF;
+  --input-border: #CBD5E1;
+  --muted: #475569;
+  --muted-foreground: #64748B;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --primary: #059669;
+  --positive: #059669;
+  --negative: #DC2626;
+  --chart-grid: #E2E8F0;
+  --chart-axis: #64748B;
+  --chart-bg: #FFFFFF;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --sidebar-bg: #FFFFFF;
+}
+
+/* ==========================================================================
+   Base Styles & Scrollbars
+   ========================================================================== */
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+html[lang="fa"], [dir="rtl"] {
+  font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+/* Ensure financial numbers, symbols, tickers, and chart canvases maintain strict chronological LTR */
+[dir="rtl"] .font-mono,
+[dir="rtl"] .tabular-nums,
+[dir="rtl"] input[type="number"],
+[dir="rtl"] input.font-mono,
+[dir="rtl"] .symbol-badge,
+[dir="rtl"] svg,
+[dir="rtl"] canvas {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -24,12 +101,185 @@
   background: rgba(148, 163, 184, 0.4);
 }
 
-/* Light mode overrides when html has class 'light' */
-html.light {
-  color-scheme: light;
+html.light ::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.25);
 }
 
-html.light body {
-  background-color: #F8FAFC;
-  color: #0F172A;
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+/* ==========================================================================
+   Light Mode Theme Overrides
+   Ensures complete, seamless coverage for all cards, headers, sidebars,
+   tables, inputs, dialogs, borders, and typography throughout the application.
+   ========================================================================== */
+
+/* Main Containers & Layout Surfaces */
+html.light .bg-\[\#0B0F17\],
+html.light .bg-\[\#0B0F17\]\/90,
+html.light .bg-\[\#0B0F17\]\/80 {
+  background-color: var(--background) !important;
+}
+
+html.light aside.bg-\[\#0B0F17\] {
+  background-color: var(--sidebar-bg) !important;
+  border-color: var(--border) !important;
+}
+
+html.light header.bg-\[\#0B0F17\]\/90,
+html.light header.border-b {
+  background-color: var(--header-bg) !important;
+  border-color: var(--border) !important;
+}
+
+/* Modals & Dialogs */
+html.light .bg-\[\#0F172A\],
+html.light .bg-\[\#0B0F17\].shadow-2xl {
+  background-color: #FFFFFF !important;
+  border-color: var(--border) !important;
+}
+
+/* Cards & Surfaces */
+html.light .bg-slate-900,
+html.light .bg-slate-900\/30,
+html.light .bg-slate-900\/40,
+html.light .bg-slate-900\/50,
+html.light .bg-slate-900\/60,
+html.light .bg-slate-900\/70,
+html.light .bg-slate-900\/80,
+html.light .bg-slate-900\/90 {
+  background-color: var(--card) !important;
+}
+
+html.light .bg-slate-950,
+html.light .bg-slate-950\/40,
+html.light .bg-slate-950\/60,
+html.light .bg-slate-950\/80,
+html.light .bg-slate-950\/90 {
+  background-color: var(--surface-subtle) !important;
+}
+
+html.light .bg-slate-800,
+html.light .bg-slate-800\/50,
+html.light .bg-slate-800\/60,
+html.light .bg-slate-800\/70,
+html.light .bg-slate-800\/80,
+html.light .bg-slate-800\/90 {
+  background-color: #E2E8F0 !important;
+}
+
+/* Borders */
+html.light .border-slate-800,
+html.light .border-slate-800\/80,
+html.light .border-slate-800\/60,
+html.light .border-slate-800\/50,
+html.light .border-slate-700,
+html.light .border-slate-700\/80,
+html.light .border-slate-900 {
+  border-color: var(--border) !important;
+}
+
+html.light .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]),
+html.light .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border) !important;
+}
+
+/* Typography Hierarchy */
+html.light .text-slate-100 {
+  color: var(--foreground) !important;
+}
+
+html.light .text-slate-200 {
+  color: #1E293B !important;
+}
+
+html.light .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.light .text-slate-400 {
+  color: #475569 !important;
+}
+
+html.light .text-slate-500 {
+  color: #64748B !important;
+}
+
+html.light .text-slate-600 {
+  color: #94A3B8 !important;
+}
+
+/* Inputs, Textareas, and Dropdown Controls */
+html.light input:not([type="checkbox"]):not([type="radio"]),
+html.light select,
+html.light textarea {
+  background-color: #FFFFFF !important;
+  color: var(--foreground) !important;
+  border-color: var(--input-border) !important;
+}
+
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #94A3B8 !important;
+}
+
+html.light input:focus,
+html.light select:focus,
+html.light textarea:focus {
+  border-color: #059669 !important;
+  box-shadow: 0 0 0 1px #059669 !important;
+}
+
+html.light select option {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+
+/* Button & Nav Hover States in Light Mode */
+html.light button.hover\:bg-slate-800:hover,
+html.light button.hover\:bg-slate-900:hover,
+html.light .hover\:bg-slate-800:hover,
+html.light .hover\:bg-slate-900:hover {
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+html.light nav button.bg-slate-800\/90 {
+  background-color: #ECFDF5 !important;
+  color: #047857 !important;
+}
+
+/* Tables in Light Mode */
+html.light th {
+  background-color: #F8FAFC !important;
+  color: #475569 !important;
+}
+
+html.light tbody tr:hover {
+  background-color: #F8FAFC !important;
+}
+
+/* Card Depth Enhancement for Light Mode */
+html.light .rounded-2xl.border,
+html.light .rounded-xl.border {
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+}
+
+/* Chart SVG overrides in light mode */
+html.light svg line[stroke="#1E293B"],
+html.light svg line[stroke="#334155"] {
+  stroke: var(--chart-grid) !important;
+}
+
+html.light svg circle[stroke="#1E293B"] {
+  stroke: var(--chart-grid) !important;
+}
+
+html.light svg circle[stroke="#0F172A"] {
+  stroke: #FFFFFF !important;
+}
+
+html.light svg text.fill-slate-500 {
+  fill: var(--chart-axis) !important;
 }

@@ -10,6 +10,7 @@ import {
   X,
   TrendingUp,
 } from 'lucide-react';
+import { useTranslation } from '../../i18n';
 
 export type NavPage =
   | 'overview'
@@ -33,14 +34,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
-  const navItems: { id: NavPage; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'journals', label: 'Journals', icon: <BookOpen className="h-4 w-4" /> },
-    { id: 'trades', label: 'Trades', icon: <ArrowLeftRight className="h-4 w-4" /> },
-    { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="h-4 w-4" /> },
-    { id: 'calendar', label: 'Calendar', icon: <Calendar className="h-4 w-4" /> },
-    { id: 'connections', label: 'Connections', icon: <Cable className="h-4 w-4" /> },
-    { id: 'settings', label: 'Settings', icon: <Settings className="h-4 w-4" /> },
+  const { t, isRTL } = useTranslation();
+
+  const navItems: { id: NavPage; labelKey: string; icon: React.ReactNode }[] = [
+    { id: 'overview', labelKey: 'nav.overview', icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'journals', labelKey: 'nav.journals', icon: <BookOpen className="h-4 w-4" /> },
+    { id: 'trades', labelKey: 'nav.trades', icon: <ArrowLeftRight className="h-4 w-4" /> },
+    { id: 'analytics', labelKey: 'nav.analytics', icon: <BarChart3 className="h-4 w-4" /> },
+    { id: 'calendar', labelKey: 'nav.calendar', icon: <Calendar className="h-4 w-4" /> },
+    { id: 'connections', labelKey: 'nav.connections', icon: <Cable className="h-4 w-4" /> },
+    { id: 'settings', labelKey: 'nav.settings', icon: <Settings className="h-4 w-4" /> },
   ];
 
   return (
@@ -55,8 +58,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-[#0B0F17] transition-transform duration-200 lg:static lg:translate-x-0 ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed top-0 bottom-0 z-50 flex w-64 flex-col border-slate-800 bg-[#0B0F17] transition-transform duration-200 lg:static lg:translate-x-0 ${
+          isRTL
+            ? 'right-0 border-l ' + (mobileOpen ? 'translate-x-0' : 'translate-x-full')
+            : 'left-0 border-r ' + (mobileOpen ? 'translate-x-0' : '-translate-x-full')
         }`}
       >
         {/* Brand Zone */}
@@ -67,15 +72,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-base tracking-tight text-slate-100 font-sans">
-                TradeJournal
+                {t('app.name')}
               </span>
               <span className="text-[10px] text-slate-500 font-mono tracking-wider uppercase">
-                Trader Suite
+                {t('app.tagline')}
               </span>
             </div>
           </div>
           <button
             onClick={onCloseMobile}
+            aria-label="Close navigation"
             className="p-1 text-slate-400 hover:text-slate-200 lg:hidden"
           >
             <X className="h-5 w-5" />
@@ -102,7 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className={isActive ? 'text-emerald-400' : 'text-slate-400'}>
                   {item.icon}
                 </span>
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{t(item.labelKey)}</span>
               </button>
             );
           })}
@@ -112,11 +118,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="border-t border-slate-800/80 p-4">
           <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
             <div className="flex items-center justify-between text-[11px] mb-1">
-              <span className="text-slate-400">Environment</span>
-              <span className="font-mono text-emerald-400 text-[10px]">Local Prototype</span>
+              <span className="text-slate-400">{t('app.environment')}</span>
+              <span className="font-mono text-emerald-400 text-[10px]">{t('app.localPrototype')}</span>
             </div>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Stage 1 Foundation. Storage active in browser local storage.
+              {t('app.storageNotice')}
             </p>
           </div>
         </div>
@@ -124,3 +130,4 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </>
   );
 };
+

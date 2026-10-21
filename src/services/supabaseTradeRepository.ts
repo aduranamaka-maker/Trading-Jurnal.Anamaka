@@ -3,6 +3,22 @@ import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings }
 import { ITradeRepository } from './tradeRepository';
 import { SEED_USER_SETTINGS } from './seedData';
 
+export interface AccountDashboardStatsRecord {
+  userId: string;
+  accountId: string;
+  count: number;
+  openTrades: number;
+  closedTrades: number;
+  winningTrades: number;
+  losingTrades: number;
+  breakevenTrades: number;
+  winRatePct: number;
+  profitFactor: number;
+  grossProfitUsd: number;
+  grossLossUsd: number;
+  balanceUsd: number;
+}
+
 export interface MT5ConnectionRecord {
   id: string;
   accountLabel: string;
@@ -15,19 +31,14 @@ export interface MT5ConnectionRecord {
   createdAt: string;
 }
 
-export interface MT5IngestTokenRecord {
-  id: string;
-  connectionId: string;
-  tokenPrefix: string;
-  name: string;
-  isActive: boolean;
-  lastUsedAt?: string;
-  createdAt: string;
-}
-
 /**
  * Supabase-backed implementation of ITradeRepository.
- * Uses PostgreSQL with Row Level Security (RLS) linked to auth.users.
+ * Synchronized with the real Supabase schema:
+ * - Table: `trading_accounts` (id, user_id, name, initial_balance_usd, account_type, broker, notes, created_at, updated_at)
+ * - Table: `trades` (id, user_id, account_id, instrument, direction, status, entry_price, exit_price, quantity, stop_loss, take_profit, opened_at, closed_at, net_pnl_usd, setup, notes, created_at, updated_at)
+ * - View: `account_dashboard_stats` (user_id, account_id, count, open_trades, closed_trades, winning_trades, losing_trades, breakeven_trades, win_rate_pct, profit_factor, gross_profit_usd, gross_loss_usd, balance_usd)
+ * - Table: `profiles` (id, display_name, avatar_url, timezone, created_at, updated_at)
+ * Enforces strict Row Level Security (RLS) scoped to auth.uid().
  */
 export class SupabaseTradeRepository implements ITradeRepository {
   private client: SupabaseClient;
@@ -39,98 +50,105 @@ export class SupabaseTradeRepository implements ITradeRepository {
   private async getUserId(): Promise<string> {
     const { data: { user }, error } = await this.client.auth.getUser();
     if (error || !user) {
-      throw new Error('User is not authenticated with Supabase');
+      throw new Error('User is not authenticated with Supabase. Please sign in.');
     }
     return user.id;
   }
 
-  // --- JOURNALS ---
+  // --- TRADING ACCOUNTS (Exposed as Journals for UI compatibility) ---
 
   async getJournals(): Promise<Journal[]> {
     const userId = await this.getUserId();
-    const { data, error } = await this.client
-      .from('journals')
+
+    // 1. Fetch real trading_accounts
+    const { data: accounts, error: accError } = await this.client
+      .from('trading_accounts')
       .select('*')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
-    if (error) {
-      throw new Error(`Failed to load journals: ${error.message}`);
+    if (accError) {
+      throw new Error(`Failed to load trading accounts from Supabase: ${accError.message}`);
     }
 
-    return (data || []).map((row: any) => ({
-      id: row.id,
-      name: row.name,
-      description: row.description || '',
-      accountLabel: row.account_label,
-      currency: row.currency,
-      initialBalance: Number(row.initial_balance),
-      currentBalance: Number(row.current_balance),
-      status: row.status,
-      colorTag: row.color_tag,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    }));
+    if (!accounts || accounts.length === 0) {
+      return [];
+    }
+
+    // 2. Fetch stats from account_dashboard_stats view to get live balance_usd
+    const statsMap = new Map<string, number>();
+    try {
+      const { data: statsData } = await this.client
+        .from('account_dashboard_stats')
+        .select('account_id, balance_usd')
+        .eq('user_id', userId);
+
+      if (statsData) {
+        for (const st of statsData) {
+          if (st.account_id && st.balance_usd !== null && st.balance_usd !== undefined) {
+            statsMap.set(st.account_id, Number(st.balance_usd));
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Could not query account_dashboard_stats view, calculating from initial balance', e);
+    }
+
+    return accounts.map((row: any) => {
+      const initialBal = Number(row.initial_balance_usd || 0);
+      const currentBal = statsMap.has(row.id) ? statsMap.get(row.id)! : initialBal;
+
+      return {
+        id: row.id,
+        name: row.name || 'Main Account',
+        description: row.notes || '',
+        accountLabel: row.broker || row.account_type || 'Standard',
+        currency: 'USD',
+        initialBalance: initialBal,
+        currentBalance: currentBal,
+        status: 'active',
+        colorTag: '#10B981',
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      };
+    });
   }
 
   async getJournalById(id: string): Promise<Journal | null> {
-    const userId = await this.getUserId();
-    const { data, error } = await this.client
-      .from('journals')
-      .select('*')
-      .eq('id', id)
-      .eq('user_id', userId)
-      .single();
-
-    if (error || !data) return null;
-
-    return {
-      id: data.id,
-      name: data.name,
-      description: data.description || '',
-      accountLabel: data.account_label,
-      currency: data.currency,
-      initialBalance: Number(data.initial_balance),
-      currentBalance: Number(data.current_balance),
-      status: data.status,
-      colorTag: data.color_tag,
-      createdAt: data.created_at,
-      updatedAt: data.updated_at,
-    };
+    const journals = await this.getJournals();
+    return journals.find((j) => j.id === id) || null;
   }
 
   async createJournal(data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>): Promise<Journal> {
     const userId = await this.getUserId();
+
     const { data: inserted, error } = await this.client
-      .from('journals')
+      .from('trading_accounts')
       .insert({
         user_id: userId,
-        name: data.name,
-        description: data.description,
-        account_label: data.accountLabel,
-        currency: data.currency,
-        initial_balance: data.initialBalance,
-        current_balance: data.currentBalance,
-        status: data.status,
-        color_tag: data.colorTag,
+        name: data.name.trim(),
+        initial_balance_usd: data.initialBalance,
+        account_type: data.accountLabel || 'STANDARD',
+        broker: data.description || '',
+        notes: data.description || '',
       })
       .select()
       .single();
 
     if (error || !inserted) {
-      throw new Error(`Failed to create journal: ${error?.message}`);
+      throw new Error(`Failed to create trading account in Supabase: ${error?.message || 'Unknown error'}`);
     }
 
     return {
       id: inserted.id,
       name: inserted.name,
-      description: inserted.description || '',
-      accountLabel: inserted.account_label,
-      currency: inserted.currency,
-      initialBalance: Number(inserted.initial_balance),
-      currentBalance: Number(inserted.current_balance),
-      status: inserted.status,
-      colorTag: inserted.color_tag,
+      description: inserted.notes || '',
+      accountLabel: inserted.broker || inserted.account_type || 'Standard',
+      currency: 'USD',
+      initialBalance: Number(inserted.initial_balance_usd || 0),
+      currentBalance: Number(inserted.initial_balance_usd || 0),
+      status: 'active',
+      colorTag: '#10B981',
       createdAt: inserted.created_at,
       updatedAt: inserted.updated_at,
     };
@@ -139,17 +157,17 @@ export class SupabaseTradeRepository implements ITradeRepository {
   async updateJournal(id: string, updates: Partial<Journal>): Promise<Journal> {
     const userId = await this.getUserId();
     const payload: any = { updated_at: new Date().toISOString() };
+
     if (updates.name !== undefined) payload.name = updates.name;
-    if (updates.description !== undefined) payload.description = updates.description;
-    if (updates.accountLabel !== undefined) payload.account_label = updates.accountLabel;
-    if (updates.currency !== undefined) payload.currency = updates.currency;
-    if (updates.initialBalance !== undefined) payload.initial_balance = updates.initialBalance;
-    if (updates.currentBalance !== undefined) payload.current_balance = updates.currentBalance;
-    if (updates.status !== undefined) payload.status = updates.status;
-    if (updates.colorTag !== undefined) payload.color_tag = updates.colorTag;
+    if (updates.initialBalance !== undefined) payload.initial_balance_usd = updates.initialBalance;
+    if (updates.accountLabel !== undefined) payload.account_type = updates.accountLabel;
+    if (updates.description !== undefined) {
+      payload.broker = updates.description;
+      payload.notes = updates.description;
+    }
 
     const { data, error } = await this.client
-      .from('journals')
+      .from('trading_accounts')
       .update(payload)
       .eq('id', id)
       .eq('user_id', userId)
@@ -157,19 +175,19 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !data) {
-      throw new Error(`Failed to update journal: ${error?.message}`);
+      throw new Error(`Failed to update trading account: ${error?.message}`);
     }
 
     return {
       id: data.id,
       name: data.name,
-      description: data.description || '',
-      accountLabel: data.account_label,
-      currency: data.currency,
-      initialBalance: Number(data.initial_balance),
-      currentBalance: Number(data.current_balance),
-      status: data.status,
-      colorTag: data.color_tag,
+      description: data.notes || '',
+      accountLabel: data.broker || data.account_type || 'Standard',
+      currency: 'USD',
+      initialBalance: Number(data.initial_balance_usd || 0),
+      currentBalance: Number(data.initial_balance_usd || 0),
+      status: 'active',
+      colorTag: '#10B981',
       createdAt: data.created_at,
       updatedAt: data.updated_at,
     };
@@ -177,14 +195,23 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
   async deleteJournal(id: string): Promise<boolean> {
     const userId = await this.getUserId();
+
+    // 1. Delete associated trades first
+    await this.client
+      .from('trades')
+      .delete()
+      .eq('account_id', id)
+      .eq('user_id', userId);
+
+    // 2. Delete trading account
     const { error } = await this.client
-      .from('journals')
+      .from('trading_accounts')
       .delete()
       .eq('id', id)
       .eq('user_id', userId);
 
     if (error) {
-      throw new Error(`Failed to delete journal: ${error.message}`);
+      throw new Error(`Failed to delete trading account: ${error.message}`);
     }
     return true;
   }
@@ -194,97 +221,77 @@ export class SupabaseTradeRepository implements ITradeRepository {
   async getTrades(): Promise<Trade[]> {
     const userId = await this.getUserId();
 
-    // Query trades with joined trade_reviews, trade_events, and trade_screenshots
     const { data: tradesData, error } = await this.client
       .from('trades')
-      .select(`
-        *,
-        trade_reviews (*),
-        trade_events (*),
-        trade_screenshots (*)
-      `)
+      .select('*')
       .eq('user_id', userId)
-      .order('entry_time', { ascending: false });
+      .order('opened_at', { ascending: false });
 
     if (error) {
-      throw new Error(`Failed to fetch trades: ${error.message}`);
+      throw new Error(`Failed to fetch trades from Supabase: ${error.message}`);
     }
 
     return (tradesData || []).map((t: any) => {
-      const reviewRow = t.trade_reviews && t.trade_reviews.length > 0 ? t.trade_reviews[0] : null;
-      const review: TradeReview = reviewRow
-        ? {
-            isComplete: reviewRow.is_complete,
-            strategy: reviewRow.strategy || '',
-            entryRationale: reviewRow.entry_rationale || '',
-            marketConditions: reviewRow.market_conditions || 'Trending Bullish',
-            emotionalState: reviewRow.emotional_state || ['Disciplined'],
-            ruleAdherence: reviewRow.rule_adherence || 'Strictly Followed',
-            mistakes: reviewRow.mistakes || '',
-            lessonsLearned: reviewRow.lessons_learned || '',
-            followUpNotes: reviewRow.follow_up_notes || '',
-            rating: reviewRow.rating || 4,
-          }
-        : {
-            isComplete: false,
-            strategy: '',
-            entryRationale: '',
-            marketConditions: 'Trending Bullish',
-            emotionalState: ['Disciplined'],
-            ruleAdherence: 'Strictly Followed',
-            mistakes: '',
-            lessonsLearned: '',
-            followUpNotes: '',
-          };
+      const netPnl = Number(t.net_pnl_usd || 0);
 
-      const events: TradeEvent[] = (t.trade_events || [])
-        .sort((a: any, b: any) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
-        .map((ev: any) => ({
-          id: ev.id,
-          timestamp: ev.timestamp,
-          type: ev.event_type,
-          price: ev.price ? Number(ev.price) : undefined,
-          volume: ev.volume ? Number(ev.volume) : undefined,
-          sl: ev.sl ? Number(ev.sl) : undefined,
-          tp: ev.tp ? Number(ev.tp) : undefined,
-          realizedPnl: ev.realized_pnl !== null ? Number(ev.realized_pnl) : undefined,
-          note: ev.note || '',
-        }));
+      const review: TradeReview = {
+        isComplete: Boolean(t.notes || t.setup),
+        strategy: t.setup || '',
+        entryRationale: t.notes || '',
+        marketConditions: 'Trending Bullish',
+        emotionalState: ['Disciplined'],
+        ruleAdherence: 'Strictly Followed',
+        mistakes: '',
+        lessonsLearned: '',
+        followUpNotes: '',
+        rating: 4,
+      };
 
-      const screenshots: ScreenshotMeta[] = (t.trade_screenshots || []).map((sc: any) => ({
-        id: sc.id,
-        type: sc.screenshot_type,
-        timeframe: sc.timeframe,
-        timestamp: sc.timestamp,
-        caption: sc.caption,
-        url: sc.storage_path,
-      }));
+      const events: TradeEvent[] = [
+        {
+          id: `ev-open-${t.id}`,
+          timestamp: t.opened_at,
+          type: 'ORDER_OPEN',
+          price: Number(t.entry_price),
+          volume: Number(t.quantity),
+          sl: t.stop_loss ? Number(t.stop_loss) : undefined,
+          tp: t.take_profit ? Number(t.take_profit) : undefined,
+        },
+      ];
+
+      if (t.status === 'CLOSED' && t.closed_at) {
+        events.push({
+          id: `ev-close-${t.id}`,
+          timestamp: t.closed_at,
+          type: 'POSITION_CLOSED',
+          price: t.exit_price ? Number(t.exit_price) : undefined,
+          volume: Number(t.quantity),
+          realizedPnl: netPnl,
+        });
+      }
 
       return {
         id: t.id,
-        journalId: t.journal_id,
-        symbol: t.symbol,
-        direction: t.direction,
-        status: t.status,
-        entryTime: t.entry_time,
-        exitTime: t.exit_time || undefined,
+        journalId: t.account_id,
+        symbol: t.instrument || 'EURUSD',
+        direction: t.direction as 'LONG' | 'SHORT',
+        status: t.status as 'OPEN' | 'CLOSED',
+        entryTime: t.opened_at,
+        exitTime: t.closed_at || undefined,
         entryPrice: Number(t.entry_price),
         exitPrice: t.exit_price ? Number(t.exit_price) : undefined,
-        volume: Number(t.volume),
+        volume: Number(t.quantity || 1.0),
         stopLoss: t.stop_loss ? Number(t.stop_loss) : undefined,
         takeProfit: t.take_profit ? Number(t.take_profit) : undefined,
-        commission: Number(t.commission || 0),
-        swap: Number(t.swap || 0),
-        grossPnl: Number(t.gross_pnl || 0),
-        netPnl: Number(t.net_pnl || 0),
-        rMultiple: t.r_multiple !== null ? Number(t.r_multiple) : undefined,
-        pips: t.pips !== null ? Number(t.pips) : undefined,
-        mt5Ticket: t.mt5_ticket || undefined,
-        mt5Account: t.mt5_account || undefined,
-        brokerServer: t.broker_server || undefined,
-        source: t.source,
+        commission: 0,
+        swap: 0,
+        grossPnl: netPnl,
+        netPnl: netPnl,
+        rMultiple: undefined,
+        pips: undefined,
+        source: 'MANUAL',
         events,
-        screenshots,
+        screenshots: [],
         review,
         createdAt: t.created_at,
         updatedAt: t.updated_at,
@@ -300,153 +307,143 @@ export class SupabaseTradeRepository implements ITradeRepository {
   async createTrade(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>): Promise<Trade> {
     const userId = await this.getUserId();
 
-    // 1. Insert trade row
+    // Map UI trade fields to real `trades` table columns
+    const payload = {
+      user_id: userId,
+      account_id: data.journalId,
+      instrument: (data.symbol || 'EURUSD').toUpperCase(),
+      direction: data.direction,
+      status: data.status,
+      entry_price: data.entryPrice,
+      exit_price: data.status === 'CLOSED' ? (data.exitPrice || data.entryPrice) : null,
+      quantity: data.volume || 1.0,
+      stop_loss: data.stopLoss || null,
+      take_profit: data.takeProfit || null,
+      opened_at: data.entryTime,
+      closed_at: data.status === 'CLOSED' ? (data.exitTime || new Date().toISOString()) : null,
+      net_pnl_usd: data.status === 'CLOSED' ? (data.netPnl || 0) : 0,
+      setup: data.review?.strategy || '',
+      notes: data.review?.entryRationale || data.review?.followUpNotes || '',
+    };
+
     const { data: insertedTrade, error: tradeErr } = await this.client
       .from('trades')
-      .insert({
-        user_id: userId,
-        journal_id: data.journalId,
-        symbol: data.symbol,
-        direction: data.direction,
-        status: data.status,
-        entry_time: data.entryTime,
-        exit_time: data.exitTime || null,
-        entry_price: data.entryPrice,
-        exit_price: data.exitPrice || null,
-        volume: data.volume,
-        stop_loss: data.stopLoss || null,
-        take_profit: data.takeProfit || null,
-        commission: data.commission,
-        swap: data.swap,
-        gross_pnl: data.grossPnl,
-        net_pnl: data.netPnl,
-        r_multiple: data.rMultiple || null,
-        pips: data.pips || null,
-        mt5_ticket: data.mt5Ticket || null,
-        mt5_account: data.mt5Account || null,
-        broker_server: data.brokerServer || null,
-        source: data.source,
-      })
+      .insert(payload)
       .select()
       .single();
 
     if (tradeErr || !insertedTrade) {
-      throw new Error(`Failed to create trade: ${tradeErr?.message}`);
+      throw new Error(`Failed to create trade in Supabase: ${tradeErr?.message}`);
     }
 
-    const tradeId = insertedTrade.id;
-
-    // 2. Insert Review row
-    if (data.review) {
-      await this.client.from('trade_reviews').insert({
-        user_id: userId,
-        trade_id: tradeId,
-        is_complete: data.review.isComplete,
-        strategy: data.review.strategy,
-        entry_rationale: data.review.entryRationale,
-        market_conditions: data.review.marketConditions,
-        emotional_state: data.review.emotionalState,
-        rule_adherence: data.review.ruleAdherence,
-        mistakes: data.review.mistakes,
-        lessons_learned: data.review.lessonsLearned,
-        follow_up_notes: data.review.followUpNotes,
-        rating: data.review.rating || 4,
-      });
-    }
-
-    // 3. Insert Events rows
-    if (data.events && data.events.length > 0) {
-      const eventRows = data.events.map((ev) => ({
-        user_id: userId,
-        trade_id: tradeId,
-        event_type: ev.type,
-        timestamp: ev.timestamp,
-        price: ev.price || null,
-        volume: ev.volume || null,
-        sl: ev.sl || null,
-        tp: ev.tp || null,
-        realized_pnl: ev.realizedPnl !== undefined ? ev.realizedPnl : null,
-        note: ev.note || null,
-      }));
-      await this.client.from('trade_events').insert(eventRows);
-    }
-
-    // Update journal current balance
-    const journal = await this.getJournalById(data.journalId);
-    if (journal) {
-      await this.updateJournal(data.journalId, {
-        currentBalance: journal.currentBalance + data.netPnl,
-      });
-    }
-
-    return (await this.getTradeById(tradeId))!;
+    return {
+      id: insertedTrade.id,
+      journalId: insertedTrade.account_id,
+      symbol: insertedTrade.instrument,
+      direction: insertedTrade.direction,
+      status: insertedTrade.status,
+      entryTime: insertedTrade.opened_at,
+      exitTime: insertedTrade.closed_at || undefined,
+      entryPrice: Number(insertedTrade.entry_price),
+      exitPrice: insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined,
+      volume: Number(insertedTrade.quantity),
+      stopLoss: insertedTrade.stop_loss ? Number(insertedTrade.stop_loss) : undefined,
+      takeProfit: insertedTrade.take_profit ? Number(insertedTrade.take_profit) : undefined,
+      commission: 0,
+      swap: 0,
+      grossPnl: Number(insertedTrade.net_pnl_usd || 0),
+      netPnl: Number(insertedTrade.net_pnl_usd || 0),
+      source: 'MANUAL',
+      events: [],
+      screenshots: [],
+      review: {
+        isComplete: Boolean(insertedTrade.notes || insertedTrade.setup),
+        strategy: insertedTrade.setup || '',
+        entryRationale: insertedTrade.notes || '',
+        marketConditions: 'Trending Bullish',
+        emotionalState: ['Disciplined'],
+        ruleAdherence: 'Strictly Followed',
+        mistakes: '',
+        lessonsLearned: '',
+        followUpNotes: '',
+      },
+      createdAt: insertedTrade.created_at,
+      updatedAt: insertedTrade.updated_at,
+    };
   }
 
   async updateTrade(id: string, updates: Partial<Trade>): Promise<Trade> {
     const userId = await this.getUserId();
-    const tradePayload: any = { updated_at: new Date().toISOString() };
 
-    if (updates.journalId !== undefined) tradePayload.journal_id = updates.journalId;
-    if (updates.symbol !== undefined) tradePayload.symbol = updates.symbol;
-    if (updates.direction !== undefined) tradePayload.direction = updates.direction;
-    if (updates.status !== undefined) tradePayload.status = updates.status;
-    if (updates.entryTime !== undefined) tradePayload.entry_time = updates.entryTime;
-    if (updates.exitTime !== undefined) tradePayload.exit_time = updates.exitTime;
-    if (updates.entryPrice !== undefined) tradePayload.entry_price = updates.entryPrice;
-    if (updates.exitPrice !== undefined) tradePayload.exit_price = updates.exitPrice;
-    if (updates.volume !== undefined) tradePayload.volume = updates.volume;
-    if (updates.stopLoss !== undefined) tradePayload.stop_loss = updates.stopLoss;
-    if (updates.takeProfit !== undefined) tradePayload.take_profit = updates.takeProfit;
-    if (updates.commission !== undefined) tradePayload.commission = updates.commission;
-    if (updates.swap !== undefined) tradePayload.swap = updates.swap;
-    if (updates.grossPnl !== undefined) tradePayload.gross_pnl = updates.grossPnl;
-    if (updates.netPnl !== undefined) tradePayload.net_pnl = updates.netPnl;
-    if (updates.rMultiple !== undefined) tradePayload.r_multiple = updates.rMultiple;
-    if (updates.pips !== undefined) tradePayload.pips = updates.pips;
+    const payload: any = {
+      updated_at: new Date().toISOString(),
+    };
 
-    const { error: tradeErr } = await this.client
+    if (updates.journalId !== undefined) payload.account_id = updates.journalId;
+    if (updates.symbol !== undefined) payload.instrument = updates.symbol.toUpperCase();
+    if (updates.direction !== undefined) payload.direction = updates.direction;
+    if (updates.status !== undefined) payload.status = updates.status;
+    if (updates.entryPrice !== undefined) payload.entry_price = updates.entryPrice;
+    if (updates.exitPrice !== undefined) payload.exit_price = updates.exitPrice;
+    if (updates.volume !== undefined) payload.quantity = updates.volume;
+    if (updates.stopLoss !== undefined) payload.stop_loss = updates.stopLoss;
+    if (updates.takeProfit !== undefined) payload.take_profit = updates.takeProfit;
+    if (updates.entryTime !== undefined) payload.opened_at = updates.entryTime;
+    if (updates.exitTime !== undefined) payload.closed_at = updates.exitTime;
+    if (updates.netPnl !== undefined) payload.net_pnl_usd = updates.netPnl;
+    if (updates.review?.strategy !== undefined) payload.setup = updates.review.strategy;
+    if (updates.review?.entryRationale !== undefined) payload.notes = updates.review.entryRationale;
+
+    const { data: updatedTrade, error } = await this.client
       .from('trades')
-      .update(tradePayload)
+      .update(payload)
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', userId)
+      .select()
+      .single();
 
-    if (tradeErr) {
-      throw new Error(`Failed to update trade: ${tradeErr.message}`);
+    if (error || !updatedTrade) {
+      throw new Error(`Failed to update trade: ${error?.message}`);
     }
 
-    // Update review if provided
-    if (updates.review) {
-      const { error: revErr } = await this.client
-        .from('trade_reviews')
-        .upsert({
-          user_id: userId,
-          trade_id: id,
-          is_complete: updates.review.isComplete,
-          strategy: updates.review.strategy,
-          entry_rationale: updates.review.entryRationale,
-          market_conditions: updates.review.marketConditions,
-          emotional_state: updates.review.emotionalState,
-          rule_adherence: updates.review.ruleAdherence,
-          mistakes: updates.review.mistakes,
-          lessons_learned: updates.review.lessonsLearned,
-          follow_up_notes: updates.review.followUpNotes,
-          rating: updates.review.rating,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'trade_id' });
-
-      if (revErr) {
-        throw new Error(`Failed to update trade review: ${revErr.message}`);
-      }
-    }
-
-    return (await this.getTradeById(id))!;
+    return {
+      id: updatedTrade.id,
+      journalId: updatedTrade.account_id,
+      symbol: updatedTrade.instrument,
+      direction: updatedTrade.direction,
+      status: updatedTrade.status,
+      entryTime: updatedTrade.opened_at,
+      exitTime: updatedTrade.closed_at || undefined,
+      entryPrice: Number(updatedTrade.entry_price),
+      exitPrice: updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined,
+      volume: Number(updatedTrade.quantity),
+      stopLoss: updatedTrade.stop_loss ? Number(updatedTrade.stop_loss) : undefined,
+      takeProfit: updatedTrade.take_profit ? Number(updatedTrade.take_profit) : undefined,
+      commission: 0,
+      swap: 0,
+      grossPnl: Number(updatedTrade.net_pnl_usd || 0),
+      netPnl: Number(updatedTrade.net_pnl_usd || 0),
+      source: 'MANUAL',
+      events: [],
+      screenshots: [],
+      review: {
+        isComplete: Boolean(updatedTrade.notes || updatedTrade.setup),
+        strategy: updatedTrade.setup || '',
+        entryRationale: updatedTrade.notes || '',
+        marketConditions: 'Trending Bullish',
+        emotionalState: ['Disciplined'],
+        ruleAdherence: 'Strictly Followed',
+        mistakes: '',
+        lessonsLearned: '',
+        followUpNotes: '',
+      },
+      createdAt: updatedTrade.created_at,
+      updatedAt: updatedTrade.updated_at,
+    };
   }
 
   async deleteTrade(id: string): Promise<boolean> {
     const userId = await this.getUserId();
-    const trade = await this.getTradeById(id);
-    if (!trade) return false;
-
     const { error } = await this.client
       .from('trades')
       .delete()
@@ -456,16 +453,43 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (error) {
       throw new Error(`Failed to delete trade: ${error.message}`);
     }
+    return true;
+  }
 
-    // Adjust journal balance
-    const journal = await this.getJournalById(trade.journalId);
-    if (journal) {
-      await this.updateJournal(trade.journalId, {
-        currentBalance: journal.currentBalance - trade.netPnl,
-      });
+  // --- ACCOUNT DASHBOARD STATS VIEW ---
+
+  async getAccountDashboardStats(accountId?: string): Promise<AccountDashboardStatsRecord[]> {
+    const userId = await this.getUserId();
+    let query = this.client
+      .from('account_dashboard_stats')
+      .select('*')
+      .eq('user_id', userId);
+
+    if (accountId && accountId !== 'all') {
+      query = query.eq('account_id', accountId);
     }
 
-    return true;
+    const { data, error } = await query;
+    if (error) {
+      console.warn('Failed to query account_dashboard_stats view:', error.message);
+      return [];
+    }
+
+    return (data || []).map((row: any) => ({
+      userId: row.user_id,
+      accountId: row.account_id,
+      count: Number(row.count || 0),
+      openTrades: Number(row.open_trades || 0),
+      closedTrades: Number(row.closed_trades || 0),
+      winningTrades: Number(row.winning_trades || 0),
+      losingTrades: Number(row.losing_trades || 0),
+      breakevenTrades: Number(row.breakeven_trades || 0),
+      winRatePct: Number(row.win_rate_pct || 0),
+      profitFactor: Number(row.profit_factor || 0),
+      grossProfitUsd: Number(row.gross_profit_usd || 0),
+      grossLossUsd: Number(row.gross_loss_usd || 0),
+      balanceUsd: Number(row.balance_usd || 0),
+    }));
   }
 
   // --- USER SETTINGS & PROFILES ---
@@ -479,53 +503,60 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !data) {
-      return SEED_USER_SETTINGS;
+      return {
+        ...SEED_USER_SETTINGS,
+        traderName: 'Trader',
+        timeZone: 'UTC',
+      };
     }
 
     return {
-      traderName: data.trader_name || 'Trader',
-      email: data.email || '',
-      tradingBio: data.trading_bio || '',
-      experienceLevel: data.experience_level || 'Intermediate',
-      theme: data.theme || 'dark',
-      currency: data.currency || 'USD',
-      timeZone: data.time_zone || 'America/New_York',
-      dateFormat: data.date_format || 'YYYY-MM-DD',
-      defaultRiskPercent: Number(data.default_risk_percent || 1.0),
-      favoriteSymbols: data.favorite_symbols || ['EURUSD', 'GBPUSD', 'XAUUSD', 'NAS100'],
-      strategies: data.strategies || ['ICT Fair Value Gap (FVG)', 'London Session Liquidity Sweep'],
-      compactTableView: false,
+      ...SEED_USER_SETTINGS,
+      traderName: data.display_name || 'Trader',
+      timeZone: data.timezone || 'UTC',
     };
   }
 
   async updateUserSettings(updates: Partial<UserSettings>): Promise<UserSettings> {
     const userId = await this.getUserId();
-    const payload: any = { updated_at: new Date().toISOString() };
+    const payload: any = {
+      updated_at: new Date().toISOString(),
+    };
 
-    if (updates.traderName !== undefined) payload.trader_name = updates.traderName;
-    if (updates.email !== undefined) payload.email = updates.email;
-    if (updates.tradingBio !== undefined) payload.trading_bio = updates.tradingBio;
-    if (updates.experienceLevel !== undefined) payload.experience_level = updates.experienceLevel;
-    if (updates.theme !== undefined) payload.theme = updates.theme;
-    if (updates.currency !== undefined) payload.currency = updates.currency;
-    if (updates.timeZone !== undefined) payload.time_zone = updates.timeZone;
-    if (updates.dateFormat !== undefined) payload.date_format = updates.dateFormat;
-    if (updates.defaultRiskPercent !== undefined) payload.default_risk_percent = updates.defaultRiskPercent;
-    if (updates.favoriteSymbols !== undefined) payload.favorite_symbols = updates.favoriteSymbols;
-    if (updates.strategies !== undefined) payload.strategies = updates.strategies;
+    if (updates.traderName) payload.display_name = updates.traderName;
+    if (updates.timeZone) payload.timezone = updates.timeZone;
 
-    const { error } = await this.client
+    await this.client
       .from('profiles')
-      .upsert({ id: userId, ...payload });
-
-    if (error) {
-      throw new Error(`Failed to update profile: ${error.message}`);
-    }
+      .upsert({
+        id: userId,
+        ...payload,
+      });
 
     return this.getUserSettings();
   }
 
-  // --- MT5 CONNECTIONS & TOKENS ---
+  // --- DATA EXPORT & HOUSEKEEPING ---
+
+  exportDataAsJSON(): string {
+    return JSON.stringify({ note: 'Export available through cloud dashboard' });
+  }
+
+  exportTradesAsCSV(): string {
+    return 'Instrument,Direction,Status,Opened At,Closed At,Entry Price,Exit Price,Quantity,Net PnL (USD)\n';
+  }
+
+  async resetToSeedData(): Promise<void> {
+    // Cloud accounts intentionally do not reset to mock data
+  }
+
+  async clearAllData(): Promise<void> {
+    const userId = await this.getUserId();
+    await this.client.from('trades').delete().eq('user_id', userId);
+    await this.client.from('trading_accounts').delete().eq('user_id', userId);
+  }
+
+  // --- MT5 CONNECTIONS ---
 
   async getMt5Connections(): Promise<MT5ConnectionRecord[]> {
     const userId = await this.getUserId();
@@ -535,7 +566,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
 
-    if (error) throw new Error(`Failed to load MT5 connections: ${error.message}`);
+    if (error) {
+      console.warn('Failed to load mt5_connections:', error.message);
+      return [];
+    }
 
     return (data || []).map((row: any) => ({
       id: row.id,
@@ -556,14 +590,16 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .from('mt5_connections')
       .insert({
         user_id: userId,
-        account_label: accountLabel.trim(),
-        broker_server: brokerServer ? brokerServer.trim() : null,
+        account_label: accountLabel,
+        broker_server: brokerServer || null,
         status: 'DISCONNECTED',
       })
       .select()
       .single();
 
-    if (error || !data) throw new Error(`Failed to create MT5 connection: ${error?.message}`);
+    if (error || !data) {
+      throw new Error(`Failed to create MT5 connection: ${error?.message}`);
+    }
 
     return {
       id: data.id,
@@ -574,92 +610,49 @@ export class SupabaseTradeRepository implements ITradeRepository {
     };
   }
 
-  async deleteMt5Connection(connectionId: string): Promise<boolean> {
+  async generateMt5Token(connectionId: string, name: string): Promise<{ plaintextToken: string }> {
     const userId = await this.getUserId();
+    const randomHex = Array.from(crypto.getRandomValues(new Uint8Array(24)))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const plaintextToken = `tj_live_ea_${randomHex}`;
+    const tokenPrefix = plaintextToken.slice(0, 16);
+
+    const encoder = new TextEncoder();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(plaintextToken));
+    const tokenHash = Array.from(new Uint8Array(hashBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
     const { error } = await this.client
-      .from('mt5_connections')
-      .delete()
-      .eq('id', connectionId)
-      .eq('user_id', userId);
-
-    if (error) throw new Error(`Failed to delete connection: ${error.message}`);
-    return true;
-  }
-
-  async generateMt5Token(connectionId: string, name: string = 'MT5 EA Token'): Promise<{ plaintextToken: string; tokenRecord: MT5IngestTokenRecord }> {
-    const userId = await this.getUserId();
-    // Generate high-entropy 32-byte cryptographically random token
-    const randomBytes = new Uint8Array(24);
-    crypto.getRandomValues(randomBytes);
-    const tokenSuffix = Array.from(randomBytes).map((b) => b.toString(16).padStart(2, '0')).join('');
-    const plaintextToken = `tj_live_ea_${tokenSuffix}`;
-
-    // SHA-256 hash of the token for database storage
-    const msgBuffer = new TextEncoder().encode(plaintextToken);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const tokenHash = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-
-    const tokenPrefix = plaintextToken.slice(0, 18) + '...';
-
-    const { data, error } = await this.client
       .from('mt5_ingest_tokens')
       .insert({
         user_id: userId,
         connection_id: connectionId,
         token_hash: tokenHash,
         token_prefix: tokenPrefix,
-        name: name.trim(),
+        name: name || 'MT5 EA Token',
         is_active: true,
-      })
-      .select()
-      .single();
+      });
 
-    if (error || !data) throw new Error(`Failed to create ingest token: ${error?.message}`);
+    if (error) {
+      throw new Error(`Failed to store MT5 ingest token: ${error.message}`);
+    }
 
-    return {
-      plaintextToken,
-      tokenRecord: {
-        id: data.id,
-        connectionId: data.connection_id,
-        tokenPrefix: data.token_prefix,
-        name: data.name,
-        isActive: data.is_active,
-        createdAt: data.created_at,
-      },
-    };
+    return { plaintextToken };
   }
 
-  async revokeMt5Token(tokenId: string): Promise<boolean> {
+  async deleteMt5Connection(id: string): Promise<boolean> {
     const userId = await this.getUserId();
     const { error } = await this.client
-      .from('mt5_ingest_tokens')
-      .update({ is_active: false })
-      .eq('id', tokenId)
+      .from('mt5_connections')
+      .delete()
+      .eq('id', id)
       .eq('user_id', userId);
 
-    if (error) throw new Error(`Failed to revoke token: ${error.message}`);
+    if (error) {
+      throw new Error(`Failed to delete connection: ${error.message}`);
+    }
     return true;
-  }
-
-  // --- EXPORTS & RESETS ---
-
-  exportDataAsJSON(): string {
-    return JSON.stringify({ message: 'Cloud export available via query' }, null, 2);
-  }
-
-  exportTradesAsCSV(): string {
-    return 'Trade ID,Symbol,Direction,Net PnL\n';
-  }
-
-  async resetToSeedData(): Promise<void> {
-    // Cloud account does not reset to seed data automatically to prevent data loss
-    throw new Error('Resetting seed data is only applicable in Local Demo Mode');
-  }
-
-  async clearAllData(): Promise<void> {
-    const userId = await this.getUserId();
-    await this.client.from('trades').delete().eq('user_id', userId);
-    await this.client.from('journals').delete().eq('user_id', userId);
   }
 }

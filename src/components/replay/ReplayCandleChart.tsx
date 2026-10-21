@@ -19,6 +19,7 @@ interface ReplayCandleChartProps {
   entryCandleTime?: number;
   exitCandleTime?: number;
   height?: number;
+  theme?: 'dark' | 'light';
 }
 
 export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
@@ -28,6 +29,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
   entryCandleTime,
   exitCandleTime,
   height = 480,
+  theme = 'dark',
 }) => {
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -41,42 +43,43 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
     if (!chartContainerRef.current) return;
 
     const container = chartContainerRef.current;
+    const isDark = theme !== 'light';
 
     const chart = createChart(container, {
       width: container.clientWidth || 800,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: '#070A0F' },
-        textColor: '#94A3B8',
+        background: { type: ColorType.Solid, color: isDark ? '#070A0F' : '#FFFFFF' },
+        textColor: isDark ? '#94A3B8' : '#475569',
         fontFamily: "'JetBrains Mono', monospace",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: 'rgba(30, 41, 59, 0.4)', style: LineStyle.Dotted },
-        horzLines: { color: 'rgba(30, 41, 59, 0.4)', style: LineStyle.Dotted },
+        vertLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)', style: LineStyle.Dotted },
+        horzLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)', style: LineStyle.Dotted },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: {
-          color: '#64748B',
+          color: isDark ? '#64748B' : '#94A3B8',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#1E293B',
+          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
         },
         horzLine: {
-          color: '#64748B',
+          color: isDark ? '#64748B' : '#94A3B8',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#1E293B',
+          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
         },
       },
       timeScale: {
-        borderColor: '#1E293B',
+        borderColor: isDark ? '#1E293B' : '#CBD5E1',
         timeVisible: true,
         secondsVisible: false,
       },
       rightPriceScale: {
-        borderColor: '#1E293B',
+        borderColor: isDark ? '#1E293B' : '#CBD5E1',
         scaleMargins: {
           top: 0.1,
           bottom: 0.2, // Leaves room for volume histogram below
@@ -159,63 +162,93 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       });
     }
 
-    // Exit Price Line
-    if (trade.exitPrice && trade.exitPrice > 0) {
-      candleSeries.createPriceLine({
-        price: trade.exitPrice,
-        color: trade.netPnl >= 0 ? '#10B981' : '#F43F5E',
-        lineWidth: 1,
-        lineStyle: LineStyle.Dotted,
-        axisLabelVisible: true,
-        title: `EXIT ($${formatPrice(trade.exitPrice, trade.symbol)})`,
-      });
-    }
-
-    // Crosshair hover listener to update tooltip
+    // Crosshair move subscription for hover telemetry
     chart.subscribeCrosshairMove((param) => {
-      if (!param.time || !param.seriesData) {
+      if (
+        param.point === undefined ||
+        !param.time ||
+        param.point.x < 0 ||
+        param.point.x > container.clientWidth ||
+        param.point.y < 0 ||
+        param.point.y > container.clientHeight
+      ) {
         setHoveredBar(null);
-        return;
-      }
-      const data = param.seriesData.get(candleSeries) as any;
-      if (data) {
-        setHoveredBar({
-          time: Number(param.time),
-          open: data.open,
-          high: data.high,
-          low: data.low,
-          close: data.close,
-          volume: 0,
-        });
+      } else {
+        const barData = param.seriesData.get(candleSeries) as any;
+        if (barData) {
+          setHoveredBar({
+            time: Number(param.time),
+            open: barData.open,
+            high: barData.high,
+            low: barData.low,
+            close: barData.close,
+            volume: 0,
+          });
+        }
       }
     });
 
-    // Resize observer
-    const handleResize = () => {
-      if (chartContainerRef.current && chartRef.current) {
-        chartRef.current.applyOptions({
-          width: chartContainerRef.current.clientWidth,
-        });
+    // ResizeObserver for clean responsive behavior across desktop, tablet, and mobile
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect && chartRef.current) {
+          chartRef.current.applyOptions({
+            width: Math.floor(entry.contentRect.width),
+            height: Math.floor(entry.contentRect.height) || height,
+          });
+        }
       }
-    };
+    });
 
-    const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
     return () => {
       resizeObserver.disconnect();
       chart.remove();
       chartRef.current = null;
+      candleSeriesRef.current = null;
+      volumeSeriesRef.current = null;
     };
-  }, [height, trade]);
+  }, [trade, height]); // Re-create if trade changes
 
-  // Update data when bars change
+  // Update theme dynamically without re-creating series
   useEffect(() => {
-    if (!candleSeriesRef.current || !volumeSeriesRef.current || !bars || bars.length === 0) {
-      return;
-    }
+    if (!chartRef.current) return;
+    const isDark = theme !== 'light';
 
-    const candleData = bars.map((b) => ({
+    chartRef.current.applyOptions({
+      layout: {
+        background: { type: ColorType.Solid, color: isDark ? '#070A0F' : '#FFFFFF' },
+        textColor: isDark ? '#94A3B8' : '#475569',
+      },
+      grid: {
+        vertLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)' },
+        horzLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)' },
+      },
+      crosshair: {
+        vertLine: {
+          color: isDark ? '#64748B' : '#94A3B8',
+          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+        },
+        horzLine: {
+          color: isDark ? '#64748B' : '#94A3B8',
+          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+        },
+      },
+      timeScale: {
+        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+      },
+      rightPriceScale: {
+        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+      },
+    });
+  }, [theme]);
+
+  // Update candlestick and volume data dynamically on step / stream tick
+  useEffect(() => {
+    if (!candleSeriesRef.current || !volumeSeriesRef.current) return;
+
+    const formattedCandles = bars.map((b) => ({
       time: b.time as any,
       open: b.open,
       high: b.high,
@@ -223,18 +256,19 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       close: b.close,
     }));
 
-    const volumeData = bars.map((b) => ({
+    const formattedVolume = bars.map((b) => ({
       time: b.time as any,
-      value: b.volume,
-      color: b.close >= b.open ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)',
+      value: b.volume || 1,
+      color: b.close >= b.open ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)',
     }));
 
-    candleSeriesRef.current.setData(candleData);
-    volumeSeriesRef.current.setData(volumeData);
+    candleSeriesRef.current.setData(formattedCandles);
+    volumeSeriesRef.current.setData(formattedVolume);
 
-    // Entry & Exit Markers
+    // Trade markers: Entry and Exit markers
     const markers: any[] = [];
-    if (entryCandleTime) {
+
+    if (entryCandleTime && bars.some((b) => b.time === entryCandleTime)) {
       markers.push({
         time: entryCandleTime as any,
         position: trade.direction === 'LONG' ? 'belowBar' : 'aboveBar',
@@ -262,9 +296,12 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
   const activeBar = hoveredBar || (bars.length > 0 ? bars[bars.length - 1] : null);
 
   return (
-    <div className="relative flex flex-col w-full h-full bg-[#070A0F] rounded-xl overflow-hidden border border-slate-800">
+    <div
+      dir="ltr"
+      className="relative flex flex-col w-full h-full bg-[#070A0F] dark:bg-[#070A0F] rounded-xl overflow-hidden border border-slate-800"
+    >
       {/* Top Floating Telemetry Bar */}
-      <div className="absolute top-2.5 left-3.5 z-20 flex flex-wrap items-center gap-4 text-xs font-mono pointer-events-none select-none bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800/80 backdrop-blur-xs">
+      <div className="absolute top-2.5 left-3.5 z-20 flex flex-wrap items-center gap-3 text-xs font-mono pointer-events-none select-none bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800/80 backdrop-blur-xs">
         <span className="font-bold text-slate-200">{trade.symbol}</span>
         {activeBar && (
           <div className="flex items-center gap-3 text-[11px]">
@@ -297,15 +334,15 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       </div>
 
       {/* Main Chart Canvas Container */}
-      <div ref={chartContainerRef} className="w-full flex-1" style={{ minHeight: height }} />
+      <div ref={chartContainerRef} className="w-full flex-1 min-h-[300px]" style={{ height }} />
 
       {/* Attribution Footer */}
-      <div className="flex items-center justify-between px-3 py-1 bg-slate-950/90 border-t border-slate-900 text-[10px] text-slate-500 font-mono">
+      <div className="flex flex-wrap items-center justify-between px-3 py-1 bg-slate-950/90 border-t border-slate-900 text-[10px] text-slate-500 font-mono gap-2">
         <span>
-          Replay: {bars.length} visible closed bars
-          {currentReplayTime && ` · Replay Cursor: ${new Date(currentReplayTime * 1000).toLocaleString()}`}
+          Replay: {bars.length} visible bars
+          {currentReplayTime && ` · Cursor: ${new Date(currentReplayTime * 1000).toLocaleTimeString()}`}
         </span>
-        <span>Powered by Lightweight Charts™ (Apache-2.0, TradingView, Inc.)</span>
+        <span className="hidden sm:inline">Powered by Lightweight Charts™</span>
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,9 +11,61 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+      (function() {
+        try {
+          // Initialize Theme
+          var saved = localStorage.getItem('tradejournal_theme');
+          var theme = saved;
+          if (!theme) {
+            var settingsRaw = localStorage.getItem('tradejournal_settings');
+            if (settingsRaw) {
+              var parsed = JSON.parse(settingsRaw);
+              if (parsed && (parsed.theme === 'light' || parsed.theme === 'dark')) {
+                theme = parsed.theme;
+              }
+            }
+          }
+          if (!theme) {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+              theme = 'light';
+            } else {
+              theme = 'dark';
+            }
+          }
+          document.documentElement.classList.remove('light', 'dark');
+          document.documentElement.classList.add(theme);
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme;
+
+          // Initialize Language & Direction
+          var savedLang = localStorage.getItem('tradejournal_language');
+          if (!savedLang) {
+            var sRaw = localStorage.getItem('tradejournal_settings');
+            if (sRaw) {
+              var p = JSON.parse(sRaw);
+              if (p && (p.language === 'en' || p.language === 'fa')) {
+                savedLang = p.language;
+              }
+            }
+          }
+          if (savedLang === 'fa') {
+            document.documentElement.lang = 'fa';
+            document.documentElement.dir = 'rtl';
+            document.documentElement.classList.add('rtl');
+            document.documentElement.classList.remove('ltr');
+          } else {
+            document.documentElement.lang = 'en';
+            document.documentElement.dir = 'ltr';
+            document.documentElement.classList.add('ltr');
+            document.documentElement.classList.remove('rtl');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#0B0F17] text-slate-100 font-sans antialiased selection:bg-emerald-500/20 selection:text-emerald-300">
+  <body class="font-sans antialiased selection:bg-emerald-500/20 selection:text-emerald-400 min-h-screen">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

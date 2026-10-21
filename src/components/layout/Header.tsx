@@ -7,9 +7,11 @@ import {
   Unplug,
   User,
   Plus,
+  Globe,
 } from 'lucide-react';
 import { Journal, UserSettings } from '../../types';
 import { NavPage } from './Sidebar';
+import { useTranslation } from '../../i18n';
 
 interface HeaderProps {
   currentPage: NavPage;
@@ -26,37 +28,6 @@ interface HeaderProps {
   onSignOut?: () => void;
 }
 
-const pageTitles: Record<NavPage, { title: string; subtitle: string }> = {
-  overview: {
-    title: 'Performance Overview',
-    subtitle: 'High-level trading analytics, equity curve, and win rate diagnostics',
-  },
-  journals: {
-    title: 'Trading Journals',
-    subtitle: 'Organize trades across accounts, prop firms, and distinct strategies',
-  },
-  trades: {
-    title: 'Trade Log & Records',
-    subtitle: 'Filter, inspect, and review individual trade executions',
-  },
-  analytics: {
-    title: 'Detailed Analytics',
-    subtitle: 'In-depth performance by symbol, strategy, day of week, and distribution',
-  },
-  calendar: {
-    title: 'Trading Calendar',
-    subtitle: 'Daily P&L matrix, frequency analysis, and session reviews',
-  },
-  connections: {
-    title: 'Terminal Connections',
-    subtitle: 'MetaTrader 5 (MT5) Expert Advisor setup and sync protocol',
-  },
-  settings: {
-    title: 'Settings & Data',
-    subtitle: 'Trader profile, display preferences, and cloud data management',
-  },
-};
-
 export const Header: React.FC<HeaderProps> = ({
   currentPage,
   journals,
@@ -71,38 +42,42 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAuthModal,
   onSignOut,
 }) => {
-  const meta = pageTitles[currentPage] || { title: 'TradeJournal', subtitle: '' };
+  const { t, language, setLanguage } = useTranslation();
+
+  const title = t(`pages.${currentPage}.title`);
+  const subtitle = t(`pages.${currentPage}.subtitle`);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-800 bg-[#0B0F17]/90 px-4 md:px-8 backdrop-blur-md">
-      {/* Left: Mobile hamburger & Page Title */}
-      <div className="flex items-center gap-3">
+      {/* Left / Start: Mobile hamburger & Page Title */}
+      <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onToggleMobileMenu}
-          className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 lg:hidden"
+          aria-label="Open menu"
+          className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 lg:hidden shrink-0"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div>
-          <h1 className="text-base md:text-lg font-bold text-slate-100 tracking-tight">
-            {meta.title}
+        <div className="min-w-0 truncate">
+          <h1 className="text-base md:text-lg font-bold text-slate-100 tracking-tight truncate">
+            {title}
           </h1>
-          <p className="hidden md:block text-xs text-slate-400">
-            {meta.subtitle}
+          <p className="hidden md:block text-xs text-slate-400 truncate">
+            {subtitle}
           </p>
         </div>
       </div>
 
-      {/* Right Zone: Status Indicators + Journal Filter + Quick Actions */}
-      <div className="flex items-center gap-3 md:gap-4">
+      {/* Right / End: Status Indicators + Language + Theme + Quick Actions */}
+      <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0">
         {/* MT5 Status Indicator */}
         <div
           title="MetaTrader 5 terminal connector is not connected in this prototype stage."
           className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-[11px] text-slate-400"
         >
           <Unplug className="h-3.5 w-3.5 text-amber-500" />
-          <span className="font-medium text-slate-300">MT5:</span>
-          <span className="text-amber-400 font-mono">Not Connected</span>
+          <span className="font-medium text-slate-300">{t('header.mt5Status')}</span>
+          <span className="text-amber-400 font-mono text-[10px]">{t('header.notConnected')}</span>
         </div>
 
         {/* Cloud Persistence / Demo Indicator */}
@@ -112,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-400"
           >
             <Database className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="font-mono hidden sm:inline">Cloud Synced</span>
+            <span className="font-mono hidden sm:inline">{t('header.cloudSynced')}</span>
             <span className="font-mono sm:hidden">Cloud</span>
           </div>
         ) : (
@@ -126,10 +101,10 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 text-[11px] text-slate-400 transition-colors cursor-pointer"
           >
             <Database className="h-3.5 w-3.5 text-cyan-400" />
-            <span className="text-cyan-300 font-mono">Demo Mode</span>
+            <span className="text-cyan-300 font-mono">{t('header.demoMode')}</span>
             {isCloudConfigured && (
-              <span className="text-[10px] text-emerald-400 font-medium underline ml-1">
-                (Sign In)
+              <span className="text-[10px] text-emerald-400 font-medium underline ms-1">
+                ({t('header.signIn')})
               </span>
             )}
           </button>
@@ -142,7 +117,7 @@ export const Header: React.FC<HeaderProps> = ({
             onChange={(e) => onSelectJournal(e.target.value)}
             className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
-            <option value="all">All Journals ({journals.length})</option>
+            <option value="all">{t('header.allJournals')} ({journals.length})</option>
             {journals.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.name}
@@ -157,14 +132,26 @@ export const Header: React.FC<HeaderProps> = ({
           className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-xs"
         >
           <Plus className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Log Trade</span>
+          <span className="hidden sm:inline">{t('header.logTrade')}</span>
+        </button>
+
+        {/* Language Switcher */}
+        <button
+          onClick={() => setLanguage(language === 'en' ? 'fa' : 'en')}
+          title={language === 'en' ? 'تغییر به زبان فارسی (RTL)' : 'Switch to English (LTR)'}
+          aria-label={language === 'en' ? 'Switch to Persian' : 'Switch to English'}
+          className="flex items-center gap-1 px-2 py-1 text-xs text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors font-medium border border-slate-800 hover:border-slate-700"
+        >
+          <Globe className="h-3.5 w-3.5 text-emerald-400" />
+          <span className="font-mono text-[11px] font-bold">{language === 'en' ? 'FA' : 'EN'}</span>
         </button>
 
         {/* Theme Toggle */}
         <button
           onClick={onToggleTheme}
-          title={`Switch to ${settings.theme === 'dark' ? 'Light' : 'Dark'} mode`}
-          className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors"
+          title={settings.theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
+          aria-label={settings.theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+          className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors border border-slate-800 hover:border-slate-700"
         >
           {settings.theme === 'dark' ? (
             <Sun className="h-4 w-4" />
@@ -174,11 +161,12 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* User profile avatar badge or Sign In / Out */}
-        <div className="flex items-center gap-2 pl-1 border-l border-slate-800">
+        <div className="flex items-center gap-2 ltr:pl-1 ltr:border-l rtl:pr-1 rtl:border-r border-slate-800">
           <button
             onClick={currentUser ? onSignOut : onOpenAuthModal}
-            title={currentUser ? `Signed in as ${currentUser.email}. Click to Sign Out.` : 'Sign in to Cloud'}
-            className="flex items-center gap-2 text-left group"
+            title={currentUser ? `Signed in as ${currentUser.email}. Click to Sign Out.` : t('header.cloudLogin')}
+            aria-label={currentUser ? 'Sign out' : 'Sign in to cloud'}
+            className="flex items-center gap-2 text-start group"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-slate-300 font-mono text-xs border border-slate-700 group-hover:border-emerald-500 transition-colors">
               {settings.traderName ? settings.traderName.charAt(0) : <User className="h-3.5 w-3.5" />}
@@ -188,7 +176,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {currentUser?.email?.split('@')[0] || settings.traderName.split(' ')[0]}
               </span>
               <span className="text-[10px] text-slate-500 group-hover:text-emerald-400 transition-colors">
-                {currentUser ? 'Sign out' : 'Cloud Login'}
+                {currentUser ? t('header.signOut') : t('header.cloudLogin')}
               </span>
             </div>
           </button>

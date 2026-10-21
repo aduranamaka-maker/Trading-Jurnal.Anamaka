@@ -8,7 +8,6 @@ import {
   tradeRepository,
   localTradeRepository,
   setActiveRepository,
-  importLocalDataToCloud,
 } from './services/tradeRepository';
 import { SupabaseTradeRepository } from './services/supabaseTradeRepository';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
@@ -23,11 +22,15 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { AuthPage } from './pages/AuthPage';
+import { OnboardingAccountPage } from './pages/OnboardingAccountPage';
 import { TradeFormModal } from './components/trades/TradeFormModal';
 import { JournalFormModal } from './components/journals/JournalFormModal';
 import { ReplayModal } from './components/replay/ReplayModal';
-import { AuthModal } from './components/auth/AuthModal';
 import { SEED_USER_SETTINGS } from './services/seedData';
+import { applyTheme, getInitialTheme } from './utils/theme';
+import { LanguageProvider, applyLanguage, getInitialLanguage, Language } from './i18n';
+import { AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<NavPage>('overview');
@@ -37,11 +40,11 @@ export default function App() {
   const [selectedJournalId, setSelectedJournalId] = useState<string>('all');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Authentication & Cloud Sync state
   const isCloudConfigured = isSupabaseConfigured();
   const [currentUser, setCurrentUser] = useState<any | null>(null);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   // Modals and detail states
   const [inspectingTrade, setInspectingTrade] = useState<Trade | null>(null);
@@ -60,8 +63,15 @@ export default function App() {
     }
   }, []);
 
-  // Load repository data
+  // Initialize theme & language on mount from persistent storage/system
+  useEffect(() => {
+    applyTheme(getInitialTheme());
+    applyLanguage(getInitialLanguage());
+  }, []);
+
+  // Load repository data from real Supabase
   const loadData = useCallback(async () => {
+    setFetchError(null);
     try {
       const [loadedJournals, loadedTrades, loadedSettings] = await Promise.all([
         tradeRepository.getJournals(),
@@ -72,16 +82,14 @@ export default function App() {
       setTrades(loadedTrades);
       setSettings(loadedSettings);
 
-      // Apply theme to document
-      if (loadedSettings.theme === 'light') {
-        document.documentElement.classList.remove('dark');
-        document.documentElement.classList.add('light');
-      } else {
-        document.documentElement.classList.remove('light');
-        document.documentElement.classList.add('dark');
+      // Apply theme and language immediately to document root
+      applyTheme(loadedSettings.theme);
+      if (loadedSettings.language) {
+        applyLanguage(loadedSettings.language);
       }
-    } catch (e) {
-      console.error('Failed to load TradeJournal repository data', e);
+    } catch (e: any) {
+      console.error('Failed to load TradeJournal repository data:', e);
+      setFetchError(e?.message || 'Error communicating with Supabase database.');
     } finally {
       setLoading(false);
     }
@@ -94,7 +102,11 @@ export default function App() {
         const user = session?.user ?? null;
         setCurrentUser(user);
         setupRepositoryForUser(user);
-        loadData();
+        if (user) {
+          loadData();
+        } else {
+          setLoading(false);
+        }
       });
 
       const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -102,7 +114,13 @@ export default function App() {
           const user = session?.user ?? null;
           setCurrentUser(user);
           setupRepositoryForUser(user);
-          loadData();
+          if (user) {
+            loadData();
+          } else {
+            setJournals([]);
+            setTrades([]);
+            setLoading(false);
+          }
         }
       );
 
@@ -111,7 +129,7 @@ export default function App() {
       };
     } else {
       setupRepositoryForUser(null);
-      loadData();
+      setLoading(false);
     }
   }, [setupRepositoryForUser, loadData]);
 
@@ -119,120 +137,140 @@ export default function App() {
   const handleSignOut = async () => {
     if (supabase) {
       await supabase.auth.signOut();
-      setCurrentUser(null);
-      setupRepositoryForUser(null);
-      await loadData();
     }
-  };
-
-  // Import local data into cloud account
-  const handleImportLocalToCloud = async (): Promise<{
-    importedJournals: number;
-    importedTrades: number;
-  }> => {
-    if (!supabase || !currentUser) {
-      throw new Error('You must be signed in to import data to your cloud account.');
-    }
-    const cloudRepo = new SupabaseTradeRepository(supabase);
-    const result = await importLocalDataToCloud(cloudRepo);
-    await loadData();
-    return result;
+    setCurrentUser(null);
+    setupRepositoryForUser(null);
+    setJournals([]);
+    setTrades([]);
   };
 
   // Theme toggle
   const handleToggleTheme = async () => {
     const newTheme = settings.theme === 'dark' ? 'light' : 'dark';
-    const updated = await tradeRepository.updateUserSettings({ theme: newTheme });
-    setSettings(updated);
+    applyTheme(newTheme);
+    try {
+      const updated = await tradeRepository.updateUserSettings({ theme: newTheme });
+      setSettings(updated);
+    } catch {
+      setSettings((prev) => ({ ...prev, theme: newTheme }));
+    }
+  };
 
-    if (newTheme === 'light') {
-      document.documentElement.classList.remove('dark');
-      document.documentElement.classList.add('light');
-    } else {
-      document.documentElement.classList.remove('light');
-      document.documentElement.classList.add('dark');
+  // Language change handler
+  const handleLanguageChange = async (newLang: Language) => {
+    applyLanguage(newLang);
+    try {
+      const updated = await tradeRepository.updateUserSettings({ language: newLang });
+      setSettings(updated);
+    } catch {
+      setSettings((prev) => ({ ...prev, language: newLang }));
+    }
+  };
+
+  // Create initial trading account onboarding handler
+  const handleCreateInitialAccount = async (data: {
+    name: string;
+    initialBalance: number;
+    accountLabel: string;
+    description: string;
+  }) => {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      await tradeRepository.createJournal({
+        name: data.name,
+        initialBalance: data.initialBalance,
+        currentBalance: data.initialBalance,
+        accountLabel: data.accountLabel,
+        description: data.description,
+        currency: 'USD',
+        status: 'active',
+        colorTag: '#10B981',
+      });
+      await loadData();
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to create initial trading account');
+      setLoading(false);
     }
   };
 
   // Trade actions
   const handleSaveTrade = async (tradeData: Partial<Trade>) => {
-    if (editingTrade) {
-      const updated = await tradeRepository.updateTrade(editingTrade.id, tradeData);
-      setEditingTrade(null);
-      if (inspectingTrade?.id === updated.id) {
-        setInspectingTrade(updated);
+    setFetchError(null);
+    try {
+      if (editingTrade) {
+        await tradeRepository.updateTrade(editingTrade.id, tradeData);
+        setEditingTrade(null);
+      } else {
+        await tradeRepository.createTrade(
+          tradeData as Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>
+        );
       }
-    } else {
-      const journalId = tradeData.journalId || journals[0]?.id || 'journal-apex-100k';
-      await tradeRepository.createTrade({
-        journalId,
-        symbol: tradeData.symbol || 'EURUSD',
-        direction: tradeData.direction || 'LONG',
-        status: tradeData.status || 'CLOSED',
-        entryTime: tradeData.entryTime || new Date().toISOString(),
-        exitTime: tradeData.exitTime,
-        entryPrice: tradeData.entryPrice || 1.0,
-        exitPrice: tradeData.exitPrice,
-        volume: tradeData.volume || 1.0,
-        stopLoss: tradeData.stopLoss,
-        takeProfit: tradeData.takeProfit,
-        commission: tradeData.commission || 0,
-        swap: tradeData.swap || 0,
-        grossPnl: tradeData.grossPnl || 0,
-        netPnl: tradeData.netPnl || 0,
-        rMultiple: tradeData.rMultiple,
-        source: 'MANUAL',
-        events: tradeData.events || [],
-        screenshots: tradeData.screenshots || [],
-        review: tradeData.review || {
-          isComplete: false,
-          strategy: 'Uncategorized',
-          entryRationale: '',
-          marketConditions: 'Trending Bullish',
-          emotionalState: ['Disciplined'],
-          ruleAdherence: 'Strictly Followed',
-          mistakes: '',
-          lessonsLearned: '',
-          followUpNotes: '',
-        },
-      });
+      setIsTradeModalOpen(false);
+      await loadData();
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to save trade');
     }
-    await loadData();
   };
 
   const handleDeleteTrade = async (id: string) => {
-    await tradeRepository.deleteTrade(id);
-    if (inspectingTrade?.id === id) {
-      setInspectingTrade(null);
+    setFetchError(null);
+    try {
+      await tradeRepository.deleteTrade(id);
+      if (inspectingTrade?.id === id) {
+        setInspectingTrade(null);
+      }
+      await loadData();
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to delete trade');
     }
-    await loadData();
   };
 
   const handleSaveReview = async (tradeId: string, updates: Partial<Trade>) => {
-    const updated = await tradeRepository.updateTrade(tradeId, updates);
-    setInspectingTrade(updated);
-    await loadData();
+    setFetchError(null);
+    try {
+      const updated = await tradeRepository.updateTrade(tradeId, updates);
+      setInspectingTrade(updated);
+      await loadData();
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to update trade review');
+    }
   };
 
   // Journal actions
   const handleCreateJournal = async (
     data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>
   ) => {
-    await tradeRepository.createJournal(data);
-    await loadData();
+    setFetchError(null);
+    try {
+      await tradeRepository.createJournal(data);
+      await loadData();
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to create journal');
+    }
   };
 
   const handleUpdateJournal = async (id: string, updates: Partial<Journal>) => {
-    await tradeRepository.updateJournal(id, updates);
-    await loadData();
+    setFetchError(null);
+    try {
+      await tradeRepository.updateJournal(id, updates);
+      await loadData();
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to update journal');
+    }
   };
 
   const handleDeleteJournal = async (id: string) => {
-    await tradeRepository.deleteJournal(id);
-    if (selectedJournalId === id) {
-      setSelectedJournalId('all');
+    setFetchError(null);
+    try {
+      await tradeRepository.deleteJournal(id);
+      if (selectedJournalId === id) {
+        setSelectedJournalId('all');
+      }
+      await loadData();
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to delete journal');
     }
-    await loadData();
   };
 
   // Data management actions
@@ -279,175 +317,227 @@ export default function App() {
   };
 
   const getActiveJournalName = (jId: string) => {
-    return journals.find((j) => j.id === jId)?.name || 'Default Journal';
+    return journals.find((j) => j.id === jId)?.name || 'Default Account';
   };
 
-  return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#0B0F17] text-slate-100">
-      {/* Sidebar Navigation */}
-      <Sidebar
-        currentPage={currentPage}
-        onNavigate={(p) => {
-          setCurrentPage(p);
-          setInspectingTrade(null);
-        }}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
+  // 1. Initial Loading Screen
+  if (loading) {
+    return (
+      <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
+        <div className="flex h-screen w-full items-center justify-center bg-[var(--background)] text-[var(--foreground)]">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-10 w-10 animate-spin rounded-full border-3 border-emerald-500 border-t-transparent" />
+            <span className="font-mono text-xs text-slate-400">Loading TradeJournal...</span>
+          </div>
+        </div>
+      </LanguageProvider>
+    );
+  }
 
-      {/* Main Content Area */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top Header */}
-        <Header
-          currentPage={currentPage}
-          journals={journals}
-          selectedJournalId={selectedJournalId}
-          onSelectJournal={setSelectedJournalId}
-          onOpenNewTrade={() => {
-            setEditingTrade(null);
-            setIsTradeModalOpen(true);
-          }}
-          onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
-          settings={settings}
+  // 2. Unauthenticated State: Show Login & Sign-up Page First
+  if (!currentUser) {
+    return (
+      <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
+        <AuthPage
+          onAuthSuccess={loadData}
+          currentTheme={settings.theme}
           onToggleTheme={handleToggleTheme}
-          currentUser={currentUser}
-          isCloudConfigured={isCloudConfigured}
-          onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        />
+      </LanguageProvider>
+    );
+  }
+
+  // 3. Authenticated but No Trading Accounts Yet: Onboarding Flow
+  if (currentUser && journals.length === 0) {
+    return (
+      <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
+        <OnboardingAccountPage
+          onCreateAccount={handleCreateInitialAccount}
           onSignOut={handleSignOut}
+          userEmail={currentUser.email}
+        />
+      </LanguageProvider>
+    );
+  }
+
+  // 4. Authenticated with Trading Account(s): Full Dashboard View
+  return (
+    <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
+      <div className="flex h-screen w-full overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+        {/* Sidebar Navigation */}
+        <Sidebar
+          currentPage={currentPage}
+          onNavigate={(p) => {
+            setCurrentPage(p);
+            setInspectingTrade(null);
+          }}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
 
-        {/* Viewport Scroll Canvas */}
-        <main className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
-          {loading ? (
-            <div className="flex h-64 w-full items-center justify-center text-sm text-slate-500 font-mono">
-              Loading TradeJournal workspace...
+        {/* Main Content Area */}
+        <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+          {/* Top Header */}
+          <Header
+            currentPage={currentPage}
+            journals={journals}
+            selectedJournalId={selectedJournalId}
+            onSelectJournal={setSelectedJournalId}
+            onOpenNewTrade={() => {
+              setEditingTrade(null);
+              setIsTradeModalOpen(true);
+            }}
+            onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
+            settings={settings}
+            onToggleTheme={handleToggleTheme}
+            currentUser={currentUser}
+            isCloudConfigured={isCloudConfigured}
+            onOpenAuthModal={() => {}}
+            onSignOut={handleSignOut}
+          />
+
+          {/* Error Banner when database query fails */}
+          {fetchError && (
+            <div className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex items-center justify-between text-xs text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <span>{fetchError}</span>
+              </div>
+              <button
+                onClick={loadData}
+                className="flex items-center gap-1 px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-medium transition-colors cursor-pointer"
+              >
+                <RefreshCw className="h-3 w-3" />
+                <span>Retry</span>
+              </button>
             </div>
-          ) : inspectingTrade ? (
-            <TradeDetailPage
-              trade={inspectingTrade}
-              journalName={getActiveJournalName(inspectingTrade.journalId)}
-              onBack={() => setInspectingTrade(null)}
-              onSaveReview={handleSaveReview}
-              onOpenReplay={(t) => setReplayTrade(t)}
-            />
-          ) : currentPage === 'overview' ? (
-            <OverviewPage
-              trades={trades}
-              journals={journals}
-              selectedJournalId={selectedJournalId}
-              onSelectJournal={setSelectedJournalId}
-              onOpenTrade={handleOpenTradeDetail}
-              onOpenNewTrade={() => {
-                setEditingTrade(null);
-                setIsTradeModalOpen(true);
-              }}
-              onOpenNewJournal={() => setIsJournalModalOpen(true)}
-              onNavigateToTrades={() => setCurrentPage('trades')}
-            />
-          ) : currentPage === 'journals' ? (
-            <JournalsPage
-              journals={journals}
-              trades={trades}
-              onSelectJournal={(id) => {
-                setSelectedJournalId(id);
-                setCurrentPage('overview');
-              }}
-              onCreateJournal={handleCreateJournal}
-              onUpdateJournal={handleUpdateJournal}
-              onDeleteJournal={handleDeleteJournal}
-              onOpenTrade={handleOpenTradeDetail}
-              onOpenReplay={(t) => setReplayTrade(t)}
-            />
-          ) : currentPage === 'trades' ? (
-            <TradesPage
-              trades={trades}
-              journals={journals}
-              onOpenTrade={handleOpenTradeDetail}
-              onOpenNewTrade={() => {
-                setEditingTrade(null);
-                setIsTradeModalOpen(true);
-              }}
-              onEditTrade={(t) => {
-                setEditingTrade(t);
-                setIsTradeModalOpen(true);
-              }}
-              onDeleteTrade={handleDeleteTrade}
-              onOpenReplay={(t) => setReplayTrade(t)}
-              selectedJournalId={selectedJournalId}
-              onSelectJournal={setSelectedJournalId}
-            />
-          ) : currentPage === 'analytics' ? (
-            <AnalyticsPage
-              trades={trades}
-              journals={journals}
-              selectedJournalId={selectedJournalId}
-              onSelectJournal={setSelectedJournalId}
-            />
-          ) : currentPage === 'calendar' ? (
-            <CalendarPage
-              trades={trades}
-              journals={journals}
-              selectedJournalId={selectedJournalId}
-              onSelectJournal={setSelectedJournalId}
-              onOpenTrade={handleOpenTradeDetail}
-            />
-          ) : currentPage === 'connections' ? (
-            <ConnectionsPage
-              onOpenAuthModal={() => setIsAuthModalOpen(true)}
-            />
-          ) : (
-            <SettingsPage
-              settings={settings}
-              onUpdateSettings={async (updates) => {
-                const updated = await tradeRepository.updateUserSettings(updates);
-                setSettings(updated);
-              }}
-              onExportJSON={handleExportJSON}
-              onExportCSV={handleExportCSV}
-              onResetSeedData={handleResetSeedData}
-              onClearAllData={handleClearAllData}
-              currentUser={currentUser}
-              isCloudConfigured={isCloudConfigured}
-              onImportLocalToCloud={handleImportLocalToCloud}
-            />
           )}
-        </main>
+
+          {/* Dynamic Page Views */}
+          <main className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
+            {inspectingTrade ? (
+              <TradeDetailPage
+                trade={inspectingTrade}
+                journalName={getActiveJournalName(inspectingTrade.journalId)}
+                onBack={() => setInspectingTrade(null)}
+                onSaveReview={handleSaveReview}
+                onOpenReplay={() => setReplayTrade(inspectingTrade)}
+              />
+            ) : currentPage === 'overview' ? (
+              <OverviewPage
+                trades={trades}
+                journals={journals}
+                selectedJournalId={selectedJournalId}
+                onSelectJournal={setSelectedJournalId}
+                onOpenTrade={handleOpenTradeDetail}
+                onOpenNewTrade={() => {
+                  setEditingTrade(null);
+                  setIsTradeModalOpen(true);
+                }}
+                onOpenNewJournal={() => setIsJournalModalOpen(true)}
+                onNavigateToTrades={() => setCurrentPage('trades')}
+              />
+            ) : currentPage === 'journals' ? (
+              <JournalsPage
+                journals={journals}
+                trades={trades}
+                onSelectJournal={(id) => {
+                  setSelectedJournalId(id);
+                  setCurrentPage('overview');
+                }}
+                onCreateJournal={handleCreateJournal}
+                onUpdateJournal={handleUpdateJournal}
+                onDeleteJournal={handleDeleteJournal}
+                onOpenTrade={handleOpenTradeDetail}
+                onOpenReplay={(t) => setReplayTrade(t)}
+              />
+            ) : currentPage === 'trades' ? (
+              <TradesPage
+                trades={trades}
+                journals={journals}
+                onOpenTrade={handleOpenTradeDetail}
+                onOpenNewTrade={() => {
+                  setEditingTrade(null);
+                  setIsTradeModalOpen(true);
+                }}
+                onEditTrade={(t) => {
+                  setEditingTrade(t);
+                  setIsTradeModalOpen(true);
+                }}
+                onDeleteTrade={handleDeleteTrade}
+                onOpenReplay={(t) => setReplayTrade(t)}
+                selectedJournalId={selectedJournalId}
+                onSelectJournal={setSelectedJournalId}
+              />
+            ) : currentPage === 'analytics' ? (
+              <AnalyticsPage
+                trades={trades}
+                journals={journals}
+                selectedJournalId={selectedJournalId}
+                onSelectJournal={setSelectedJournalId}
+              />
+            ) : currentPage === 'calendar' ? (
+              <CalendarPage
+                trades={trades}
+                journals={journals}
+                selectedJournalId={selectedJournalId}
+                onSelectJournal={setSelectedJournalId}
+                onOpenTrade={handleOpenTradeDetail}
+              />
+            ) : currentPage === 'connections' ? (
+              <ConnectionsPage
+                onOpenAuthModal={() => {}}
+              />
+            ) : (
+              <SettingsPage
+                settings={settings}
+                onUpdateSettings={async (updates) => {
+                  if (updates.theme) applyTheme(updates.theme);
+                  if (updates.language) applyLanguage(updates.language);
+                  const updated = await tradeRepository.updateUserSettings(updates);
+                  setSettings(updated);
+                }}
+                onExportJSON={handleExportJSON}
+                onExportCSV={handleExportCSV}
+                onResetSeedData={handleResetSeedData}
+                onClearAllData={handleClearAllData}
+                currentUser={currentUser}
+                isCloudConfigured={isCloudConfigured}
+                onImportLocalToCloud={async () => ({ importedJournals: 0, importedTrades: 0 })}
+              />
+            )}
+          </main>
+        </div>
+
+        {/* Trade Modal (Create / Edit) */}
+        <TradeFormModal
+          isOpen={isTradeModalOpen}
+          onClose={() => {
+            setIsTradeModalOpen(false);
+            setEditingTrade(null);
+          }}
+          onSave={handleSaveTrade}
+          journals={journals}
+          editingTrade={editingTrade}
+          strategies={settings.strategies}
+        />
+
+        {/* Journal Modal (Create) */}
+        <JournalFormModal
+          isOpen={isJournalModalOpen}
+          onClose={() => setIsJournalModalOpen(false)}
+          onSave={handleCreateJournal}
+        />
+
+        {/* Interactive Candle Replay Engine Modal */}
+        <ReplayModal
+          isOpen={!!replayTrade}
+          trade={replayTrade}
+          userId={currentUser?.id || 'demo_local'}
+          onClose={() => setReplayTrade(null)}
+          theme={settings.theme}
+        />
       </div>
-
-      {/* Trade Modal (Manual Log / Edit) */}
-      <TradeFormModal
-        isOpen={isTradeModalOpen}
-        onClose={() => {
-          setIsTradeModalOpen(false);
-          setEditingTrade(null);
-        }}
-        onSave={handleSaveTrade}
-        journals={journals}
-        editingTrade={editingTrade}
-        strategies={settings.strategies}
-      />
-
-      {/* Journal Modal (Create) */}
-      <JournalFormModal
-        isOpen={isJournalModalOpen}
-        onClose={() => setIsJournalModalOpen(false)}
-        onSave={handleCreateJournal}
-      />
-
-      {/* Interactive Candle Replay Engine Modal */}
-      <ReplayModal
-        isOpen={!!replayTrade}
-        trade={replayTrade}
-        userId={currentUser?.id || 'demo_local'}
-        onClose={() => setReplayTrade(null)}
-      />
-
-      {/* Supabase Authentication Modal */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onAuthSuccess={loadData}
-      />
-    </div>
+    </LanguageProvider>
   );
 }

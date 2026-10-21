@@ -28,6 +28,7 @@ import { MetricCard } from '../components/common/MetricCard';
 import { EquityCurveChart } from '../components/charts/EquityCurveChart';
 import { BarChart, BarChartItem } from '../components/charts/BarChart';
 import { WinLossDonut } from '../components/charts/WinLossDonut';
+import { useTranslation } from '../i18n';
 
 interface OverviewPageProps {
   trades: Trade[];
@@ -50,6 +51,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   onOpenNewJournal,
   onNavigateToTrades,
 }) => {
+  const { t } = useTranslation();
   const [dateRange, setDateRange] = useState<DateRangePreset>('all');
 
   // Filter trades based on active journal and date range
@@ -139,28 +141,28 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     return filteredTrades.filter((t) => !t.review?.isComplete).length;
   }, [filteredTrades]);
 
+  const datePresets = [
+    { id: 'all', label: t('trades.allRanges') },
+    { id: 'today', label: 'Today' },
+    { id: 'this_week', label: 'This Week' },
+    { id: 'this_month', label: 'This Month' },
+    { id: 'last_30_days', label: '30D' },
+  ] as const;
+
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-150">
+    <div className="space-y-6 pb-12 animate-in fade-in duration-150 min-w-0">
       {/* Top Filter and Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-slate-900/40 p-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
-            <Filter className="h-3.5 w-3.5 text-slate-500" /> Date Filter:
+            <Filter className="h-3.5 w-3.5 text-slate-500" /> {t('common.filter')}:
           </span>
-          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
-            {(
-              [
-                { id: 'all', label: 'All Time' },
-                { id: 'today', label: 'Today' },
-                { id: 'this_week', label: 'This Week' },
-                { id: 'this_month', label: 'This Month' },
-                { id: 'last_30_days', label: 'Last 30 Days' },
-              ] as const
-            ).map((item) => (
+          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 flex-wrap">
+            {datePresets.map((item) => (
               <button
                 key={item.id}
-                onClick={() => setDateRange(item.id)}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                onClick={() => setDateRange(item.id as DateRangePreset)}
+                className={`px-2.5 sm:px-3 py-1 text-xs font-medium rounded-md transition-colors ${
                   dateRange === item.id
                     ? 'bg-slate-800 text-emerald-400 shadow-xs'
                     : 'text-slate-400 hover:text-slate-200'
@@ -172,14 +174,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-400">Journal:</span>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="text-slate-400">{t('trades.filterByJournal')}:</span>
           <select
             value={selectedJournalId}
             onChange={(e) => onSelectJournal(e.target.value)}
             className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
-            <option value="all">All Journals ({journals.length})</option>
+            <option value="all">{t('header.allJournals')} ({journals.length})</option>
             {journals.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.name}
@@ -189,43 +191,43 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </div>
 
-      {/* KPI Metrics Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      {/* KPI Metrics Strip - Responsive grid that prevents number overflow */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 min-w-0">
         <MetricCard
-          title="Net P&L"
+          title={t('overview.netPnl')}
           value={`${metrics.totalNetPnl >= 0 ? '+' : ''}${formatCurrency(metrics.totalNetPnl)}`}
           trend={metrics.totalNetPnl >= 0 ? 'positive' : 'negative'}
-          subtitle={`${metrics.closedTrades} closed trades`}
+          subtitle={`${metrics.closedTrades} ${t('overview.closedTrades')}`}
           highlight={true}
         />
         <MetricCard
-          title="Win Rate"
+          title={t('overview.winRate')}
           value={formatPercent(metrics.winRate)}
           trend={metrics.winRate >= 50 ? 'positive' : 'neutral'}
           subtitle={`${metrics.winningTrades}W / ${metrics.losingTrades}L`}
         />
         <MetricCard
-          title="Profit Factor"
+          title={t('overview.profitFactor')}
           value={metrics.profitFactor > 99 ? '99.9+' : metrics.profitFactor.toFixed(2)}
           trend={metrics.profitFactor >= 1.5 ? 'positive' : metrics.profitFactor >= 1 ? 'neutral' : 'negative'}
-          subtitle={`Win/Loss: ${metrics.winLossRatio.toFixed(2)}`}
+          subtitle={`W/L: ${metrics.winLossRatio.toFixed(2)}`}
         />
         <MetricCard
-          title="Avg Win / Loss"
-          value={`${formatCurrency(metrics.avgWin)} / -${formatCurrency(metrics.avgLoss)}`}
+          title={t('overview.avgWinLoss')}
+          value={`${formatCurrency(metrics.avgWin).replace(/\.00$/, '')} / -${formatCurrency(metrics.avgLoss).replace(/\.00$/, '')}`}
           subtitle={`Ratio: ${(metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2)}`}
         />
         <MetricCard
-          title="Max Drawdown"
+          title={t('overview.maxDrawdown')}
           value={`-${formatPercent(metrics.maxDrawdownPercent)}`}
           trend={metrics.maxDrawdownPercent > 10 ? 'negative' : 'neutral'}
-          subtitle={`-${formatCurrency(metrics.maxDrawdownAmount)}`}
+          subtitle={`-${formatCurrency(metrics.maxDrawdownAmount).replace(/\.00$/, '')}`}
         />
         <MetricCard
-          title="Expectancy"
+          title={t('overview.expectancy')}
           value={`${metrics.expectancy >= 0 ? '+' : ''}${formatCurrency(metrics.expectancy)}`}
           trend={metrics.expectancy >= 0 ? 'positive' : 'negative'}
-          subtitle="per executed trade"
+          subtitle={t('overview.perTrade')}
         />
       </div>
 
@@ -334,75 +336,93 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-800 text-slate-500 font-mono">
-                  <th className="pb-2">Symbol</th>
-                  <th className="pb-2">Type</th>
-                  <th className="pb-2">Date</th>
-                  <th className="pb-2">Lots</th>
-                  <th className="pb-2 text-right">Net P&L</th>
-                  <th className="pb-2 text-right">R-Multiple</th>
-                  <th className="pb-2 text-center">Review</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 font-mono">
-                {recentTrades.map((trade) => {
-                  const isPositive = trade.netPnl >= 0;
-                  return (
-                    <tr
-                      key={trade.id}
-                      onClick={() => onOpenTrade(trade)}
-                      className="cursor-pointer hover:bg-slate-800/40 transition-colors"
-                    >
-                      <td className="py-2.5 font-bold text-slate-200">
-                        {trade.symbol}
-                      </td>
-                      <td className="py-2.5">
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] ${
-                            trade.direction === 'LONG'
-                              ? 'bg-emerald-500/10 text-emerald-400'
-                              : 'bg-rose-500/10 text-rose-400'
+          {recentTrades.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400 space-y-2">
+              <p className="text-slate-300 font-medium">
+                {t('trades.noTrades') || 'No trades recorded in this account yet.'}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Click below to log your first manual execution.
+              </p>
+              <button
+                onClick={onOpenNewTrade}
+                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t('header.logTrade')}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-800 text-slate-500 font-mono">
+                    <th className="pb-2">Symbol</th>
+                    <th className="pb-2">Type</th>
+                    <th className="pb-2">Date</th>
+                    <th className="pb-2">Lots</th>
+                    <th className="pb-2 text-right">Net P&L</th>
+                    <th className="pb-2 text-right">R-Multiple</th>
+                    <th className="pb-2 text-center">Review</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 font-mono">
+                  {recentTrades.map((trade) => {
+                    const isPositive = trade.netPnl >= 0;
+                    return (
+                      <tr
+                        key={trade.id}
+                        onClick={() => onOpenTrade(trade)}
+                        className="cursor-pointer hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="py-2.5 font-bold text-slate-200">
+                          {trade.symbol}
+                        </td>
+                        <td className="py-2.5">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] ${
+                              trade.direction === 'LONG'
+                                ? 'bg-emerald-500/10 text-emerald-400'
+                                : 'bg-rose-500/10 text-rose-400'
+                            }`}
+                          >
+                            {trade.direction}
+                          </span>
+                        </td>
+                        <td className="py-2.5 text-slate-400">
+                          {new Date(trade.entryTime).toLocaleDateString([], {
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </td>
+                        <td className="py-2.5 text-slate-300">
+                          {trade.volume.toFixed(2)}
+                        </td>
+                        <td
+                          className={`py-2.5 text-right font-semibold tabular-nums ${
+                            isPositive ? 'text-emerald-400' : 'text-rose-400'
                           }`}
                         >
-                          {trade.direction}
-                        </span>
-                      </td>
-                      <td className="py-2.5 text-slate-400">
-                        {new Date(trade.entryTime).toLocaleDateString([], {
-                          month: 'short',
-                          day: 'numeric',
-                        })}
-                      </td>
-                      <td className="py-2.5 text-slate-300">
-                        {trade.volume.toFixed(2)}
-                      </td>
-                      <td
-                        className={`py-2.5 text-right font-semibold tabular-nums ${
-                          isPositive ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {isPositive ? '+' : ''}
-                        {formatCurrency(trade.netPnl)}
-                      </td>
-                      <td className="py-2.5 text-right text-slate-400 tabular-nums">
-                        {formatRMultiple(trade.rMultiple)}
-                      </td>
-                      <td className="py-2.5 text-center">
-                        {trade.review?.isComplete ? (
-                          <span className="text-[10px] text-emerald-400">Complete</span>
-                        ) : (
-                          <span className="text-[10px] text-amber-400/80">Pending</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          {isPositive ? '+' : ''}
+                          {formatCurrency(trade.netPnl)}
+                        </td>
+                        <td className="py-2.5 text-right text-slate-400 tabular-nums">
+                          {formatRMultiple(trade.rMultiple)}
+                        </td>
+                        <td className="py-2.5 text-center">
+                          {trade.review?.isComplete ? (
+                            <span className="text-[10px] text-emerald-400">Complete</span>
+                          ) : (
+                            <span className="text-[10px] text-amber-400/80">Pending</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
 

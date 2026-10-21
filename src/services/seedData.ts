@@ -48,6 +48,7 @@ export const SEED_USER_SETTINGS: UserSettings = {
   tradingBio: 'Systematic discretionary trader focusing on ICT Fair Value Gaps, London liquidity sweeps, and NY morning index breakouts.',
   experienceLevel: 'Advanced',
   theme: 'dark',
+  language: 'en',
   currency: 'USD',
   timeZone: 'America/New_York',
   dateFormat: 'YYYY-MM-DD',

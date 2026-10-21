@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
   Sliders,
@@ -12,9 +12,12 @@ import {
   Layers,
   FileSpreadsheet,
   FileJson,
+  Globe,
 } from 'lucide-react';
 import { UserSettings } from '../types';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
+import { applyTheme } from '../utils/theme';
+import { useTranslation, Language } from '../i18n';
 
 interface SettingsPageProps {
   settings: UserSettings;
@@ -39,6 +42,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   isCloudConfigured = false,
   onImportLocalToCloud,
 }) => {
+  const { t, language, setLanguage } = useTranslation();
+
   const [traderName, setTraderName] = useState(settings.traderName);
   const [email, setEmail] = useState(settings.email);
   const [tradingBio, setTradingBio] = useState(settings.tradingBio);
@@ -55,6 +60,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const [isImportConfirmOpen, setIsImportConfirmOpen] = useState(false);
 
+  // Sync state if settings prop changes from outside (e.g. header theme or language toggle)
+  useEffect(() => {
+    setTheme(settings.theme);
+  }, [settings.theme]);
+
   const handleSavePreferences = (e: React.FormEvent) => {
     e.preventDefault();
     onUpdateSettings({
@@ -67,6 +77,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       dateFormat,
       defaultRiskPercent: Number(defaultRiskPercent),
       theme,
+      language,
     });
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2500);
@@ -77,8 +88,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* Save Notification Banner */}
       {savedNotice && (
         <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 flex items-center gap-2 text-xs text-emerald-300">
-          <CheckCircle2 className="h-4 w-4" />
-          <span>Preferences updated and persisted to local storage.</span>
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{t('settings.savedNotice')}</span>
         </div>
       )}
 
@@ -87,7 +98,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
           <User className="h-4 w-4 text-emerald-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            Trader Profile
+            {t('settings.traderProfile')}
           </h2>
         </div>
 
@@ -95,7 +106,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-slate-300 mb-1 font-medium">
-                Trader Name
+                {t('settings.traderName')}
               </label>
               <input
                 type="text"
@@ -106,12 +117,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
             <div>
               <label className="block text-slate-300 mb-1 font-medium">
-                Email Address
+                {t('settings.email')}
               </label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                dir="ltr"
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -119,7 +131,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <div>
             <label className="block text-slate-300 mb-1 font-medium">
-              Trading Bio & Focus
+              {t('settings.bio')}
             </label>
             <textarea
               rows={2}
@@ -132,7 +144,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-slate-300 mb-1 font-medium">
-                Experience Level
+                {t('settings.experienceLevel')}
               </label>
               <select
                 value={experienceLevel}
@@ -147,7 +159,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
             <div>
               <label className="block text-slate-300 mb-1 font-medium">
-                Default Risk per Trade (%)
+                {t('settings.defaultRisk')}
               </label>
               <input
                 type="number"
@@ -156,6 +168,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 max="10"
                 value={defaultRiskPercent}
                 onChange={(e) => setDefaultRiskPercent(parseFloat(e.target.value) || 1)}
+                dir="ltr"
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -167,7 +180,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>Save Profile Changes</span>
+              <span>{t('settings.saveChanges')}</span>
             </button>
           </div>
         </form>
@@ -178,14 +191,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
           <Sliders className="h-4 w-4 text-emerald-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            Display & Formatting Preferences
+            {t('settings.displayPreferences')}
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          {/* Base Currency */}
           <div>
             <label className="block text-slate-300 mb-1 font-medium">
-              Base Currency
+              {t('settings.baseCurrency')}
             </label>
             <select
               value={currency}
@@ -204,9 +218,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </select>
           </div>
 
+          {/* Timezone */}
           <div>
             <label className="block text-slate-300 mb-1 font-medium">
-              Trading Time Zone
+              {t('settings.timeZone')}
             </label>
             <select
               value={timeZone}
@@ -219,27 +234,50 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <option value="America/New_York">New York (EST/EDT)</option>
               <option value="Europe/London">London (GMT/BST)</option>
               <option value="Europe/Frankfurt">Frankfurt / Paris (CET)</option>
+              <option value="Asia/Tehran">Tehran (IRST/IRDT)</option>
               <option value="Asia/Tokyo">Tokyo (JST)</option>
               <option value="Asia/Singapore">Singapore (SGT)</option>
-              <option value="UTC">UTC (Coordinated Universal Time)</option>
+              <option value="UTC">UTC (Universal)</option>
             </select>
           </div>
 
+          {/* Theme Selector */}
           <div>
             <label className="block text-slate-300 mb-1 font-medium">
-              Interface Theme
+              {t('settings.theme')}
             </label>
             <select
               value={theme}
               onChange={(e) => {
                 const val = e.target.value as 'dark' | 'light';
                 setTheme(val);
+                applyTheme(val);
                 onUpdateSettings({ theme: val });
               }}
               className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
             >
-              <option value="dark">Refined Dark (Default)</option>
-              <option value="light">Clean Light</option>
+              <option value="dark">{t('settings.darkTheme')}</option>
+              <option value="light">{t('settings.lightTheme')}</option>
+            </select>
+          </div>
+
+          {/* Language Selector */}
+          <div>
+            <label className="block text-slate-300 mb-1 font-medium flex items-center gap-1">
+              <Globe className="h-3.5 w-3.5 text-emerald-400" />
+              <span>{t('settings.language')}</span>
+            </label>
+            <select
+              value={language}
+              onChange={(e) => {
+                const val = e.target.value as Language;
+                setLanguage(val);
+                onUpdateSettings({ language: val });
+              }}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none font-medium"
+            >
+              <option value="en">English (US)</option>
+              <option value="fa">فارسی (Persian - RTL)</option>
             </select>
           </div>
         </div>
@@ -250,7 +288,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
           <Download className="h-4 w-4 text-emerald-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            Data Management & Backups
+            {t('settings.dataManagement')}
           </h2>
         </div>
 
@@ -264,7 +302,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             className="flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
           >
             <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
-            <span>Export Trades as CSV</span>
+            <span>{t('settings.exportCsv')}</span>
           </button>
 
           <button
@@ -272,7 +310,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             className="flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
           >
             <FileJson className="h-4 w-4 text-cyan-400" />
-            <span>Export Full Backup (JSON)</span>
+            <span>{t('settings.exportJson')}</span>
           </button>
         </div>
 
@@ -288,7 +326,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-amber-400 hover:text-amber-300 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset to Seed Demo Data</span>
+              <span>{t('settings.resetData')}</span>
             </button>
 
             <button
@@ -296,7 +334,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-rose-400 hover:text-rose-300 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Clear All Local Storage</span>
+              <span>{t('settings.clearAll')}</span>
             </button>
           </div>
         </div>

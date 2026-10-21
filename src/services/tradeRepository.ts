@@ -22,6 +22,7 @@ export interface ITradeRepository {
 
   getUserSettings(): Promise<UserSettings>;
   updateUserSettings(updates: Partial<UserSettings>): Promise<UserSettings>;
+  getAccountDashboardStats?(accountId?: string): Promise<any[]>;
 
   exportDataAsJSON(): string;
   exportTradesAsCSV(): string;
