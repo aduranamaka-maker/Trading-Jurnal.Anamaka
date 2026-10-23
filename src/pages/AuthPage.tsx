@@ -92,6 +92,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           options: {
             data: {
               full_name: traderName.trim() || 'Trader',
+              display_name: traderName.trim() || 'Trader',
+              name: traderName.trim() || 'Trader',
             },
           },
         });

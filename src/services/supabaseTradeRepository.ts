@@ -1,5 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings } from '../types';
+import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, AccountType } from '../types';
 import { ITradeRepository } from './tradeRepository';
 import { SEED_USER_SETTINGS } from './seedData';
 
@@ -31,11 +31,40 @@ export interface MT5ConnectionRecord {
   createdAt: string;
 }
 
+const VALID_ACCOUNT_TYPES: AccountType[] = ['demo', 'live', 'prop_firm', 'other'];
+
+export function sanitizeAccountType(type?: string): AccountType {
+  if (!type) return 'prop_firm';
+  const lower = type.toLowerCase().trim();
+  if (lower === 'prop') return 'prop_firm';
+  if (lower === 'real') return 'live';
+  if (VALID_ACCOUNT_TYPES.includes(lower as AccountType)) return lower as AccountType;
+  return 'other';
+}
+
+/**
+ * Calculates theoretical PnL in USD based on direction, entry/exit prices, and lots
+ */
+export function calculateTradeNetPnl(
+  direction: 'LONG' | 'SHORT',
+  entryPrice: number,
+  exitPrice?: number,
+  quantity: number = 1.0
+): number {
+  if (!exitPrice || exitPrice <= 0 || entryPrice <= 0) return 0;
+  const diff = direction === 'LONG' ? exitPrice - entryPrice : entryPrice - exitPrice;
+  const multiplier = entryPrice < 25 ? 100000 : 1;
+  return Number((diff * quantity * multiplier).toFixed(2));
+}
+
 /**
  * Supabase-backed implementation of ITradeRepository.
  * Synchronized with the real Supabase schema:
  * - Table: `trading_accounts` (id, user_id, name, initial_balance_usd, account_type, broker, notes, created_at, updated_at)
+ *   Allowed `account_type`: 'demo', 'live', 'prop_firm', 'other'.
  * - Table: `trades` (id, user_id, account_id, instrument, direction, status, entry_price, exit_price, quantity, stop_loss, take_profit, opened_at, closed_at, net_pnl_usd, setup, notes, created_at, updated_at)
+ *   In DB: `direction` is 'long' | 'short', `status` is 'open' | 'closed'.
+ *   `net_pnl_usd` is a GENERATED ALWAYS column in PostgreSQL - MUST NEVER BE INSERTED OR UPDATED MANUALLY.
  * - View: `account_dashboard_stats` (user_id, account_id, count, open_trades, closed_trades, winning_trades, losing_trades, breakeven_trades, win_rate_pct, profit_factor, gross_profit_usd, gross_loss_usd, balance_usd)
  * - Table: `profiles` (id, display_name, avatar_url, timezone, created_at, updated_at)
  * Enforces strict Row Level Security (RLS) scoped to auth.uid().
@@ -50,17 +79,16 @@ export class SupabaseTradeRepository implements ITradeRepository {
   private async getUserId(): Promise<string> {
     const { data: { user }, error } = await this.client.auth.getUser();
     if (error || !user) {
-      throw new Error('User is not authenticated with Supabase. Please sign in.');
+      throw new Error('کاربر در Supabase احراز هویت نشده است. لطفاً وارد حساب خود شوید.');
     }
     return user.id;
   }
 
-  // --- TRADING ACCOUNTS (Exposed as Journals for UI compatibility) ---
+  // --- TRADING ACCOUNTS ---
 
   async getJournals(): Promise<Journal[]> {
     const userId = await this.getUserId();
 
-    // 1. Fetch real trading_accounts
     const { data: accounts, error: accError } = await this.client
       .from('trading_accounts')
       .select('*')
@@ -68,14 +96,14 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .order('created_at', { ascending: false });
 
     if (accError) {
-      throw new Error(`Failed to load trading accounts from Supabase: ${accError.message}`);
+      throw new Error(`خطا در بارگذاری حساب‌های معاملاتی از Supabase: ${accError.message}`);
     }
 
     if (!accounts || accounts.length === 0) {
       return [];
     }
 
-    // 2. Fetch stats from account_dashboard_stats view to get live balance_usd
+    // Query stats from account_dashboard_stats view to obtain latest live balance
     const statsMap = new Map<string, number>();
     try {
       const { data: statsData } = await this.client
@@ -91,18 +119,21 @@ export class SupabaseTradeRepository implements ITradeRepository {
         }
       }
     } catch (e) {
-      console.warn('Could not query account_dashboard_stats view, calculating from initial balance', e);
+      console.warn('Could not query account_dashboard_stats view:', e);
     }
 
     return accounts.map((row: any) => {
       const initialBal = Number(row.initial_balance_usd || 0);
       const currentBal = statsMap.has(row.id) ? statsMap.get(row.id)! : initialBal;
+      const accountType = sanitizeAccountType(row.account_type);
 
       return {
         id: row.id,
-        name: row.name || 'Main Account',
+        name: row.name || 'حساب معاملاتی',
         description: row.notes || '',
-        accountLabel: row.broker || row.account_type || 'Standard',
+        accountLabel: row.broker || accountType.toUpperCase(),
+        accountType,
+        broker: row.broker || '',
         currency: 'USD',
         initialBalance: initialBal,
         currentBalance: currentBal,
@@ -121,6 +152,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
   async createJournal(data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>): Promise<Journal> {
     const userId = await this.getUserId();
+    const accountType = sanitizeAccountType(data.accountType || data.accountLabel);
+    const brokerName = data.broker || '';
 
     const { data: inserted, error } = await this.client
       .from('trading_accounts')
@@ -128,15 +161,15 @@ export class SupabaseTradeRepository implements ITradeRepository {
         user_id: userId,
         name: data.name.trim(),
         initial_balance_usd: data.initialBalance,
-        account_type: data.accountLabel || 'STANDARD',
-        broker: data.description || '',
-        notes: data.description || '',
+        account_type: accountType,
+        broker: brokerName.trim(),
+        notes: data.description?.trim() || '',
       })
       .select()
       .single();
 
     if (error || !inserted) {
-      throw new Error(`Failed to create trading account in Supabase: ${error?.message || 'Unknown error'}`);
+      throw new Error(`خطا در ایجاد حساب معاملاتی در Supabase: ${error?.message || 'خطای ناشناخته'}`);
     }
 
     return {
@@ -144,6 +177,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       name: inserted.name,
       description: inserted.notes || '',
       accountLabel: inserted.broker || inserted.account_type || 'Standard',
+      accountType: sanitizeAccountType(inserted.account_type),
+      broker: inserted.broker || '',
       currency: 'USD',
       initialBalance: Number(inserted.initial_balance_usd || 0),
       currentBalance: Number(inserted.initial_balance_usd || 0),
@@ -158,13 +193,13 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const userId = await this.getUserId();
     const payload: any = { updated_at: new Date().toISOString() };
 
-    if (updates.name !== undefined) payload.name = updates.name;
+    if (updates.name !== undefined) payload.name = updates.name.trim();
     if (updates.initialBalance !== undefined) payload.initial_balance_usd = updates.initialBalance;
-    if (updates.accountLabel !== undefined) payload.account_type = updates.accountLabel;
-    if (updates.description !== undefined) {
-      payload.broker = updates.description;
-      payload.notes = updates.description;
+    if (updates.accountType !== undefined) {
+      payload.account_type = sanitizeAccountType(updates.accountType);
     }
+    if (updates.broker !== undefined) payload.broker = updates.broker.trim();
+    if (updates.description !== undefined) payload.notes = updates.description.trim();
 
     const { data, error } = await this.client
       .from('trading_accounts')
@@ -175,7 +210,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !data) {
-      throw new Error(`Failed to update trading account: ${error?.message}`);
+      throw new Error(`خطا در ویرایش حساب معاملاتی: ${error?.message}`);
     }
 
     return {
@@ -183,6 +218,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       name: data.name,
       description: data.notes || '',
       accountLabel: data.broker || data.account_type || 'Standard',
+      accountType: sanitizeAccountType(data.account_type),
+      broker: data.broker || '',
       currency: 'USD',
       initialBalance: Number(data.initial_balance_usd || 0),
       currentBalance: Number(data.initial_balance_usd || 0),
@@ -211,7 +248,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new Error(`Failed to delete trading account: ${error.message}`);
+      throw new Error(`خطا در حذف حساب معاملاتی: ${error.message}`);
     }
     return true;
   }
@@ -228,11 +265,26 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .order('opened_at', { ascending: false });
 
     if (error) {
-      throw new Error(`Failed to fetch trades from Supabase: ${error.message}`);
+      throw new Error(`خطا در دریافت معاملات از Supabase: ${error.message}`);
     }
 
     return (tradesData || []).map((t: any) => {
-      const netPnl = Number(t.net_pnl_usd || 0);
+      // Harmonize direction: DB is 'long' | 'short' -> UI expects 'LONG' | 'SHORT'
+      const rawDir = String(t.direction || 'long').toUpperCase();
+      const direction: 'LONG' | 'SHORT' = rawDir === 'SHORT' ? 'SHORT' : 'LONG';
+
+      // Harmonize status: DB is 'open' | 'closed' -> UI expects 'OPEN' | 'CLOSED'
+      const rawStatus = String(t.status || 'closed').toUpperCase();
+      const status: 'OPEN' | 'CLOSED' = rawStatus === 'OPEN' ? 'OPEN' : 'CLOSED';
+
+      // PnL: Read database calculated generated column `net_pnl_usd`.
+      // If null or open, calculate theoretical value.
+      let netPnl = 0;
+      if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
+        netPnl = Number(t.net_pnl_usd);
+      } else if (status === 'CLOSED' && t.exit_price) {
+        netPnl = calculateTradeNetPnl(direction, Number(t.entry_price), Number(t.exit_price), Number(t.quantity || 1));
+      }
 
       const review: TradeReview = {
         isComplete: Boolean(t.notes || t.setup),
@@ -259,7 +311,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
         },
       ];
 
-      if (t.status === 'CLOSED' && t.closed_at) {
+      if (status === 'CLOSED' && t.closed_at) {
         events.push({
           id: `ev-close-${t.id}`,
           timestamp: t.closed_at,
@@ -274,8 +326,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
         id: t.id,
         journalId: t.account_id,
         symbol: t.instrument || 'EURUSD',
-        direction: t.direction as 'LONG' | 'SHORT',
-        status: t.status as 'OPEN' | 'CLOSED',
+        direction,
+        status,
         entryTime: t.opened_at,
         exitTime: t.closed_at || undefined,
         entryPrice: Number(t.entry_price),
@@ -286,9 +338,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
         commission: 0,
         swap: 0,
         grossPnl: netPnl,
-        netPnl: netPnl,
-        rMultiple: undefined,
-        pips: undefined,
+        netPnl,
         source: 'MANUAL',
         events,
         screenshots: [],
@@ -307,21 +357,26 @@ export class SupabaseTradeRepository implements ITradeRepository {
   async createTrade(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>): Promise<Trade> {
     const userId = await this.getUserId();
 
-    // Map UI trade fields to real `trades` table columns
-    const payload = {
+    // Harmonize direction to database lowercase ('long' | 'short')
+    const dbDirection = data.direction.toLowerCase() === 'short' ? 'short' : 'long';
+    // Harmonize status to database lowercase ('open' | 'closed')
+    const dbStatus = data.status.toLowerCase() === 'open' ? 'open' : 'closed';
+
+    // Map UI trade fields to real `trades` table columns.
+    // CRITICAL: DO NOT include `net_pnl_usd` in the payload! It is a PostgreSQL generated column.
+    const payload: any = {
       user_id: userId,
       account_id: data.journalId,
-      instrument: (data.symbol || 'EURUSD').toUpperCase(),
-      direction: data.direction,
-      status: data.status,
+      instrument: (data.symbol || 'EURUSD').toUpperCase().trim(),
+      direction: dbDirection,
+      status: dbStatus,
       entry_price: data.entryPrice,
-      exit_price: data.status === 'CLOSED' ? (data.exitPrice || data.entryPrice) : null,
+      exit_price: dbStatus === 'closed' ? (data.exitPrice || data.entryPrice) : null,
       quantity: data.volume || 1.0,
       stop_loss: data.stopLoss || null,
       take_profit: data.takeProfit || null,
       opened_at: data.entryTime,
-      closed_at: data.status === 'CLOSED' ? (data.exitTime || new Date().toISOString()) : null,
-      net_pnl_usd: data.status === 'CLOSED' ? (data.netPnl || 0) : 0,
+      closed_at: dbStatus === 'closed' ? (data.exitTime || new Date().toISOString()) : null,
       setup: data.review?.strategy || '',
       notes: data.review?.entryRationale || data.review?.followUpNotes || '',
     };
@@ -333,15 +388,24 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (tradeErr || !insertedTrade) {
-      throw new Error(`Failed to create trade in Supabase: ${tradeErr?.message}`);
+      throw new Error(`خطا در ثبت معامله در Supabase: ${tradeErr?.message}`);
     }
+
+    const netPnl = insertedTrade.net_pnl_usd !== null && insertedTrade.net_pnl_usd !== undefined
+      ? Number(insertedTrade.net_pnl_usd)
+      : calculateTradeNetPnl(
+          insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
+          Number(insertedTrade.entry_price),
+          insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined,
+          Number(insertedTrade.quantity)
+        );
 
     return {
       id: insertedTrade.id,
       journalId: insertedTrade.account_id,
       symbol: insertedTrade.instrument,
-      direction: insertedTrade.direction,
-      status: insertedTrade.status,
+      direction: insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
+      status: insertedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED',
       entryTime: insertedTrade.opened_at,
       exitTime: insertedTrade.closed_at || undefined,
       entryPrice: Number(insertedTrade.entry_price),
@@ -351,8 +415,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       takeProfit: insertedTrade.take_profit ? Number(insertedTrade.take_profit) : undefined,
       commission: 0,
       swap: 0,
-      grossPnl: Number(insertedTrade.net_pnl_usd || 0),
-      netPnl: Number(insertedTrade.net_pnl_usd || 0),
+      grossPnl: netPnl,
+      netPnl,
       source: 'MANUAL',
       events: [],
       screenshots: [],
@@ -380,9 +444,13 @@ export class SupabaseTradeRepository implements ITradeRepository {
     };
 
     if (updates.journalId !== undefined) payload.account_id = updates.journalId;
-    if (updates.symbol !== undefined) payload.instrument = updates.symbol.toUpperCase();
-    if (updates.direction !== undefined) payload.direction = updates.direction;
-    if (updates.status !== undefined) payload.status = updates.status;
+    if (updates.symbol !== undefined) payload.instrument = updates.symbol.toUpperCase().trim();
+    if (updates.direction !== undefined) {
+      payload.direction = updates.direction.toLowerCase() === 'short' ? 'short' : 'long';
+    }
+    if (updates.status !== undefined) {
+      payload.status = updates.status.toLowerCase() === 'open' ? 'open' : 'closed';
+    }
     if (updates.entryPrice !== undefined) payload.entry_price = updates.entryPrice;
     if (updates.exitPrice !== undefined) payload.exit_price = updates.exitPrice;
     if (updates.volume !== undefined) payload.quantity = updates.volume;
@@ -390,9 +458,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (updates.takeProfit !== undefined) payload.take_profit = updates.takeProfit;
     if (updates.entryTime !== undefined) payload.opened_at = updates.entryTime;
     if (updates.exitTime !== undefined) payload.closed_at = updates.exitTime;
-    if (updates.netPnl !== undefined) payload.net_pnl_usd = updates.netPnl;
     if (updates.review?.strategy !== undefined) payload.setup = updates.review.strategy;
     if (updates.review?.entryRationale !== undefined) payload.notes = updates.review.entryRationale;
+
+    // CRITICAL: NEVER include payload.net_pnl_usd! It is computed by PostgreSQL automatically.
 
     const { data: updatedTrade, error } = await this.client
       .from('trades')
@@ -403,15 +472,24 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !updatedTrade) {
-      throw new Error(`Failed to update trade: ${error?.message}`);
+      throw new Error(`خطا در بروزرسانی معامله: ${error?.message}`);
     }
+
+    const netPnl = updatedTrade.net_pnl_usd !== null && updatedTrade.net_pnl_usd !== undefined
+      ? Number(updatedTrade.net_pnl_usd)
+      : calculateTradeNetPnl(
+          updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
+          Number(updatedTrade.entry_price),
+          updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined,
+          Number(updatedTrade.quantity)
+        );
 
     return {
       id: updatedTrade.id,
       journalId: updatedTrade.account_id,
       symbol: updatedTrade.instrument,
-      direction: updatedTrade.direction,
-      status: updatedTrade.status,
+      direction: updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
+      status: updatedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED',
       entryTime: updatedTrade.opened_at,
       exitTime: updatedTrade.closed_at || undefined,
       entryPrice: Number(updatedTrade.entry_price),
@@ -421,8 +499,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       takeProfit: updatedTrade.take_profit ? Number(updatedTrade.take_profit) : undefined,
       commission: 0,
       swap: 0,
-      grossPnl: Number(updatedTrade.net_pnl_usd || 0),
-      netPnl: Number(updatedTrade.net_pnl_usd || 0),
+      grossPnl: netPnl,
+      netPnl,
       source: 'MANUAL',
       events: [],
       screenshots: [],
@@ -451,7 +529,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new Error(`Failed to delete trade: ${error.message}`);
+      throw new Error(`خطا در حذف معامله: ${error.message}`);
     }
     return true;
   }
@@ -471,7 +549,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
     const { data, error } = await query;
     if (error) {
-      console.warn('Failed to query account_dashboard_stats view:', error.message);
+      console.warn('Could not query account_dashboard_stats view:', error.message);
       return [];
     }
 
@@ -538,12 +616,80 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
   // --- DATA EXPORT & HOUSEKEEPING ---
 
-  exportDataAsJSON(): string {
-    return JSON.stringify({ note: 'Export available through cloud dashboard' });
+  async exportDataAsJSON(): Promise<string> {
+    const [journals, trades, settings] = await Promise.all([
+      this.getJournals(),
+      this.getTrades(),
+      this.getUserSettings(),
+    ]);
+
+    return JSON.stringify(
+      {
+        version: '2.0',
+        exportedAt: new Date().toISOString(),
+        source: 'TradeJournal Supabase Cloud',
+        journals,
+        trades,
+        settings,
+      },
+      null,
+      2
+    );
   }
 
-  exportTradesAsCSV(): string {
-    return 'Instrument,Direction,Status,Opened At,Closed At,Entry Price,Exit Price,Quantity,Net PnL (USD)\n';
+  async exportTradesAsCSV(): Promise<string> {
+    const [trades, journals] = await Promise.all([
+      this.getTrades(),
+      this.getJournals(),
+    ]);
+    const journalMap = new Map(journals.map((j) => [j.id, j.name]));
+
+    const headers = [
+      'Trade ID',
+      'Account / Journal',
+      'Instrument',
+      'Direction',
+      'Status',
+      'Opened At',
+      'Closed At',
+      'Entry Price',
+      'Exit Price',
+      'Quantity',
+      'Stop Loss',
+      'Take Profit',
+      'Net PnL (USD)',
+      'Setup / Strategy',
+      'Notes',
+    ];
+
+    const escapeCSV = (val: any) => {
+      if (val === null || val === undefined) return '';
+      const str = String(val);
+      if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const rows = trades.map((t) => [
+      t.id,
+      journalMap.get(t.journalId) || 'Default',
+      t.symbol,
+      t.direction,
+      t.status,
+      t.entryTime,
+      t.exitTime || '',
+      t.entryPrice,
+      t.exitPrice !== undefined ? t.exitPrice : '',
+      t.volume,
+      t.stopLoss !== undefined ? t.stopLoss : '',
+      t.takeProfit !== undefined ? t.takeProfit : '',
+      t.netPnl,
+      t.review?.strategy || '',
+      t.review?.entryRationale || '',
+    ]);
+
+    return [headers.join(','), ...rows.map((r) => r.map(escapeCSV).join(','))].join('\n');
   }
 
   async resetToSeedData(): Promise<void> {
@@ -567,8 +713,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .order('created_at', { ascending: false });
 
     if (error) {
-      console.warn('Failed to load mt5_connections:', error.message);
-      return [];
+      // Do not silently swallow missing table or permission errors; re-throw so the UI knows actual DB state
+      throw new Error(`جداول اتصال MT5 در پایگاه داده شناسایی نشدند (${error.message}). لطفاً مایگریشن مربوط به MT5 را بررسی کنید.`);
     }
 
     return (data || []).map((row: any) => ({
@@ -598,7 +744,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !data) {
-      throw new Error(`Failed to create MT5 connection: ${error?.message}`);
+      throw new Error(`خطا در ایجاد اتصال MT5: ${error?.message}`);
     }
 
     return {
@@ -636,7 +782,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       });
 
     if (error) {
-      throw new Error(`Failed to store MT5 ingest token: ${error.message}`);
+      throw new Error(`خطا در ذخیره توکن MT5: ${error.message}`);
     }
 
     return { plaintextToken };
@@ -651,8 +797,100 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new Error(`Failed to delete connection: ${error.message}`);
+      throw new Error(`خطا در حذف اتصال: ${error.message}`);
     }
     return true;
   }
+
+  async importLocalDataToCloud(): Promise<{ importedJournals: number; importedTrades: number }> {
+    const userId = await this.getUserId();
+
+    let localJournals: any[] = [];
+    let localTrades: any[] = [];
+
+    try {
+      const rawJ = localStorage.getItem('tradejournal_journals_v1');
+      if (rawJ) localJournals = JSON.parse(rawJ);
+    } catch {
+      // ignore
+    }
+
+    try {
+      const rawT = localStorage.getItem('tradejournal_trades_v1');
+      if (rawT) localTrades = JSON.parse(rawT);
+    } catch {
+      // ignore
+    }
+
+    if (localJournals.length === 0 && localTrades.length === 0) {
+      return { importedJournals: 0, importedTrades: 0 };
+    }
+
+    // Get existing cloud accounts
+    const existingAccounts = await this.getJournals();
+    const accountMap = new Map<string, string>();
+    let importedJournals = 0;
+
+    for (const lj of localJournals) {
+      const match = existingAccounts.find((ea) => ea.name.trim().toLowerCase() === lj.name.trim().toLowerCase());
+      if (match) {
+        accountMap.set(lj.id, match.id);
+      } else {
+        const created = await this.createJournal({
+          name: lj.name,
+          description: lj.description || '',
+          accountType: sanitizeAccountType(lj.accountType),
+          broker: lj.broker || '',
+          accountLabel: lj.accountLabel || lj.broker || 'Demo',
+          currency: 'USD',
+          initialBalance: lj.initialBalance || 10000,
+          currentBalance: lj.currentBalance || lj.initialBalance || 10000,
+          status: 'active',
+          colorTag: lj.colorTag || '#10B981',
+        });
+        accountMap.set(lj.id, created.id);
+        importedJournals++;
+      }
+    }
+
+    let fallbackAccountId = existingAccounts[0]?.id;
+    if (!fallbackAccountId && importedJournals > 0) {
+      const refreshedAccounts = await this.getJournals();
+      fallbackAccountId = refreshedAccounts[0]?.id;
+    }
+
+    let importedTrades = 0;
+    for (const lt of localTrades) {
+      const targetAccountId = accountMap.get(lt.journalId) || fallbackAccountId;
+      if (!targetAccountId) continue;
+
+      const dbDirection = String(lt.direction || 'LONG').toLowerCase() === 'short' ? 'short' : 'long';
+      const dbStatus = String(lt.status || 'CLOSED').toLowerCase() === 'open' ? 'open' : 'closed';
+
+      const payload: any = {
+        user_id: userId,
+        account_id: targetAccountId,
+        instrument: (lt.symbol || 'EURUSD').toUpperCase().trim(),
+        direction: dbDirection,
+        status: dbStatus,
+        entry_price: Number(lt.entryPrice || 1.0),
+        exit_price: dbStatus === 'closed' ? Number(lt.exitPrice || lt.entryPrice || 1.0) : null,
+        quantity: Number(lt.volume || 1.0),
+        stop_loss: lt.stopLoss ? Number(lt.stopLoss) : null,
+        take_profit: lt.takeProfit ? Number(lt.takeProfit) : null,
+        opened_at: lt.entryTime || new Date().toISOString(),
+        closed_at: dbStatus === 'closed' ? (lt.exitTime || new Date().toISOString()) : null,
+        setup: lt.review?.strategy || '',
+        notes: lt.review?.entryRationale || lt.review?.followUpNotes || '',
+      };
+
+      const { error } = await this.client.from('trades').insert(payload);
+      if (!error) {
+        importedTrades++;
+      }
+    }
+
+    return { importedJournals, importedTrades };
+  }
 }
+

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, AlertCircle } from 'lucide-react';
-import { Journal } from '../../types';
+import { Journal, AccountType } from '../../types';
 
 interface JournalFormModalProps {
   isOpen: boolean;
@@ -26,6 +26,8 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [accountType, setAccountType] = useState<AccountType>('prop_firm');
+  const [broker, setBroker] = useState('');
   const [accountLabel, setAccountLabel] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [initialBalance, setInitialBalance] = useState('100000');
@@ -37,14 +39,18 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
     if (editingJournal) {
       setName(editingJournal.name);
       setDescription(editingJournal.description);
-      setAccountLabel(editingJournal.accountLabel);
-      setCurrency(editingJournal.currency);
+      setAccountType(editingJournal.accountType || 'prop_firm');
+      setBroker(editingJournal.broker || '');
+      setAccountLabel(editingJournal.accountLabel || '');
+      setCurrency(editingJournal.currency || 'USD');
       setInitialBalance(editingJournal.initialBalance.toString());
       setColorTag(editingJournal.colorTag);
       setStatus(editingJournal.status);
     } else {
       setName('');
       setDescription('');
+      setAccountType('prop_firm');
+      setBroker('');
       setAccountLabel('');
       setCurrency('USD');
       setInitialBalance('50000');
@@ -58,8 +64,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = 'Journal name is required';
-    if (!accountLabel.trim()) errs.accountLabel = 'Account or strategy label is required';
+    if (!name.trim()) errs.name = 'Journal/Account name is required';
     const numBalance = parseFloat(initialBalance);
     if (isNaN(numBalance) || numBalance <= 0) {
       errs.initialBalance = 'Initial balance must be a positive number';
@@ -80,7 +85,9 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
     onSave({
       name: name.trim(),
       description: description.trim(),
-      accountLabel: accountLabel.trim(),
+      accountType,
+      broker: broker.trim(),
+      accountLabel: accountLabel.trim() || broker.trim() || accountType,
       currency,
       initialBalance: numBal,
       currentBalance: numBal + balanceDiff,
@@ -129,20 +136,35 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              Account / Strategy Label <span className="text-rose-400">*</span>
-            </label>
-            <input
-              type="text"
-              value={accountLabel}
-              onChange={(e) => setAccountLabel(e.target.value)}
-              placeholder="e.g. Apex #49120, IC Markets Live Raw"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-            />
-            {errors.accountLabel && (
-              <p className="text-[11px] text-rose-400 mt-1">{errors.accountLabel}</p>
-            )}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Account Type <span className="text-rose-400">*</span>
+              </label>
+              <select
+                value={accountType}
+                onChange={(e) => setAccountType(e.target.value as AccountType)}
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="prop_firm">Prop Firm Challenge / Funded</option>
+                <option value="live">Live Broker Account</option>
+                <option value="demo">Demo / Practice</option>
+                <option value="other">Other / Strategy Sandbox</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Broker / Firm Name
+              </label>
+              <input
+                type="text"
+                value={broker}
+                onChange={(e) => setBroker(e.target.value)}
+                placeholder="e.g. FTMO, Apex, IC Markets"
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
           </div>
 
           <div>

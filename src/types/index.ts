@@ -109,11 +109,15 @@ export interface Trade {
   updatedAt: string;
 }
 
+export type AccountType = 'demo' | 'live' | 'prop_firm' | 'other';
+
 export interface Journal {
   id: string;
   name: string;
   description: string;
   accountLabel: string;
+  accountType?: AccountType;
+  broker?: string;
   currency: string;
   initialBalance: number;
   currentBalance: number;

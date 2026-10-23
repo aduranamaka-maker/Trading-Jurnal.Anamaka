@@ -369,34 +369,33 @@ serve(async (req) => {
     );
   }
 
-  // Find or create default journal for this user to associate incoming MT5 trades
-  let journalId: string;
-  const { data: journals } = await supabase
-    .from("journals")
+  // Find or create default trading account for this user to associate incoming MT5 trades
+  let accountId: string;
+  const { data: accounts } = await supabase
+    .from("trading_accounts")
     .select("id")
     .eq("user_id", userId)
-    .eq("status", "active")
     .order("created_at", { ascending: true })
     .limit(1);
 
-  if (journals && journals.length > 0) {
-    journalId = journals[0].id;
+  if (accounts && accounts.length > 0) {
+    accountId = accounts[0].id;
   } else {
-    // Create an auto-provisioned MT5 journal if none exist
-    const { data: newJournal } = await supabase
-      .from("journals")
+    // Create an auto-provisioned trading account if none exist
+    const { data: newAccount } = await supabase
+      .from("trading_accounts")
       .insert({
         user_id: userId,
         name: payload.account_label || `MT5 Account #${payload.account_number || "Default"}`,
-        account_label: `MT5 #${payload.account_number || "Default"}`,
-        currency: "USD",
-        initial_balance: 100000.0,
-        current_balance: 100000.0,
+        account_type: "live",
+        broker: payload.broker_server || "MT5",
+        initial_balance_usd: 10000.0,
+        notes: "Auto-provisioned by MT5 EA",
       })
       .select("id")
       .single();
 
-    journalId = newJournal?.id || "";
+    accountId = newAccount?.id || "";
   }
 
   // Process Events with Idempotency & Reconciliation
@@ -428,93 +427,53 @@ serve(async (req) => {
       .from("trades")
       .select("*")
       .eq("user_id", userId)
-      .eq("mt5_ticket", positionTicket)
+      .eq("account_id", accountId)
+      .order("created_at", { ascending: false })
       .limit(1);
 
     let tradeId: string;
 
-    if (matchedTrades && matchedTrades.length > 0) {
+    if (matchedTrades && matchedTrades.length > 0 && ev.event_type === "POSITION_CLOSED") {
       const existingTrade = matchedTrades[0];
       tradeId = existingTrade.id;
 
-      // Update trade based on transaction event without touching user reviews or notes
-      if (ev.event_type === "SL_MODIFIED" || ev.event_type === "TP_MODIFIED") {
-        await supabase
-          .from("trades")
-          .update({
-            stop_loss: ev.stop_loss ?? existingTrade.stop_loss,
-            take_profit: ev.take_profit ?? existingTrade.take_profit,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", tradeId);
-      } else if (ev.event_type === "PARTIAL_CLOSE") {
-        const remainingVolume = Math.max(0, Number(existingTrade.volume) - Number(ev.volume));
-        const newNetPnl = Number(existingTrade.net_pnl) + Number(ev.profit || 0) + Number(ev.commission || 0);
-
-        await supabase
-          .from("trades")
-          .update({
-            volume: remainingVolume,
-            net_pnl: newNetPnl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", tradeId);
-      } else if (ev.event_type === "POSITION_CLOSED") {
-        const finalNetPnl = Number(existingTrade.net_pnl) + Number(ev.profit || 0) + Number(ev.commission || 0) + Number(ev.swap || 0);
-
-        await supabase
-          .from("trades")
-          .update({
-            status: "CLOSED",
-            exit_time: eventDate,
-            exit_price: ev.price,
-            net_pnl: finalNetPnl,
-            gross_pnl: Number(existingTrade.gross_pnl) + Number(ev.profit || 0),
-            commission: Number(existingTrade.commission) + Number(ev.commission || 0),
-            swap: Number(existingTrade.swap) + Number(ev.swap || 0),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", tradeId);
-      }
+      await supabase
+        .from("trades")
+        .update({
+          status: "closed",
+          closed_at: eventDate,
+          exit_price: ev.price,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", tradeId);
     } else {
-      // New trade opening
+      // New trade opening or standalone position
+      const dbDirection = (ev.direction || "long").toLowerCase() === "short" ? "short" : "long";
+      const dbStatus = ev.event_type === "POSITION_CLOSED" ? "closed" : "open";
+
+      // CRITICAL: Exclude net_pnl_usd (calculated column in PostgreSQL)
       const { data: newTrade } = await supabase
         .from("trades")
         .insert({
           user_id: userId,
-          journal_id: journalId,
-          symbol: ev.symbol,
-          direction: ev.direction || "LONG",
-          status: ev.event_type === "POSITION_CLOSED" ? "CLOSED" : "OPEN",
-          entry_time: eventDate,
+          account_id: accountId,
+          instrument: (ev.symbol || "EURUSD").toUpperCase().trim(),
+          direction: dbDirection,
+          status: dbStatus,
+          opened_at: eventDate,
+          closed_at: dbStatus === "closed" ? eventDate : null,
           entry_price: ev.price,
-          volume: ev.volume,
+          exit_price: dbStatus === "closed" ? ev.price : null,
+          quantity: ev.volume || 1.0,
           stop_loss: ev.stop_loss || null,
           take_profit: ev.take_profit || null,
-          commission: ev.commission || 0,
-          swap: ev.swap || 0,
-          gross_pnl: ev.profit || 0,
-          net_pnl: (ev.profit || 0) + (ev.commission || 0) + (ev.swap || 0),
-          mt5_ticket: positionTicket,
-          mt5_account: String(payload.account_number || ""),
-          broker_server: payload.broker_server || null,
-          source: "MT5_EA",
+          setup: "MT5 EA Sync",
+          notes: `Ticket #${positionTicket}`,
         })
         .select("id")
         .single();
 
       tradeId = newTrade?.id || "";
-
-      // Initialize default empty trade review so reflections can be added later
-      if (tradeId) {
-        await supabase.from("trade_reviews").insert({
-          user_id: userId,
-          trade_id: tradeId,
-          is_complete: false,
-          strategy: "MT5 Automated Ingest",
-          entry_rationale: `Executed via MT5 Terminal #${payload.account_number || "Default"}`,
-        });
-      }
     }
 
     // Insert trade event record

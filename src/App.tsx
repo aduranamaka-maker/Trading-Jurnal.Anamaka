@@ -11,7 +11,7 @@ import {
 } from './services/tradeRepository';
 import { SupabaseTradeRepository } from './services/supabaseTradeRepository';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
-import { Journal, Trade, UserSettings } from './types';
+import { Journal, Trade, UserSettings, AccountType } from './types';
 import { Sidebar, NavPage } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { OverviewPage } from './pages/OverviewPage';
@@ -171,7 +171,8 @@ export default function App() {
   const handleCreateInitialAccount = async (data: {
     name: string;
     initialBalance: number;
-    accountLabel: string;
+    accountType: AccountType;
+    broker: string;
     description: string;
   }) => {
     setLoading(true);
@@ -181,7 +182,9 @@ export default function App() {
         name: data.name,
         initialBalance: data.initialBalance,
         currentBalance: data.initialBalance,
-        accountLabel: data.accountLabel,
+        accountType: data.accountType,
+        broker: data.broker,
+        accountLabel: data.broker || data.accountType || 'Trading Account',
         description: data.description,
         currency: 'USD',
         status: 'active',
@@ -274,30 +277,47 @@ export default function App() {
   };
 
   // Data management actions
-  const handleExportJSON = () => {
-    const dataStr = tradeRepository.exportDataAsJSON();
-    const blob = new Blob([dataStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `tradejournal-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const handleExportJSON = async () => {
+    try {
+      const dataStr = await tradeRepository.exportDataAsJSON();
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `tradejournal-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to export JSON data');
+    }
   };
 
-  const handleExportCSV = () => {
-    const csvStr = tradeRepository.exportTradesAsCSV();
-    const blob = new Blob([csvStr], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `tradejournal-trades-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+  const handleExportCSV = async () => {
+    try {
+      const csvStr = await tradeRepository.exportTradesAsCSV();
+      const blob = new Blob([csvStr], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `tradejournal-trades-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setFetchError(err?.message || 'Failed to export CSV trades');
+    }
+  };
+
+  const handleImportLocalToCloud = async () => {
+    if (tradeRepository.importLocalDataToCloud) {
+      const res = await tradeRepository.importLocalDataToCloud();
+      await loadData();
+      return res;
+    }
+    return { importedJournals: 0, importedTrades: 0 };
   };
 
   const handleResetSeedData = async () => {
@@ -503,7 +523,7 @@ export default function App() {
                 onClearAllData={handleClearAllData}
                 currentUser={currentUser}
                 isCloudConfigured={isCloudConfigured}
-                onImportLocalToCloud={async () => ({ importedJournals: 0, importedTrades: 0 })}
+                onImportLocalToCloud={handleImportLocalToCloud}
               />
             )}
           </main>

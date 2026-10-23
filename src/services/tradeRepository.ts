@@ -24,8 +24,9 @@ export interface ITradeRepository {
   updateUserSettings(updates: Partial<UserSettings>): Promise<UserSettings>;
   getAccountDashboardStats?(accountId?: string): Promise<any[]>;
 
-  exportDataAsJSON(): string;
-  exportTradesAsCSV(): string;
+  exportDataAsJSON(): Promise<string> | string;
+  exportTradesAsCSV(): Promise<string> | string;
+  importLocalDataToCloud?(): Promise<{ importedJournals: number; importedTrades: number }>;
   resetToSeedData(): Promise<void>;
   clearAllData(): Promise<void>;
 }
