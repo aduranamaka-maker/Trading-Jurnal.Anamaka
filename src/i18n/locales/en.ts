@@ -58,6 +58,14 @@ export const en = {
       title: 'Settings & Data',
       subtitle: 'Trader profile, display preferences, and cloud data management',
     },
+    subscription: {
+      title: 'Subscription Plans',
+      subtitle: 'Unlock premium trading tools, cloud sync, and MT5 EA integrations',
+    },
+    admin_orders: {
+      title: 'Admin Payment Review',
+      subtitle: 'Inspect user TRX transactions, approve or reject subscription orders',
+    },
   },
   overview: {
     netPnl: 'Net P&L',

@@ -10,6 +10,68 @@ interface AuthPageProps {
   onToggleTheme: () => void;
 }
 
+export function formatAuthError(error: any, lang: 'fa' | 'en'): string {
+  const msg = (error?.message || '').toLowerCase();
+
+  if (
+    msg.includes('user already registered') ||
+    msg.includes('already registered') ||
+    msg.includes('email address is already registered')
+  ) {
+    return lang === 'fa'
+      ? 'این ایمیل قبلاً در سیستم ثبت‌نام شده است. لطفاً وارد شوید.'
+      : 'This email is already registered. Please sign in.';
+  }
+  if (msg.includes('invalid login credentials')) {
+    return lang === 'fa'
+      ? 'ایمیل یا رمز عبور اشتباه است.'
+      : 'Invalid email or password.';
+  }
+  if (
+    msg.includes('password should be at least') ||
+    msg.includes('password is too short') ||
+    msg.includes('weak password')
+  ) {
+    return lang === 'fa'
+      ? 'رمز عبور باید حداقل ۶ کاراکتر باشد.'
+      : 'Password should be at least 6 characters.';
+  }
+  if (
+    msg.includes('unable to validate email') ||
+    msg.includes('invalid email') ||
+    msg.includes('valid email')
+  ) {
+    return lang === 'fa'
+      ? 'فرمت آدرس ایمیل وارد شده معتبر نیست.'
+      : 'Please enter a valid email address.';
+  }
+  if (msg.includes('email not confirmed')) {
+    return lang === 'fa'
+      ? 'ایمیل حساب شما تأیید نشده است (تنظیم Confirm email در داشبورد Supabase باید خاموش شود).'
+      : 'Email is not confirmed (Confirm email should be disabled in the Supabase dashboard).';
+  }
+  if (
+    msg.includes('rate limit') ||
+    msg.includes('too many requests') ||
+    msg.includes('over_email_send_rate_limit')
+  ) {
+    return lang === 'fa'
+      ? 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد مجدداً تلاش کنید.'
+      : 'Too many requests. Please wait a moment and try again.';
+  }
+  if (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('network request failed')
+  ) {
+    return lang === 'fa'
+      ? 'خطای ارتباط با سرور. لطفاً اتصال اینترنت خود را بررسی کنید.'
+      : 'Network error. Please check your internet connection.';
+  }
+
+  return error?.message || (lang === 'fa' ? 'خطا در عملیات ورود/ثبت‌نام.' : 'Authentication error.');
+}
+
 export const AuthPage: React.FC<AuthPageProps> = ({
   onAuthSuccess,
   currentTheme,
@@ -57,25 +119,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           password,
         });
 
-        if (error) {
-          if (error.message.includes('Invalid login credentials')) {
-            throw new Error(
-              language === 'fa'
-                ? 'ایمیل یا رمز عبور اشتباه است.'
-                : 'Invalid email or password.'
-            );
-          }
-          if (error.message.includes('Email not confirmed')) {
-            throw new Error(
-              language === 'fa'
-                ? 'ایمیل شما هنوز تأیید نشده است. لطفاً صندوق ایمیل خود را بررسی کنید.'
-                : 'Email not confirmed yet. Please verify your email inbox.'
-            );
-          }
-          throw error;
-        }
+        if (error) throw error;
 
-        if (data?.user) {
+        if (data?.session && data?.user) {
           setSuccessMsg(
             language === 'fa'
               ? 'ورود با موفقیت انجام شد. در حال بارگذاری اطلاعات...'
@@ -83,7 +129,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           );
           setTimeout(() => {
             onAuthSuccess();
-          }, 400);
+          }, 300);
         }
       } else if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
@@ -100,23 +146,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
         if (error) throw error;
 
-        // If email confirmation is required by Supabase:
-        if (data.user && !data.session) {
+        // With Confirm email turned OFF in Supabase, session is issued immediately
+        if (data.session && data.user) {
           setSuccessMsg(
             language === 'fa'
-              ? 'حساب کاربری با موفقیت ساخته شد! لینک تأیید به ایمیل شما ارسال شد. پس از تأیید می‌توانید وارد شوید.'
-              : 'Account created! Confirmation link sent to your email. Please confirm before logging in.'
-          );
-          setMode('signin');
-        } else if (data.session) {
-          setSuccessMsg(
-            language === 'fa'
-              ? 'حساب ساخته شد و وارد شدید. در حال راه‌اندازی...'
+              ? 'ثبت‌نام با موفقیت انجام شد! در حال راه‌اندازی حساب شما...'
               : 'Account created and signed in! Setting up your workspace...'
           );
           setTimeout(() => {
             onAuthSuccess();
-          }, 400);
+          }, 300);
+        } else if (data.user && !data.session) {
+          // If Confirm email is still ON in Supabase, do NOT log in and do NOT show email confirmation waiting message
+          setErrorMsg(
+            language === 'fa'
+              ? 'حساب کاربری در Supabase ایجاد شد، اما نشست ورود صادر نشد؛ تنظیم "Confirm email" در داشبورد Supabase هنوز فعال است. برای ورود مستقیم، مالک پروژه باید گزینه Confirm email را در داشبورد Supabase غیرفعال کند.'
+              : 'Account was created in Supabase, but no active session was returned because "Confirm email" is still enabled in the Supabase dashboard. To allow direct signup, disable Confirm email in your Supabase Auth settings.'
+          );
         }
       } else if (mode === 'reset') {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
@@ -128,7 +174,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         );
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || (language === 'fa' ? 'خطا در عملیات ورود/ثبت‌نام.' : 'Authentication error.'));
+      setErrorMsg(formatAuthError(err, language as 'fa' | 'en'));
     } finally {
       setLoading(false);
     }

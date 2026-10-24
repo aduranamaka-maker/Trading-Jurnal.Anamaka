@@ -22,6 +22,9 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SubscriptionPage } from './pages/SubscriptionPage';
+import { AdminOrdersPage } from './pages/AdminOrdersPage';
+import { subscriptionService } from './services/subscriptionService';
 import { AuthPage } from './pages/AuthPage';
 import { OnboardingAccountPage } from './pages/OnboardingAccountPage';
 import { TradeFormModal } from './components/trades/TradeFormModal';
@@ -45,6 +48,7 @@ export default function App() {
   // Authentication & Cloud Sync state
   const isCloudConfigured = isSupabaseConfigured();
   const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   // Modals and detail states
   const [inspectingTrade, setInspectingTrade] = useState<Trade | null>(null);
@@ -71,6 +75,7 @@ export default function App() {
 
   // Load repository data from real Supabase
   const loadData = useCallback(async () => {
+    setLoading(true);
     setFetchError(null);
     try {
       const [loadedJournals, loadedTrades, loadedSettings] = await Promise.all([
@@ -103,8 +108,10 @@ export default function App() {
         setCurrentUser(user);
         setupRepositoryForUser(user);
         if (user) {
+          subscriptionService.checkIsAdmin(user).then(setIsAdmin);
           loadData();
         } else {
+          setIsAdmin(false);
           setLoading(false);
         }
       });
@@ -115,8 +122,10 @@ export default function App() {
           setCurrentUser(user);
           setupRepositoryForUser(user);
           if (user) {
+            subscriptionService.checkIsAdmin(user).then(setIsAdmin);
             loadData();
           } else {
+            setIsAdmin(false);
             setJournals([]);
             setTrades([]);
             setLoading(false);
@@ -393,6 +402,7 @@ export default function App() {
           }}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
+          isAdmin={isAdmin}
         />
 
         {/* Main Content Area */}
@@ -507,6 +517,17 @@ export default function App() {
             ) : currentPage === 'connections' ? (
               <ConnectionsPage
                 onOpenAuthModal={() => {}}
+              />
+            ) : currentPage === 'subscription' ? (
+              <SubscriptionPage
+                currentUser={currentUser}
+                isAdmin={isAdmin}
+                onNavigateToAdmin={() => setCurrentPage('admin_orders')}
+              />
+            ) : currentPage === 'admin_orders' ? (
+              <AdminOrdersPage
+                currentUser={currentUser}
+                onBackToUserView={() => setCurrentPage('subscription')}
               />
             ) : (
               <SettingsPage

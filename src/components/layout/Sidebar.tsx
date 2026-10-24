@@ -9,6 +9,8 @@ import {
   Settings,
   X,
   TrendingUp,
+  Sparkles,
+  ShieldCheck,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 
@@ -19,13 +21,16 @@ export type NavPage =
   | 'analytics'
   | 'calendar'
   | 'connections'
-  | 'settings';
+  | 'settings'
+  | 'subscription'
+  | 'admin_orders';
 
 interface SidebarProps {
   currentPage: NavPage;
   onNavigate: (page: NavPage) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  isAdmin?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -33,18 +38,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigate,
   mobileOpen,
   onCloseMobile,
+  isAdmin = false,
 }) => {
-  const { t, isRTL } = useTranslation();
+  const { t, isRTL, language } = useTranslation();
 
-  const navItems: { id: NavPage; labelKey: string; icon: React.ReactNode }[] = [
-    { id: 'overview', labelKey: 'nav.overview', icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'journals', labelKey: 'nav.journals', icon: <BookOpen className="h-4 w-4" /> },
-    { id: 'trades', labelKey: 'nav.trades', icon: <ArrowLeftRight className="h-4 w-4" /> },
-    { id: 'analytics', labelKey: 'nav.analytics', icon: <BarChart3 className="h-4 w-4" /> },
-    { id: 'calendar', labelKey: 'nav.calendar', icon: <Calendar className="h-4 w-4" /> },
-    { id: 'connections', labelKey: 'nav.connections', icon: <Cable className="h-4 w-4" /> },
-    { id: 'settings', labelKey: 'nav.settings', icon: <Settings className="h-4 w-4" /> },
+  const navItems: { id: NavPage; label: string; icon: React.ReactNode; isSpecial?: boolean }[] = [
+    { id: 'overview', label: t('nav.overview'), icon: <LayoutDashboard className="h-4 w-4" /> },
+    { id: 'journals', label: t('nav.journals'), icon: <BookOpen className="h-4 w-4" /> },
+    { id: 'trades', label: t('nav.trades'), icon: <ArrowLeftRight className="h-4 w-4" /> },
+    { id: 'analytics', label: t('nav.analytics'), icon: <BarChart3 className="h-4 w-4" /> },
+    { id: 'calendar', label: t('nav.calendar'), icon: <Calendar className="h-4 w-4" /> },
+    { id: 'connections', label: t('nav.connections'), icon: <Cable className="h-4 w-4" /> },
+    {
+      id: 'subscription',
+      label: language === 'fa' ? 'خرید اشتراک' : 'Subscription',
+      icon: <Sparkles className="h-4 w-4 text-emerald-400" />,
+      isSpecial: true,
+    },
+    { id: 'settings', label: t('nav.settings'), icon: <Settings className="h-4 w-4" /> },
   ];
+
+  if (isAdmin) {
+    navItems.push({
+      id: 'admin_orders',
+      label: language === 'fa' ? 'بررسی پرداخت‌ها' : 'Admin Orders',
+      icon: <ShieldCheck className="h-4 w-4 text-purple-400" />,
+    });
+  }
 
   return (
     <>
@@ -108,7 +128,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className={isActive ? 'text-emerald-400' : 'text-slate-400'}>
                   {item.icon}
                 </span>
-                <span className="truncate">{t(item.labelKey)}</span>
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}

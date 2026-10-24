@@ -246,3 +246,40 @@ export interface ReplayDataset {
   cachedAt?: string;
 }
 
+// --- SUBSCRIPTIONS & TRX PAYMENTS ---
+
+export type SubscriptionPlanId = '1_month' | '3_months' | '1_year';
+
+export interface SubscriptionPlan {
+  id: SubscriptionPlanId;
+  name: string;
+  durationMonths: number;
+  priceTrx: number;
+  equivalentMonthlyTrx: number;
+  savingsPercent: number;
+  isBestValue: boolean;
+  features: string[];
+}
+
+export type OrderStatus = 'pending_payment' | 'pending_review' | 'approved' | 'rejected';
+
+export interface SubscriptionOrder {
+  id: string;
+  userId: string;
+  userEmail?: string;
+  planId: SubscriptionPlanId;
+  planName: string;
+  durationMonths: number;
+  priceTrx: number;
+  walletAddress: string;
+  txid?: string;
+  status: OrderStatus;
+  rejectionReason?: string;
+  createdAt: string;
+  txidSubmittedAt?: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  updatedAt: string;
+}
+
+
