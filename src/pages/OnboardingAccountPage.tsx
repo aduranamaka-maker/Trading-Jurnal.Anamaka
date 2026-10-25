@@ -20,7 +20,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
   onSignOut,
   userEmail,
 }) => {
-  const { t, language } = useTranslation();
+  const { t, isRTL } = useTranslation();
 
   const [name, setName] = useState('');
   const [initialBalance, setInitialBalance] = useState('10000');
@@ -36,20 +36,12 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
     const balanceNum = parseFloat(initialBalance);
 
     if (!trimmedName) {
-      setErrorMsg(
-        language === 'fa'
-          ? 'لطفاً نام حساب معاملاتی را وارد کنید.'
-          : 'Please enter a name for your trading account.'
-      );
+      setErrorMsg(t('onboarding.accountNameLabel'));
       return;
     }
 
     if (isNaN(balanceNum) || balanceNum < 0) {
-      setErrorMsg(
-        language === 'fa'
-          ? 'لطفاً موجودی اولیه معتبری به دلار وارد کنید.'
-          : 'Please enter a valid initial balance in USD.'
-      );
+      setErrorMsg(t('onboarding.initialBalanceLabel'));
       return;
     }
 
@@ -65,7 +57,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
         description: notes.trim(),
       });
     } catch (err: any) {
-      setErrorMsg(err?.message || (language === 'fa' ? 'خطا در ثبت حساب معاملاتی.' : 'Failed to save account.'));
+      setErrorMsg(err?.message || t('common.error'));
       setLoading(false);
     }
   };
@@ -80,10 +72,10 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
           </div>
           <div>
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-100">
-              TradeJournal
+              {t('app.name')}
             </h1>
             <p className="text-[11px] text-slate-400">
-              {language === 'fa' ? 'راه‌اندازی اولیه حساب معاملاتی' : 'Initial Trading Account Setup'}
+              {t('pages.onboarding.subtitle')}
             </p>
           </div>
         </div>
@@ -92,7 +84,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
           onClick={onSignOut}
           className="text-xs text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 transition-colors cursor-pointer"
         >
-          {language === 'fa' ? 'خروج از حساب' : 'Sign Out'}
+          {t('header.signOut')}
         </button>
       </header>
 
@@ -104,14 +96,10 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
               <Layers className="h-6 w-6" />
             </div>
             <h2 className="text-xl font-bold text-slate-100 tracking-tight">
-              {language === 'fa'
-                ? 'ایجاد اولین حساب معاملاتی'
-                : 'Create Your First Trading Account'}
+              {t('onboarding.welcomeTitle')}
             </h2>
             <p className="text-xs text-slate-400 mt-1.5 leading-relaxed max-w-md mx-auto">
-              {language === 'fa'
-                ? `خوش آمدید ${userEmail ? `(${userEmail})` : ''}! برای شروع ثبت معاملات و مشاهده داشبورد، لطفاً نام و موجودی اولیه حساب معاملاتی خود را وارد کنید.`
-                : `Welcome ${userEmail ? `(${userEmail})` : ''}! Please configure your initial trading account to activate your performance dashboard.`}
+              {t('onboarding.welcomeSubtitle')} {userEmail ? `(${userEmail})` : ''}
             </p>
           </div>
 
@@ -126,7 +114,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
             {/* Account Name */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                {language === 'fa' ? 'نام حساب معاملاتی *' : 'Account Name *'}
+                {t('onboarding.accountNameLabel')} *
               </label>
               <div className="relative">
                 <Layers className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
@@ -135,42 +123,34 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder={language === 'fa' ? 'مثال: حساب چالش پراپ ۱۰۰ هزار دلاری یا حساب ریل' : 'e.g. Prop 100K Challenge or Main Live Account'}
+                  placeholder="Main Live Account / Prop Challenge"
                   className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
                 />
               </div>
             </div>
 
-            {/* Account Type (Strictly Allowed Values) */}
+            {/* Account Type */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {language === 'fa' ? 'نوع حساب (مجاز) *' : 'Account Type *'}
+                  {t('onboarding.accountTypeLabel')} *
                 </label>
                 <select
                   value={accountType}
                   onChange={(e) => setAccountType(e.target.value as AccountType)}
-                  className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-800 bg-slate-950 text-slate-100 focus:border-emerald-500 focus:outline-none transition-colors font-medium"
+                  className="w-full px-3 py-2.5 text-xs rounded-xl border border-slate-800 bg-slate-950 text-slate-100 focus:border-emerald-500 focus:outline-none transition-colors font-medium cursor-pointer"
                 >
-                  <option value="prop_firm">
-                    {language === 'fa' ? 'پراپ فرم (Prop Firm)' : 'Prop Firm'}
-                  </option>
-                  <option value="live">
-                    {language === 'fa' ? 'حساب واقعی / شخصی (Live)' : 'Live Account'}
-                  </option>
-                  <option value="demo">
-                    {language === 'fa' ? 'حساب آموزشی / دمو (Demo)' : 'Demo Account'}
-                  </option>
-                  <option value="other">
-                    {language === 'fa' ? 'سایر (Other)' : 'Other'}
-                  </option>
+                  <option value="prop_firm">Prop Firm</option>
+                  <option value="live">Live Account</option>
+                  <option value="demo">Demo Account</option>
+                  <option value="other">Other</option>
                 </select>
               </div>
 
-              {/* Broker Name (Separated) */}
+              {/* Broker Name */}
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {language === 'fa' ? 'نام بروکر یا شرکت پراپ' : 'Broker / Prop Firm Name'}
+                  {t('onboarding.brokerLabel')}
                 </label>
                 <div className="relative">
                   <Building className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
@@ -178,17 +158,17 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                     type="text"
                     value={broker}
                     onChange={(e) => setBroker(e.target.value)}
-                    placeholder={language === 'fa' ? 'مثال: FTMO / Topstep / IC Markets' : 'e.g. FTMO, Topstep, IC Markets'}
+                    placeholder="e.g. FTMO, IC Markets, Topstep"
                     className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Initial Balance (USD) */}
+            {/* Initial Balance */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                {language === 'fa' ? 'موجودی اولیه به دلار (USD) *' : 'Initial Balance (USD) *'}
+                {t('onboarding.initialBalanceLabel')} *
               </label>
               <div className="relative">
                 <DollarSign className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-emerald-400" />
@@ -204,17 +184,12 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                   className="w-full ps-9 pe-3 py-2.5 text-xs font-mono font-semibold rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
                 />
               </div>
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                {language === 'fa'
-                  ? 'این موجودی به عنوان مبنای محاسبه منحنی موجودی (Equity Curve) و دراوداون در داشبورد استفاده می‌شود.'
-                  : 'Used as the baseline capital for calculating cumulative return and drawdown.'}
-              </span>
             </div>
 
-            {/* Notes (Optional) */}
+            {/* Notes */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                {language === 'fa' ? 'یادداشت یا هدف استراتژی (اختیاری)' : 'Notes / Strategy Objective (Optional)'}
+                {t('onboarding.descriptionLabel')}
               </label>
               <div className="relative">
                 <FileText className="absolute inset-y-0 start-3 top-2.5 h-4 w-4 text-slate-500" />
@@ -222,7 +197,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder={language === 'fa' ? 'قوانین ریسک یا برنامه معاملاتی این حساب...' : 'Trading objectives or risk rules...'}
+                  placeholder="..."
                   className="w-full ps-9 pe-3 py-2 text-xs rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors resize-none"
                 />
               </div>
@@ -234,11 +209,11 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
               className="w-full mt-4 py-3 px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-xl transition-colors shadow-md flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
-                <span>{language === 'fa' ? 'در حال ثبت در پایگاه داده...' : 'Saving to Supabase...'}</span>
+                <span>{t('common.loading')}</span>
               ) : (
                 <>
-                  <span>{language === 'fa' ? 'ذخیره حساب و ورود به داشبورد' : 'Save Account & Enter Dashboard'}</span>
-                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                  <span>{t('onboarding.createAccountButton')}</span>
+                  <ArrowRight className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} />
                 </>
               )}
             </button>
@@ -248,7 +223,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
 
       {/* Footer */}
       <footer className="w-full py-3 px-4 text-center text-[11px] text-slate-500 border-t border-slate-800/60">
-        TradeJournal · Row Level Security (RLS) Active
+        {t('app.name')} · {t('app.allRightsReserved')}
       </footer>
     </div>
   );

@@ -26,6 +26,7 @@ import {
   formatPrice,
   formatRMultiple,
 } from '../utils/calculations';
+import { useTranslation } from '../i18n';
 
 interface TradeDetailPageProps {
   trade: Trade;
@@ -69,6 +70,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   onSaveReview,
   onOpenReplay,
 }) => {
+  const { t, isRtl, language } = useTranslation();
   const [strategy, setStrategy] = useState(trade.review?.strategy || '');
   const [entryRationale, setEntryRationale] = useState(trade.review?.entryRationale || '');
   const [marketConditions, setMarketConditions] = useState<MarketCondition>(
@@ -123,6 +125,8 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   const isWin = trade.netPnl > 0.001;
   const isLoss = trade.netPnl < -0.001;
 
+  const dateLocale = language === 'fa' ? 'fa-IR' : language === 'ar' ? 'ar-SA' : language === 'zh-CN' ? 'zh-CN' : language === 'fr' ? 'fr-FR' : 'en-US';
+
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
       {/* Top Breadcrumb & Action bar */}
@@ -131,7 +135,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
           onClick={onBack}
           className="flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Trades
+          <ArrowLeft className={`h-4 w-4 ${isRtl ? 'rotate-180' : ''}`} /> {t('tradeDetail.backToTrades')}
         </button>
 
         <div className="flex items-center gap-3">
@@ -141,7 +145,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-lg transition-colors"
           >
             <Play className="h-3.5 w-3.5 fill-indigo-400" />
-            <span>Interactive Replay (Stage 2)</span>
+            <span>{t('tradeDetail.replayButton')}</span>
           </button>
 
           <button
@@ -149,7 +153,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
           >
             <Save className="h-3.5 w-3.5" />
-            <span>{savedSuccess ? 'Saved!' : 'Save Review'}</span>
+            <span>{savedSuccess ? t('common.success') : t('tradeDetail.saveReview')}</span>
           </button>
         </div>
       </div>
@@ -192,13 +196,13 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 <span className="text-xs text-slate-400">· {journalName}</span>
               </div>
               <div className="mt-1 flex items-center gap-3 text-xs text-slate-400 font-mono">
-                <span>Entry: {new Date(trade.entryTime).toLocaleString()}</span>
+                <span>{t('tradeDetail.entryTime')}: {new Date(trade.entryTime).toLocaleString(dateLocale)}</span>
                 {trade.exitTime && (
                   <>
                     <span>·</span>
-                    <span>Exit: {new Date(trade.exitTime).toLocaleString()}</span>
+                    <span>{t('tradeDetail.exitTime')}: {new Date(trade.exitTime).toLocaleString(dateLocale)}</span>
                     <span>·</span>
-                    <span>Duration: {formatDuration(durationMin)}</span>
+                    <span>{t('tradeDetail.duration')}: {formatDuration(durationMin)}</span>
                   </>
                 )}
               </div>
@@ -230,33 +234,33 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
         {/* Quick stats strip */}
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-4 border-t border-slate-800/80 font-mono text-xs">
           <div>
-            <span className="text-[10px] text-slate-500 block uppercase">Entry Price</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('replay.entryPrice')}</span>
             <span className="text-slate-200">{formatPrice(trade.entryPrice, trade.symbol)}</span>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block uppercase">Exit Price</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('replay.exitPrice')}</span>
             <span className="text-slate-200">
-              {trade.exitPrice ? formatPrice(trade.exitPrice, trade.symbol) : '— (Open)'}
+              {trade.exitPrice ? formatPrice(trade.exitPrice, trade.symbol) : `— (${t('common.open')})`}
             </span>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block uppercase">Volume</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('trades.volume')}</span>
             <span className="text-slate-200">{trade.volume.toFixed(2)} Lots</span>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block uppercase">Stop Loss</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('trades.stopLoss')}</span>
             <span className="text-rose-400">
-              {trade.stopLoss ? formatPrice(trade.stopLoss, trade.symbol) : 'None'}
+              {trade.stopLoss ? formatPrice(trade.stopLoss, trade.symbol) : '—'}
             </span>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block uppercase">Take Profit</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('trades.takeProfit')}</span>
             <span className="text-emerald-400">
-              {trade.takeProfit ? formatPrice(trade.takeProfit, trade.symbol) : 'None'}
+              {trade.takeProfit ? formatPrice(trade.takeProfit, trade.symbol) : '—'}
             </span>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block uppercase">Commission / Swap</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('tradeDetail.commission')} / {t('tradeDetail.swap')}</span>
             <span className="text-slate-400">
               -{formatCurrency(trade.commission)} / {formatCurrency(trade.swap)}
             </span>
@@ -272,32 +276,32 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
           <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Broker Execution Facts
+                {t('tradeDetail.executionDetails')}
               </h2>
               <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">
-                Source: {trade.source}
+                {trade.source}
               </span>
             </div>
 
             <div className="space-y-2.5 text-xs text-slate-300 font-mono">
               <div className="flex justify-between py-1 border-b border-slate-800/60">
-                <span className="text-slate-500">MT5 Ticket:</span>
+                <span className="text-slate-500">{t('tradeDetail.ticket')}:</span>
                 <span>{trade.mt5Ticket || 'Manual-Logged'}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/60">
-                <span className="text-slate-500">Account / Server:</span>
+                <span className="text-slate-500">{t('connections.terminalName')}:</span>
                 <span>{trade.brokerServer || trade.mt5Account || 'Local Manual'}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/60">
-                <span className="text-slate-500">Gross P&L:</span>
+                <span className="text-slate-500">{t('tradeDetail.grossPnl')}:</span>
                 <span>{formatCurrency(trade.grossPnl)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/60">
-                <span className="text-slate-500">Commission:</span>
+                <span className="text-slate-500">{t('tradeDetail.commission')}:</span>
                 <span className="text-slate-400">-{formatCurrency(trade.commission)}</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-500">Swap:</span>
+                <span className="text-slate-500">{t('tradeDetail.swap')}:</span>
                 <span>{formatCurrency(trade.swap)}</span>
               </div>
             </div>
@@ -306,7 +310,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
           {/* Section B: Chronological Event Timeline */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">
-              Execution Event Timeline ({trade.events?.length || 0})
+              {t('tradeDetail.executionDetails')} ({trade.events?.length || 0})
             </h2>
 
             <div className="space-y-4 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-800">
@@ -473,7 +477,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                Trader Review & Psychology Reflection
+                {t('tradeDetail.tradeReviewNotes')}
               </h2>
 
               {/* Review Complete Toggle */}
@@ -487,7 +491,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 }`}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>{isComplete ? 'Review Completed' : 'Mark as Reviewed'}</span>
+                <span>{isComplete ? t('tradeDetail.reviewed') : t('tradeDetail.markAsReviewed')}</span>
               </button>
             </div>
 
@@ -495,7 +499,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Strategy / Model Setup
+                  {t('tradeDetail.strategy')}
                 </label>
                 <input
                   type="text"
@@ -508,7 +512,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Entry Rationale & Key Triggers
+                  {t('tradeDetail.entryRationale')}
                 </label>
                 <textarea
                   rows={3}
@@ -523,7 +527,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             {/* Market Conditions */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Market Condition / Context
+                {t('tradeDetail.marketConditions')}
               </label>
               <div className="flex flex-wrap gap-2">
                 {ALL_MARKET_CONDITIONS.map((cond) => (
@@ -546,8 +550,8 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             {/* Emotional Tags */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center justify-between">
-                <span>Trader Emotional State (Select all that apply)</span>
-                <span className="text-[11px] text-slate-500">Psychology tags</span>
+                <span>{t('tradeDetail.emotionalState')}</span>
+                <span className="text-[11px] text-slate-500">{t('tradeDetail.tags')}</span>
               </label>
               <div className="flex flex-wrap gap-2">
                 {ALL_EMOTIONAL_TAGS.map((tag) => {
@@ -577,7 +581,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             {/* Rule Adherence */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                Discipline / Rule Adherence
+                {t('tradeDetail.ruleAdherence')}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {ALL_RULE_ADHERENCE.map((rule) => (
@@ -605,7 +609,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Mistakes Made (if any)
+                  {t('tradeDetail.mistakes')}
                 </label>
                 <textarea
                   rows={3}
@@ -618,7 +622,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Lessons Learned & Takeaways
+                  {t('tradeDetail.lessonsLearned')}
                 </label>
                 <textarea
                   rows={3}
@@ -634,7 +638,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Follow-up Notes
+                  {t('tradeDetail.followUpNotes')}
                 </label>
                 <input
                   type="text"
@@ -647,7 +651,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Execution Score (1-5)
+                  {t('tradeDetail.executionRating')}
                 </label>
                 <div className="flex items-center gap-1.5 pt-1">
                   {[1, 2, 3, 4, 5].map((star) => (
@@ -671,7 +675,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             {/* Save Button */}
             <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
               <span className="text-xs text-slate-500">
-                {savedSuccess ? 'Changes saved successfully to local storage.' : 'All review fields persist locally.'}
+                {savedSuccess ? t('tradeDetail.savedNotice') : ''}
               </span>
               <button
                 type="button"
@@ -679,7 +683,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 className="flex items-center gap-1.5 px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
               >
                 <Save className="h-4 w-4" />
-                <span>Save Review Reflections</span>
+                <span>{t('tradeDetail.saveReview')}</span>
               </button>
             </div>
           </div>

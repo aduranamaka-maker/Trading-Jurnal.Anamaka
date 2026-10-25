@@ -17,7 +17,7 @@ import {
 import { UserSettings } from '../types';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { applyTheme } from '../utils/theme';
-import { useTranslation, Language } from '../i18n';
+import { useTranslation, Language, SUPPORTED_LANGUAGES } from '../i18n';
 
 interface SettingsPageProps {
   settings: UserSettings;
@@ -274,10 +274,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 setLanguage(val);
                 onUpdateSettings({ language: val });
               }}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none font-medium"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none font-medium cursor-pointer"
             >
-              <option value="en">English (US)</option>
-              <option value="fa">فارسی (Persian - RTL)</option>
+              {SUPPORTED_LANGUAGES.map((langItem) => (
+                <option key={langItem.code} value={langItem.code}>
+                  {langItem.flag} {langItem.nativeName} ({langItem.label})
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -385,9 +388,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* Confirmation Modals */}
       <ConfirmationModal
         isOpen={isResetConfirmOpen}
-        title="Reset to Seed Demo Data"
-        message="This will restore all default journals, demo trades, and initial settings. Any manual additions you've made will be reset."
-        confirmLabel="Reset Data"
+        title={t('settings.resetConfirmTitle')}
+        message={t('settings.resetConfirmMessage')}
+        confirmLabel={t('settings.resetData')}
         isDestructive={false}
         onConfirm={() => {
           onResetSeedData();
@@ -398,9 +401,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       <ConfirmationModal
         isOpen={isClearConfirmOpen}
-        title="Clear All Local Storage"
-        message="Are you sure you want to delete all local trade records and journals? The application will start completely empty."
-        confirmLabel="Clear Everything"
+        title={t('settings.clearConfirmTitle')}
+        message={t('settings.clearConfirmMessage')}
+        confirmLabel={t('settings.clearAll')}
         isDestructive={true}
         onConfirm={() => {
           onClearAllData();

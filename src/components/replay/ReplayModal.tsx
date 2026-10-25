@@ -211,10 +211,10 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-bold text-slate-100 font-sans">
-                  Historical Candle Replay Engine
+                  {t('replay.historicalReplayTitle')}
                 </h2>
                 <span className="text-[10px] px-2 py-0.5 rounded font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Zero Lookahead Bias
+                  {t('replay.zeroLookaheadBias')}
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-mono">
@@ -222,7 +222,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
                 <span className={trade.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}>
                   {trade.direction}
                 </span>{' '}
-                · Entry: {formatPrice(trade.entryPrice, trade.symbol)} · Result:{' '}
+                · {t('replay.entry')}: {formatPrice(trade.entryPrice, trade.symbol)} · {t('replay.result')}:{' '}
                 <strong className={trade.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
                   {trade.netPnl >= 0 ? '+' : ''}
                   {formatCurrency(trade.netPnl)}
@@ -238,22 +238,22 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
               {dataSource === 'INDEXED_DB' ? (
                 <>
                   <Database className="h-3 w-3 text-cyan-400" />
-                  <span>Cached (Offline Ready)</span>
+                  <span>{t('replay.offline')}</span>
                 </>
               ) : dataSource === 'MT5_CLOUD' ? (
                 <>
                   <Wifi className="h-3 w-3 text-emerald-400" />
-                  <span>MT5 Cloud Feed</span>
+                  <span>{t('replay.mt5CloudFeed')}</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="h-3 w-3 text-amber-400" />
-                  <span>Deterministic Demo Dataset</span>
+                  <span>{t('replay.demoDataset')}</span>
                 </>
               )}
               {isOffline && (
                 <span className="flex items-center gap-1 text-amber-400 pl-1 border-l border-slate-800">
-                  <WifiOff className="h-3 w-3" /> Offline
+                  <WifiOff className="h-3 w-3" /> {t('replay.offline')}
                 </span>
               )}
             </div>
@@ -272,24 +272,24 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
           <div className="flex items-center gap-2">
             <Clock className="h-3.5 w-3.5 text-slate-500" />
             <span>
-              Entry Time: <strong className="text-slate-200">{new Date(trade.entryTime).toLocaleString()}</strong>
+              {t('replay.entryTime')}: <strong className="text-slate-200">{new Date(trade.entryTime).toLocaleString()}</strong>
             </span>
             <span className="text-slate-600">|</span>
             <span>
-              Replay Cursor: <strong className="text-cyan-400">{new Date(currentReplayTime * 1000).toLocaleString()}</strong>
+              {t('replay.replayCursor')}: <strong className="text-cyan-400">{new Date(currentReplayTime * 1000).toLocaleString()}</strong>
             </span>
           </div>
 
           <div className="flex items-center gap-3">
             <span>
-              Step:{' '}
+              {t('replay.step')}:{' '}
               <strong className="text-slate-200">
                 {stepOffset} / {maxAvailableSteps}
               </strong>
             </span>
             {exitTimeSec > 0 && currentReplayTime >= exitTimeSec && (
               <span className="flex items-center gap-1 text-emerald-400 font-semibold text-[10px] bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                <CheckCircle2 className="h-3 w-3" /> Trade Exit Reached
+                <CheckCircle2 className="h-3 w-3" /> {t('replay.tradeExitReached')}
               </span>
             )}
           </div>
@@ -300,12 +300,12 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
           {loading ? (
             <div className="flex flex-1 flex-col items-center justify-center space-y-3 font-mono text-xs text-slate-400">
               <div className="h-7 w-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-              <span>Loading validated historical OHLC candles...</span>
+              <span>{t('replay.loadingHistoricalCandles')}</span>
             </div>
           ) : fetchError ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3">
               <AlertCircle className="h-8 w-8 text-rose-400" />
-              <h3 className="text-sm font-semibold text-slate-200">History Load Issue</h3>
+              <h3 className="text-sm font-semibold text-slate-200">{t('replay.historyError')}</h3>
               <p className="text-xs text-slate-400 max-w-md">{fetchError}</p>
             </div>
           ) : (

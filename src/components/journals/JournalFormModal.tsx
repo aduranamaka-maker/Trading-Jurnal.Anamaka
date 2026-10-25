@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import { Journal, AccountType } from '../../types';
+import { useTranslation } from '../../i18n';
 
 interface JournalFormModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
   onSave,
   editingJournal,
 }) => {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [accountType, setAccountType] = useState<AccountType>('prop_firm');
@@ -64,10 +66,10 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!name.trim()) errs.name = 'Journal/Account name is required';
+    if (!name.trim()) errs.name = t('journals.journalNameRequired');
     const numBalance = parseFloat(initialBalance);
     if (isNaN(numBalance) || numBalance <= 0) {
-      errs.initialBalance = 'Initial balance must be a positive number';
+      errs.initialBalance = t('journals.initialBalanceRequired');
     }
     setErrors(errs);
     return Object.keys(errs).length === 0;
@@ -103,10 +105,10 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
-              {editingJournal ? 'Edit Trading Journal' : 'Create New Journal'}
+              {editingJournal ? t('journals.editJournalTitle') : t('journals.createJournalTitle')}
             </h2>
             <p className="text-xs text-slate-400">
-              Segregate trades by account, broker, prop challenge, or experiment.
+              {t('journals.segregateSubtitle')}
             </p>
           </div>
           <button
@@ -120,7 +122,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
-              Journal Name <span className="text-rose-400">*</span>
+              {t('journals.formNameLabel')} <span className="text-rose-400">*</span>
             </label>
             <input
               type="text"
@@ -139,23 +141,23 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Account Type <span className="text-rose-400">*</span>
+                {t('journals.formTypeLabel')} <span className="text-rose-400">*</span>
               </label>
               <select
                 value={accountType}
                 onChange={(e) => setAccountType(e.target.value as AccountType)}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
               >
-                <option value="prop_firm">Prop Firm Challenge / Funded</option>
-                <option value="live">Live Broker Account</option>
-                <option value="demo">Demo / Practice</option>
-                <option value="other">Other / Strategy Sandbox</option>
+                <option value="prop_firm">{t('journals.typePropFirm')}</option>
+                <option value="live">{t('journals.typeLive')}</option>
+                <option value="demo">{t('journals.typeDemo')}</option>
+                <option value="other">{t('journals.typeOther')}</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Broker / Firm Name
+                {t('journals.brokerFirmLabel')}
               </label>
               <input
                 type="text"
@@ -169,7 +171,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
-              Description / Trading Focus
+              {t('journals.formDescLabel')}
             </label>
             <textarea
               rows={2}
@@ -183,7 +185,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Initial Account Balance <span className="text-rose-400">*</span>
+                {t('journals.formBalanceLabel')} <span className="text-rose-400">*</span>
               </label>
               <input
                 type="number"
@@ -199,7 +201,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Currency
+                {t('journals.currency')}
               </label>
               <select
                 value={currency}
@@ -219,7 +221,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
           {/* Color tag */}
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Accent Color
+              {t('journals.accentColor')}
             </label>
             <div className="flex items-center gap-3">
               {COLOR_OPTIONS.map((c) => (
@@ -241,7 +243,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
           {editingJournal && (
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Status
+                {t('trades.filterByStatus')}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -253,7 +255,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
                       : 'border-slate-800 bg-slate-950 text-slate-400'
                   }`}
                 >
-                  Active
+                  {t('common.active')}
                 </button>
                 <button
                   type="button"
@@ -264,7 +266,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
                       : 'border-slate-800 bg-slate-950 text-slate-400'
                   }`}
                 >
-                  Archived
+                  {t('common.archived')}
                 </button>
               </div>
             </div>
@@ -276,13 +278,13 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
             >
-              {editingJournal ? 'Update Journal' : 'Create Journal'}
+              {editingJournal ? t('journals.updateJournalBtn') : t('journals.createJournalBtn')}
             </button>
           </div>
         </form>

@@ -27,6 +27,7 @@ import {
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SupabaseTradeRepository, MT5ConnectionRecord } from '../services/supabaseTradeRepository';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
+import { useTranslation } from '../i18n';
 
 interface ConnectionsPageProps {
   onOpenAuthModal?: () => void;
@@ -35,6 +36,7 @@ interface ConnectionsPageProps {
 export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
   onOpenAuthModal,
 }) => {
+  const { t } = useTranslation();
   const isConfigured = isSupabaseConfigured();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [connections, setConnections] = useState<MT5ConnectionRecord[]>([]);
@@ -195,14 +197,14 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-xl font-bold text-slate-100">
-                  Connect MetaTrader 5 (MT5) Desktop
+                  {t('connections.title')}
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  Stage 3 Real Ingestion Protocol
+                  MT5
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-400 max-w-2xl leading-relaxed">
-                Stream live trade transactions, chart screenshots, and M1/M5/M15 historical candle datasets directly from your MT5 terminal using the custom MQL5 Expert Advisor. Zero lookahead bias, durable offline event queue, and encrypted per-terminal tokens.
+                {t('connections.desc')}
               </p>
             </div>
           </div>
@@ -215,7 +217,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-lg hover:shadow-emerald-900/30"
             >
               <Download className="h-4 w-4" />
-              <span>Download MT5 Expert Advisor</span>
+              <span>{t('connections.downloadEa')}</span>
             </a>
             <span className="text-[11px] font-mono text-slate-400">
               Source file: <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.00 · ~23 KB)
@@ -288,10 +290,10 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
           <div>
             <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-emerald-400" />
-              Registered MT5 Terminals & Ingest Credentials
+              {t('connections.activeTerminals')}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Unique per-connection SHA-256 hashed credentials. Never share your secret ingest token.
+              {t('connections.tokenModalSubtitle')}
             </p>
           </div>
           <button
@@ -305,7 +307,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Register MT5 Terminal</span>
+            <span>{t('connections.registerTerminal')}</span>
           </button>
         </div>
 
@@ -313,9 +315,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         {connections.length === 0 ? (
           <div className="p-8 text-center text-slate-500 rounded-xl border border-dashed border-slate-800 space-y-2">
             <Unplug className="h-8 w-8 mx-auto text-slate-600" />
-            <p className="text-xs text-slate-300 font-medium">No MT5 desktop connections registered yet.</p>
+            <p className="text-xs text-slate-300 font-medium">{t('connections.noConnections')}</p>
             <p className="text-[11px] text-slate-500 max-w-md mx-auto">
-              Click "Register MT5 Terminal" above to generate a unique ingest token, then configure it in your MT5 Expert Advisor.
+              {t('connections.registerTerminalDesc')}
             </p>
           </div>
         ) : (
@@ -335,13 +337,12 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                       <span
                         className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded border ${health.badgeClass}`}
                       >
-                        {health.label}
+                        {health.isHealthy ? t('connections.statusActive') : t('connections.statusOffline')}
                       </span>
                     </div>
                     <div className="text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span>Server: {conn.brokerServer || 'Auto-detecting'}</span>
+                      <span>{t('connections.brokerServer')}: {conn.brokerServer || 'Auto'}</span>
                       {conn.mt5AccountNumber && <span>· Account #{conn.mt5AccountNumber}</span>}
-                      <span>· {health.detail}</span>
                     </div>
                   </div>
 
@@ -349,7 +350,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                     <button
                       onClick={() => setDeletingConnectionId(conn.id)}
                       className="p-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-400 hover:text-rose-400 hover:border-rose-500/30 transition-colors"
-                      title="Revoke and delete connection"
+                      title={t('connections.deleteConnectionTitle')}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -366,28 +367,20 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <FileCode className="h-4 w-4 text-purple-400" />
-            Complete MT5 Expert Advisor Setup Guide (12 Steps)
+            {t('connections.eaGuideTitle')}
           </h3>
           <span className="text-[10px] font-mono text-slate-400">MetaEditor Compiler Required</span>
         </div>
         <p className="text-xs text-slate-400">
-          Follow these sequential steps to install the MQL5 Expert Advisor into your MetaTrader 5 terminal:
+          {t('connections.desc')}
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           {[
-            { step: 1, title: 'Download the EA source', desc: 'Click "Download MT5 Expert Advisor" to get TradeJournalConnector.mq5' },
-            { step: 2, title: 'Open MetaTrader 5', desc: 'Launch your MT5 desktop terminal on Windows or VPS.' },
-            { step: 3, title: 'Open Data Folder', desc: 'In MT5 top menu, click File > Open Data Folder.' },
-            { step: 4, title: 'Open Experts Directory', desc: 'Navigate inside the opened folder to MQL5 > Experts.' },
-            { step: 5, title: 'Copy the EA Source File', desc: 'Paste TradeJournalConnector.mq5 into the MQL5\\Experts folder.' },
-            { step: 6, title: 'Compile in MetaEditor', desc: 'Press F4 to open MetaEditor, open the file, and press F7 (Compile). Verify 0 errors.' },
-            { step: 7, title: 'Refresh Navigator in MT5', desc: 'Return to MT5, right-click Navigator > Expert Advisors, and select Refresh.' },
-            { step: 8, title: 'Attach EA to Chart', desc: 'Drag TradeJournalConnector onto any active chart window.' },
-            { step: 9, title: 'Enable Algo Trading', desc: 'Click the "Algo Trading" button on the MT5 top toolbar to green/active.' },
-            { step: 10, title: 'Allow WebRequest URL', desc: 'In Tools > Options > Expert Advisors, check Allow WebRequest and add the HTTPS URL above.' },
-            { step: 11, title: 'Configure EA Inputs', desc: 'Paste your secret InpIngestToken into the EA Inputs tab and confirm endpoint matches.' },
-            { step: 12, title: 'Verify Connection Status', desc: 'Return to this page to see the live heartbeat and your incoming synced trades.' },
+            { step: 1, title: t('connections.downloadEa'), desc: t('connections.setupInstructionsStep1') },
+            { step: 2, title: t('connections.eaGuideTitle'), desc: t('connections.setupInstructionsStep2') },
+            { step: 3, title: t('connections.registerTerminal'), desc: t('connections.setupInstructionsStep3') },
+            { step: 4, title: t('connections.testConnection'), desc: t('connections.subtitle') },
           ].map((item) => (
             <div
               key={item.step}
@@ -409,9 +402,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       {isAddConnectionOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0F172A] p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <h3 className="text-base font-bold text-slate-100">Register MT5 Terminal Connection</h3>
+            <h3 className="text-base font-bold text-slate-100">{t('connections.registerTerminalModalTitle')}</h3>
             <p className="text-xs text-slate-400 mt-1">
-              Create a connection record and generate a unique hashed ingest token for your terminal.
+              {t('connections.registerTerminalDesc')}
             </p>
 
             {createError && (
@@ -424,27 +417,27 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             <form onSubmit={handleCreateConnection} className="mt-4 space-y-4 text-xs">
               <div>
                 <label className="block text-slate-300 mb-1 font-medium">
-                  Account Label / Nickname <span className="text-rose-400">*</span>
+                  {t('connections.accountLabelField')} <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={newAccountLabel}
                   onChange={(e) => setNewAccountLabel(e.target.value)}
-                  placeholder="e.g. Apex 100k Main, IC Markets Raw"
+                  placeholder={t('connections.accountLabelPlaceholder')}
                   className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-slate-300 mb-1 font-medium">
-                  Broker Server Name (Optional)
+                  {t('connections.brokerServerField')}
                 </label>
                 <input
                   type="text"
                   value={newBrokerServer}
                   onChange={(e) => setNewBrokerServer(e.target.value)}
-                  placeholder="e.g. ICMarketsSC-Live02"
+                  placeholder={t('connections.brokerServerPlaceholder')}
                   className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -455,13 +448,13 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                   onClick={() => setIsAddConnectionOpen(false)}
                   className="px-4 py-2 text-xs text-slate-400 hover:text-white rounded-lg border border-slate-800"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm"
                 >
-                  Create & Generate Token
+                  {t('connections.registerButton')}
                 </button>
               </div>
             </form>
@@ -476,11 +469,11 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             <div className="flex items-center gap-2.5 text-emerald-400">
               <CheckCircle2 className="h-5 w-5" />
               <h3 className="text-base font-bold text-slate-100">
-                MT5 Ingest Token Generated
+                {t('connections.tokenModalTitle')}
               </h3>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Copy this token now and paste it into the <code className="text-emerald-300">InpIngestToken</code> parameter of your MT5 EA. For security, only the SHA-256 hash is stored on the server and this plaintext token will not be displayed again.
+              {t('connections.tokenModalSubtitle')}
             </p>
 
             <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
@@ -492,7 +485,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition-colors shadow-sm"
               >
                 {copiedToken ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copiedToken ? 'Copied!' : 'Copy'}</span>
+                <span>{copiedToken ? t('common.copied') : t('common.copy')}</span>
               </button>
             </div>
 
@@ -501,7 +494,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 onClick={() => setRevealedToken(null)}
                 className="px-5 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
               >
-                I have saved this token safely
+                {t('common.confirm')}
               </button>
             </div>
           </div>
@@ -511,9 +504,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       {/* Revocation Confirmation Dialog */}
       <ConfirmationModal
         isOpen={!!deletingConnectionId}
-        title="Revoke MT5 Connection"
-        message="Are you sure you want to revoke this MT5 connection? The EA will no longer be able to transmit trades with its existing token."
-        confirmLabel="Revoke Connection"
+        title={t('connections.deleteConnectionTitle')}
+        message={t('connections.deleteConnectionMessage')}
+        confirmLabel={t('connections.deleteConnectionTitle')}
         isDestructive={true}
         onConfirm={handleDeleteConnection}
         onCancel={() => setDeletingConnectionId(null)}

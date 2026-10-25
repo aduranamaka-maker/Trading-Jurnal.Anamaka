@@ -16,6 +16,7 @@ import {
   formatPrice,
   formatRMultiple,
 } from '../utils/calculations';
+import { useTranslation } from '../i18n';
 
 interface CalendarPageProps {
   trades: Trade[];
@@ -32,6 +33,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   onSelectJournal,
   onOpenTrade,
 }) => {
+  const { t, language } = useTranslation();
+
   // Current view date anchor (year and month)
   // Default to October 2026 where the latest trades are seeded
   const [currentDate, setCurrentDate] = useState<Date>(() => {
@@ -74,8 +77,10 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     setSelectedDayKey(null);
   };
 
-  // Month navigation labels
-  const monthName = currentDate.toLocaleString('en-US', { month: 'long' });
+  // Month navigation labels with locale awareness
+  const localeMap: Record<string, string> = { fa: 'fa-IR', ar: 'ar-SA', 'zh-CN': 'zh-CN', fr: 'fr-FR', en: 'en-US' };
+  const currentLocale = localeMap[language] || 'en-US';
+  const monthName = currentDate.toLocaleString(currentLocale, { month: 'long' });
 
   // Compute days of calendar matrix
   const calendarDays = useMemo(() => {
@@ -196,19 +201,19 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             onClick={handleToday}
             className="px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-800 transition-colors"
           >
-            Jump to Present
+            {t('calendar.jumpToPresent')}
           </button>
         </div>
 
         {/* Journal Selector */}
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400">Journal:</span>
+          <span className="text-slate-400">{t('calendar.journal')}:</span>
           <select
             value={selectedJournalId}
             onChange={(e) => onSelectJournal(e.target.value)}
             className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
-            <option value="all">All Journals</option>
+            <option value="all">{t('calendar.allJournals')}</option>
             {journals.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.name}
@@ -221,7 +226,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
       {/* Monthly KPI Overview Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 font-mono text-xs">
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">Month Net P&L</span>
+          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.monthlyNet')}</span>
           <span
             className={`text-lg font-bold tabular-nums ${
               monthSummary.monthlyNet >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -232,25 +237,25 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           </span>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">Trading Days</span>
+          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.tradingDays')}</span>
           <span className="text-lg font-bold text-slate-100 tabular-nums">
-            {monthSummary.tradingDays} days
+            {monthSummary.tradingDays} {t('common.days')}
           </span>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">Winning Days</span>
+          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.winningDays')}</span>
           <span className="text-lg font-bold text-emerald-400 tabular-nums">
             {monthSummary.winningDays} ({monthSummary.winDayPct.toFixed(0)}%)
           </span>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">Best Day</span>
+          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.bestDay')}</span>
           <span className="text-lg font-bold text-emerald-400 tabular-nums">
             +{formatCurrency(monthSummary.bestDay)}
           </span>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">Worst Day</span>
+          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.worstDay')}</span>
           <span className="text-lg font-bold text-rose-400 tabular-nums">
             {formatCurrency(monthSummary.worstDay)}
           </span>
@@ -261,13 +266,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm">
         {/* Day of Week Headers */}
         <div className="grid grid-cols-7 border-b border-slate-800 bg-slate-950 font-mono text-[11px] text-slate-400 text-center py-2.5">
-          <span>Sun</span>
-          <span>Mon</span>
-          <span>Tue</span>
-          <span>Wed</span>
-          <span>Thu</span>
-          <span>Fri</span>
-          <span>Sat</span>
+          <span>{t('calendar.sun')}</span>
+          <span>{t('calendar.mon')}</span>
+          <span>{t('calendar.tue')}</span>
+          <span>{t('calendar.wed')}</span>
+          <span>{t('calendar.thu')}</span>
+          <span>{t('calendar.fri')}</span>
+          <span>{t('calendar.sat')}</span>
         </div>
 
         {/* Days Cells */}
@@ -306,7 +311,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   </span>
                   {hasData && (
                     <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.2 rounded bg-slate-800/80">
-                      {day.data!.count} {day.data!.count === 1 ? 'trade' : 'trades'}
+                      {day.data!.count} {day.data!.count === 1 ? t('common.trade') : t('common.trades')}
                     </span>
                   )}
                 </div>
@@ -339,70 +344,77 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             <div>
               <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
                 <CalendarIcon className="h-4 w-4 text-emerald-400" />
-                Trades Executed on {new Date(selectedDayKey + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                {t('calendar.tradesOnDate', {
+                  date: new Date(selectedDayKey + 'T00:00:00').toLocaleDateString(currentLocale, {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                  }),
+                })}
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                {selectedDayTrades.length} trades recorded on this date
+                {t('calendar.tradesRecordedOnDate', { count: selectedDayTrades.length })}
               </p>
             </div>
             <button
               onClick={() => setSelectedDayKey(null)}
               className="text-xs text-slate-400 hover:text-slate-200"
             >
-              Close Panel ✕
+              {t('common.close')} ✕
             </button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {selectedDayTrades.map((t) => (
+            {selectedDayTrades.map((tItem) => (
               <div
-                key={t.id}
-                onClick={() => onOpenTrade(t)}
+                key={tItem.id}
+                onClick={() => onOpenTrade(tItem)}
                 className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 hover:border-slate-700 transition-colors cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between font-mono text-xs">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-slate-100">{t.symbol}</span>
+                    <span className="font-bold text-slate-100">{tItem.symbol}</span>
                     <span
                       className={`px-1.5 py-0.2 rounded text-[10px] ${
-                        t.direction === 'LONG'
+                        tItem.direction === 'LONG'
                           ? 'bg-emerald-500/10 text-emerald-400'
                           : 'bg-rose-500/10 text-rose-400'
                       }`}
                     >
-                      {t.direction}
+                      {tItem.direction}
                     </span>
                   </div>
                   <span
                     className={`font-bold tabular-nums ${
-                      t.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      tItem.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
                     }`}
                   >
-                    {t.netPnl >= 0 ? '+' : ''}
-                    {formatCurrency(t.netPnl)}
+                    {tItem.netPnl >= 0 ? '+' : ''}
+                    {formatCurrency(tItem.netPnl)}
                   </span>
                 </div>
 
                 <div className="text-[11px] font-mono text-slate-400 flex justify-between">
-                  <span>Entry: {formatPrice(t.entryPrice, t.symbol)}</span>
-                  <span>{formatRMultiple(t.rMultiple)}</span>
+                  <span>{t('trades.entryPrice')}: {formatPrice(tItem.entryPrice, tItem.symbol)}</span>
+                  <span>{formatRMultiple(tItem.rMultiple)}</span>
                 </div>
 
-                {t.review?.strategy && (
+                {tItem.review?.strategy && (
                   <div className="text-[11px] text-slate-500 truncate">
-                    Strategy: {t.review.strategy}
+                    {t('trades.strategyLabel')}: {tItem.review.strategy}
                   </div>
                 )}
 
                 <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-800/80">
                   <span>
-                    {new Date(t.entryTime).toLocaleTimeString([], {
+                    {new Date(tItem.entryTime).toLocaleTimeString(currentLocale, {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
                   </span>
                   <span className="text-emerald-400 hover:text-emerald-300">
-                    Open Review →
+                    {t('trades.review')} →
                   </span>
                 </div>
               </div>

@@ -51,7 +51,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   onOpenNewJournal,
   onNavigateToTrades,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [dateRange, setDateRange] = useState<DateRangePreset>('all');
 
   // Filter trades based on active journal and date range
@@ -142,12 +142,30 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   }, [filteredTrades]);
 
   const datePresets = [
-    { id: 'all', label: t('trades.allRanges') },
-    { id: 'today', label: 'Today' },
-    { id: 'this_week', label: 'This Week' },
-    { id: 'this_month', label: 'This Month' },
-    { id: 'last_30_days', label: '30D' },
+    { id: 'all', label: t('overview.filterAll') },
+    { id: 'today', label: t('overview.filterToday') },
+    { id: 'this_week', label: t('overview.filterThisWeek') },
+    { id: 'this_month', label: t('overview.filterThisMonth') },
+    { id: 'last_30_days', label: t('overview.filter30D') },
   ] as const;
+
+  const formatDate = (isoString: string) => {
+    try {
+      const localeMap: Record<string, string> = {
+        fa: 'fa-IR',
+        ar: 'ar-EG',
+        'zh-CN': 'zh-CN',
+        fr: 'fr-FR',
+        en: 'en-US',
+      };
+      return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+    } catch {
+      return isoString.slice(5, 10);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150 min-w-0">
@@ -162,7 +180,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <button
                 key={item.id}
                 onClick={() => setDateRange(item.id as DateRangePreset)}
-                className={`px-2.5 sm:px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+                className={`px-2.5 sm:px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                   dateRange === item.id
                     ? 'bg-slate-800 text-emerald-400 shadow-xs'
                     : 'text-slate-400 hover:text-slate-200'
@@ -179,7 +197,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <select
             value={selectedJournalId}
             onChange={(e) => onSelectJournal(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
           >
             <option value="all">{t('header.allJournals')} ({journals.length})</option>
             {journals.map((j) => (
@@ -215,7 +233,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <MetricCard
           title={t('overview.avgWinLoss')}
           value={`${formatCurrency(metrics.avgWin).replace(/\.00$/, '')} / -${formatCurrency(metrics.avgLoss).replace(/\.00$/, '')}`}
-          subtitle={`Ratio: ${(metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2)}`}
+          subtitle={`${t('overview.ratio')}: ${(metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2)}`}
         />
         <MetricCard
           title={t('overview.maxDrawdown')}
@@ -239,14 +257,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <div>
               <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-emerald-400" />
-                Cumulative Performance Curve
+                {t('overview.equityCurve')}
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Chronological equity trajectory with real-time drawdown tracing
+                {t('overview.equityCurveSubtitle')}
               </p>
             </div>
             <span className="text-xs font-mono text-slate-500">
-              Starting: {formatCurrency(initialBalance)}
+              {t('overview.startingBalance')}: {formatCurrency(initialBalance)}
             </span>
           </div>
 
@@ -257,10 +275,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <div className="lg:col-span-4 flex flex-col justify-between space-y-4 rounded-2xl border border-slate-800/80 bg-slate-900/50 p-5">
           <div>
             <h2 className="text-sm font-semibold text-slate-100 mb-1">
-              Win / Loss Distribution
+              {t('overview.winLossDistribution')}
             </h2>
             <p className="text-xs text-slate-400 mb-4">
-              Closed trade outcome ratio
+              {t('overview.closedTrades')}
             </p>
             <WinLossDonut
               wins={metrics.winningTrades}
@@ -275,21 +293,21 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-300 font-medium flex items-center gap-1.5">
                 <Activity className="h-3.5 w-3.5 text-amber-400" />
-                Trade Review Status
+                {t('overview.tradeReviewStatus')}
               </span>
               <span className="font-mono text-amber-400 text-xs">
-                {unreviewedCount} unreviewed
+                {unreviewedCount} {t('overview.unreviewed')}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Log psychological reflection, emotional state, and rule adherence to build consistency.
+              {t('overview.reviewPrompt')}
             </p>
             <div className="pt-1 flex items-center gap-2">
               <button
                 onClick={onNavigateToTrades}
-                className="w-full text-center py-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors"
+                className="w-full text-center py-1.5 text-xs font-medium text-emerald-400 hover:text-emerald-300 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors cursor-pointer"
               >
-                Review Trades Log
+                {t('overview.reviewTradesLog')}
               </button>
             </div>
           </div>
@@ -303,17 +321,17 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-slate-100">
-                Weekly Performance
+                {t('overview.weeklyPerformance')}
               </h2>
               <p className="text-xs text-slate-400">
-                Net P&L grouped by trading week
+                {t('overview.weeklyPerformanceSubtitle')}
               </p>
             </div>
           </div>
           <BarChart
             data={weeklyData}
             height={190}
-            emptyMessage="No weekly trade clusters in this filter range."
+            emptyMessage={t('overview.noTrades')}
           />
         </div>
 
@@ -322,31 +340,31 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-slate-100">
-                Recent Trade Activity
+                {t('overview.recentActivity')}
               </h2>
               <p className="text-xs text-slate-400">
-                Latest executions across active journals
+                {t('overview.recentActivitySubtitle')}
               </p>
             </div>
             <button
               onClick={onNavigateToTrades}
-              className="text-xs text-emerald-400 hover:text-emerald-300 font-medium"
+              className="text-xs text-emerald-400 hover:text-emerald-300 font-medium cursor-pointer"
             >
-              View all ({trades.length}) →
+              {t('overview.viewAllTrades')} ({trades.length}) →
             </button>
           </div>
 
           {recentTrades.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400 space-y-2">
               <p className="text-slate-300 font-medium">
-                {t('trades.noTrades') || 'No trades recorded in this account yet.'}
+                {t('overview.noTrades')}
               </p>
               <p className="text-[11px] text-slate-500">
-                Click below to log your first manual execution.
+                {t('overview.unreviewedTradesPrompt')}
               </p>
               <button
                 onClick={onOpenNewTrade}
-                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-xs"
+                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-xs cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{t('header.logTrade')}</span>
@@ -354,16 +372,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-500 font-mono">
-                    <th className="pb-2">Symbol</th>
-                    <th className="pb-2">Type</th>
-                    <th className="pb-2">Date</th>
-                    <th className="pb-2">Lots</th>
-                    <th className="pb-2 text-right">Net P&L</th>
-                    <th className="pb-2 text-right">R-Multiple</th>
-                    <th className="pb-2 text-center">Review</th>
+                    <th className="pb-2 text-start">{t('trades.symbol')}</th>
+                    <th className="pb-2 text-start">{t('trades.direction')}</th>
+                    <th className="pb-2 text-start">{t('trades.date')}</th>
+                    <th className="pb-2 text-start">{t('trades.volume')}</th>
+                    <th className="pb-2 text-start">{t('trades.pnl')}</th>
+                    <th className="pb-2 text-start">{t('trades.rMultiple')}</th>
+                    <th className="pb-2 text-start">{t('trades.review')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 font-mono">
@@ -386,34 +404,31 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                                 : 'bg-rose-500/10 text-rose-400'
                             }`}
                           >
-                            {trade.direction}
+                            {trade.direction === 'LONG' ? t('common.long') : t('common.short')}
                           </span>
                         </td>
                         <td className="py-2.5 text-slate-400">
-                          {new Date(trade.entryTime).toLocaleDateString([], {
-                            month: 'short',
-                            day: 'numeric',
-                          })}
+                          {formatDate(trade.entryTime)}
                         </td>
                         <td className="py-2.5 text-slate-300">
                           {trade.volume.toFixed(2)}
                         </td>
                         <td
-                          className={`py-2.5 text-right font-semibold tabular-nums ${
+                          className={`py-2.5 font-semibold tabular-nums ${
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           }`}
                         >
                           {isPositive ? '+' : ''}
                           {formatCurrency(trade.netPnl)}
                         </td>
-                        <td className="py-2.5 text-right text-slate-400 tabular-nums">
+                        <td className="py-2.5 text-slate-400 tabular-nums">
                           {formatRMultiple(trade.rMultiple)}
                         </td>
-                        <td className="py-2.5 text-center">
+                        <td className="py-2.5">
                           {trade.review?.isComplete ? (
-                            <span className="text-[10px] text-emerald-400">Complete</span>
+                            <span className="text-[10px] text-emerald-400">{t('trades.reviewed')}</span>
                           ) : (
-                            <span className="text-[10px] text-amber-400/80">Pending</span>
+                            <span className="text-[10px] text-amber-400/80">{t('trades.pendingReview')}</span>
                           )}
                         </td>
                       </tr>
@@ -434,10 +449,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           </div>
           <div>
             <h3 className="text-sm font-semibold text-slate-200">
-              Ready to record your next trading session?
+              {t('app.tagline')}
             </h3>
             <p className="text-xs text-slate-400">
-              Log manual trades or organize a new journal dedicated to a specific trading thesis.
+              {t('overview.reviewPrompt')}
             </p>
           </div>
         </div>
@@ -445,15 +460,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <div className="flex items-center gap-3">
           <button
             onClick={onOpenNewJournal}
-            className="px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-800 transition-colors"
+            className="px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-800 transition-colors cursor-pointer"
           >
-            Create New Journal
+            {t('journals.createJournal')}
           </button>
           <button
             onClick={onOpenNewTrade}
-            className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+            className="px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm cursor-pointer"
           >
-            Log New Trade
+            {t('header.logTrade')}
           </button>
         </div>
       </div>

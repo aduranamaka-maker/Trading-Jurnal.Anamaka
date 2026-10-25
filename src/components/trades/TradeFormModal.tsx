@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import { Journal, Trade, TradeDirection, TradeStatus } from '../../types';
+import { useTranslation } from '../../i18n';
 
 interface TradeFormModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   editingTrade,
   strategies,
 }) => {
+  const { t } = useTranslation();
   const [journalId, setJournalId] = useState<string>(journals[0]?.id || '');
   const [symbol, setSymbol] = useState('EURUSD');
   const [direction, setDirection] = useState<TradeDirection>('LONG');
@@ -88,20 +90,20 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!journalId) errs.journalId = 'Please select a journal';
-    if (!symbol.trim()) errs.symbol = 'Symbol is required';
-    if (!entryTime) errs.entryTime = 'Entry time is required';
+    if (!journalId) errs.journalId = t('trades.selectJournalPrompt');
+    if (!symbol.trim()) errs.symbol = t('trades.symbolRequired');
+    if (!entryTime) errs.entryTime = t('trades.entryTimeRequired');
     const numEntry = parseFloat(entryPrice);
-    if (isNaN(numEntry) || numEntry <= 0) errs.entryPrice = 'Valid entry price required';
+    if (isNaN(numEntry) || numEntry <= 0) errs.entryPrice = t('trades.entryPriceRequired');
     const numVol = parseFloat(volume);
-    if (isNaN(numVol) || numVol <= 0) errs.volume = 'Volume must be greater than 0';
+    if (isNaN(numVol) || numVol <= 0) errs.volume = t('trades.volumeRequired');
 
     if (status === 'CLOSED') {
       const numExit = parseFloat(exitPrice);
-      if (isNaN(numExit) || numExit <= 0) errs.exitPrice = 'Exit price required for closed trade';
-      if (!exitTime) errs.exitTime = 'Exit time required for closed trade';
+      if (isNaN(numExit) || numExit <= 0) errs.exitPrice = t('trades.exitPriceRequired');
+      if (!exitTime) errs.exitTime = t('trades.exitTimeRequired');
       const numPnl = parseFloat(netPnl);
-      if (isNaN(numPnl)) errs.netPnl = 'Valid Net PnL number required';
+      if (isNaN(numPnl)) errs.netPnl = t('trades.netPnlRequired');
     }
 
     setErrors(errs);
@@ -199,10 +201,10 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
-              {editingTrade ? 'Edit Trade Record' : 'Log New Trade (Manual Entry)'}
+              {editingTrade ? t('trades.editTradeTitle') : t('trades.logTradeTitle')}
             </h2>
             <p className="text-xs text-slate-400">
-              Manual entries are clearly tracked separately from future automated MT5 sync.
+              {t('trades.manualNotice')}
             </p>
           </div>
           <button
@@ -218,7 +220,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           {/* Target Journal */}
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
-              Select Journal <span className="text-rose-400">*</span>
+              {t('trades.filterByJournal')} <span className="text-rose-400">*</span>
             </label>
             <select
               value={journalId}
@@ -242,7 +244,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Symbol <span className="text-rose-400">*</span>
+                {t('trades.symbol')} <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
@@ -258,7 +260,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Direction
+                {t('trades.direction')}
               </label>
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 border border-slate-700">
                 <button
@@ -270,7 +272,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Buy / Long
+                  {t('trades.longBuy')}
                 </button>
                 <button
                   type="button"
@@ -281,14 +283,14 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Sell / Short
+                  {t('trades.shortSell')}
                 </button>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Status
+                {t('trades.filterByStatus')}
               </label>
               <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 border border-slate-700">
                 <button
@@ -300,7 +302,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Closed
+                  {t('trades.closed')}
                 </button>
                 <button
                   type="button"
@@ -311,7 +313,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Open
+                  {t('trades.open')}
                 </button>
               </div>
             </div>
@@ -321,7 +323,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Entry Timestamp <span className="text-rose-400">*</span>
+                {t('trades.entryTimestamp')} <span className="text-rose-400">*</span>
               </label>
               <input
                 type="datetime-local"
@@ -337,7 +339,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             {status === 'CLOSED' && (
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Exit Timestamp <span className="text-rose-400">*</span>
+                  {t('trades.exitTimestamp')} <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="datetime-local"
@@ -356,7 +358,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Entry Price <span className="text-rose-400">*</span>
+                {t('trades.entryPrice')} <span className="text-rose-400">*</span>
               </label>
               <input
                 type="number"
@@ -372,7 +374,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Exit Price {status === 'CLOSED' && <span className="text-rose-400">*</span>}
+                {t('trades.exitPrice')} {status === 'CLOSED' && <span className="text-rose-400">*</span>}
               </label>
               <input
                 type="number"
@@ -380,7 +382,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 disabled={status === 'OPEN'}
                 value={exitPrice}
                 onChange={(e) => setExitPrice(e.target.value)}
-                placeholder={status === 'OPEN' ? 'Holding Open' : '1.08950'}
+                placeholder={status === 'OPEN' ? t('trades.holdingOpenPlaceholder') : '1.08950'}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 disabled:opacity-40 focus:border-emerald-500 focus:outline-none"
               />
               {errors.exitPrice && (
@@ -390,7 +392,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Volume (Lots) <span className="text-rose-400">*</span>
+                {t('trades.volume')} <span className="text-rose-400">*</span>
               </label>
               <input
                 type="number"
@@ -406,7 +408,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Net P&L ($) {status === 'CLOSED' && <span className="text-rose-400">*</span>}
+                {t('trades.pnl')} ($) {status === 'CLOSED' && <span className="text-rose-400">*</span>}
               </label>
               <input
                 type="number"
@@ -427,7 +429,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Stop Loss
+                {t('trades.stopLoss')}
               </label>
               <input
                 type="number"
@@ -439,7 +441,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Take Profit
+                {t('trades.takeProfit')}
               </label>
               <input
                 type="number"
@@ -451,7 +453,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Commission ($)
+                {t('tradeDetail.commission')} ($)
               </label>
               <input
                 type="number"
@@ -463,7 +465,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Swap ($)
+                {t('tradeDetail.swap')} ($)
               </label>
               <input
                 type="number"
@@ -479,7 +481,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Strategy
+                {t('trades.strategyLabel')}
               </label>
               <select
                 value={strategy}
@@ -495,13 +497,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                Entry Rationale / Context
+                {t('trades.entryRationaleLabel')}
               </label>
               <input
                 type="text"
                 value={entryRationale}
                 onChange={(e) => setEntryRationale(e.target.value)}
-                placeholder="e.g. Liquidity sweep of Asian session high, 5m FVG confirmation"
+                placeholder={t('trades.entryRationalePlaceholder')}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -514,13 +516,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
             >
-              {editingTrade ? 'Save Changes' : 'Record Trade'}
+              {editingTrade ? t('trades.saveChangesBtn') : t('trades.recordTradeBtn')}
             </button>
           </div>
         </form>

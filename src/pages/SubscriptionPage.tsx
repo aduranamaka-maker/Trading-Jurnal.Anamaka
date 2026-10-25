@@ -13,6 +13,7 @@ import {
   CreditCard,
   RefreshCw,
   Info,
+  Copy,
 } from 'lucide-react';
 import { subscriptionService, CANONICAL_PLANS } from '../services/subscriptionService';
 import { SubscriptionPlan, SubscriptionPlanId, SubscriptionOrder, OrderStatus } from '../types';
@@ -41,10 +42,26 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   const [txidInput, setTxidInput] = useState<string>('');
   const [submittingTxid, setSubmittingTxid] = useState(false);
   const [creatingOrder, setCreatingOrder] = useState(false);
+  const [walletCopied, setWalletCopied] = useState(false);
   
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Helper for localized plan name
+  const getLocalizedPlanName = (planId: string, fallbackName?: string) => {
+    if (planId === '1_month') return t('subscription.plan1Month');
+    if (planId === '3_months') return t('subscription.plan3Months');
+    if (planId === '1_year') return t('subscription.plan1Year');
+    return fallbackName || planId;
+  };
+
+  // Helper for localized duration
+  const getLocalizedDuration = (months: number) => {
+    if (months === 1) return t('subscription.plan1Month');
+    if (months === 3) return t('subscription.plan3Months');
+    return t('subscription.plan1Year');
+  };
 
   // Load plans, wallet, and user's orders
   const loadSubscriptionData = async () => {
@@ -61,13 +78,9 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
       if (currentUser?.id) {
         const orders = await subscriptionService.getUserOrders(currentUser.id);
         setUserOrders(orders);
-        // If there's an active pending order, we can offer to view it
-        if (!activeOrder && orders.length > 0 && orders[0].status !== 'approved') {
-          // Keep activeOrder null unless explicitly selected, or leave for user to choose
-        }
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'خطا در بارگذاری اطلاعات پلن‌ها.');
+      setErrorMsg(err?.message || t('subscription.errorLoadingPlans'));
     } finally {
       setLoading(false);
     }
@@ -80,7 +93,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
   // Handle plan selection & order creation
   const handleSelectPlan = async (planId: SubscriptionPlanId) => {
     if (!currentUser?.id) {
-      setErrorMsg('برای ثبت سفارش لطفاً ابتدا وارد حساب کاربری خود شوید.');
+      setErrorMsg(t('subscription.requireAuthNotice'));
       return;
     }
 
@@ -95,11 +108,10 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
       });
       setActiveOrder(newOrder);
       setTxidInput('');
-      // refresh user orders list
       const orders = await subscriptionService.getUserOrders(currentUser.id);
       setUserOrders(orders);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'خطا در ثبت سفارش جدید.');
+      setErrorMsg(err?.message || t('subscription.errorCreatingOrder'));
     } finally {
       setCreatingOrder(false);
     }
@@ -111,7 +123,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
     if (!activeOrder || !currentUser?.id) return;
 
     if (!txidInput.trim()) {
-      setErrorMsg('لطفاً شناسه تراکنش (TXID) ارسال‌شده در شبکه ترون را وارد کنید.');
+      setErrorMsg(t('subscription.enterTxidPrompt'));
       return;
     }
 
@@ -126,14 +138,22 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
         currentUser.id
       );
       setActiveOrder(updated);
-      setSuccessMsg('شناسه تراکنش با موفقیت ثبت شد و سفارش در وضعیت «در انتظار بررسی» قرار گرفت.');
+      setSuccessMsg(t('subscription.txidSuccessNotice'));
       const orders = await subscriptionService.getUserOrders(currentUser.id);
       setUserOrders(orders);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'خطا در ثبت شناسه تراکنش.');
+      setErrorMsg(err?.message || t('subscription.errorSubmittingTxid'));
     } finally {
       setSubmittingTxid(false);
     }
+  };
+
+  const handleCopyWallet = (addr: string) => {
+    try {
+      navigator.clipboard.writeText(addr);
+      setWalletCopied(true);
+      setTimeout(() => setWalletCopied(false), 2000);
+    } catch {}
   };
 
   const getStatusBadge = (status: OrderStatus) => {
@@ -141,33 +161,52 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
       case 'pending_payment':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            <Clock className="h-3.5 w-3.5" />
-            <span>در انتظار پرداخت</span>
+            <Clock className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('subscription.pendingPayment')}</span>
           </span>
         );
       case 'pending_review':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            <span>در انتظار بررسی مدیر</span>
+            <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" />
+            <span>{t('subscription.pendingReview')}</span>
           </span>
         );
       case 'approved':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>تأیید شده</span>
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('subscription.approved')}</span>
           </span>
         );
       case 'rejected':
         return (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            <XCircle className="h-3.5 w-3.5" />
-            <span>رد شده</span>
+            <XCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('subscription.rejected')}</span>
           </span>
         );
       default:
         return null;
+    }
+  };
+
+  const formatDate = (isoString: string) => {
+    try {
+      const localeMap: Record<string, string> = {
+        fa: 'fa-IR',
+        ar: 'ar-EG',
+        'zh-CN': 'zh-CN',
+        fr: 'fr-FR',
+        en: 'en-US',
+      };
+      return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+    } catch {
+      return isoString.slice(0, 10);
     }
   };
 
@@ -178,24 +217,24 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              {language === 'fa' ? 'ارتقای حساب معاملاتی' : 'Subscription Plans'}
+              {t('subscription.upgradeAccount')}
             </span>
             {isAdmin && onNavigateToAdmin && (
               <button
                 onClick={onNavigateToAdmin}
-                className="px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/10 text-purple-300 border border-purple-500/30 hover:bg-purple-500/20 transition-colors"
+                className="px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/10 text-purple-300 border border-purple-500/30 hover:bg-purple-500/20 transition-colors cursor-pointer"
               >
-                ورود به پنل بررسی پرداخت‌ها (مدیر)
+                {t('subscription.adminPanelButton')}
               </button>
             )}
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-100">
-            {activeOrder ? 'جزئیات سفارش و پرداخت' : 'انتخاب پلن اشتراک'}
+            {activeOrder ? t('subscription.orderDetailsTitle') : t('subscription.selectPlanTitle')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-2xl leading-relaxed">
             {activeOrder
-              ? 'تراکنش خود را با مبلغ مشخص‌شده روی شبکه ترون ارسال کرده و هش تراکنش (TXID) را جهت بررسی وارد کنید.'
-              : 'برای ارتقای محیط کاربری و استفاده نامحدود از امکانات ژورنال، یکی از پلن‌های زیر را انتخاب کنید.'}
+              ? t('subscription.orderDetailsSubtitle')
+              : t('subscription.selectPlanSubtitle')}
           </p>
         </div>
 
@@ -209,7 +248,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
             className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
           >
             <ChevronLeft className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} />
-            <span>مشاهده همه پلن‌ها</span>
+            <span>{t('subscription.viewAllPlans')}</span>
           </button>
         )}
       </div>
@@ -239,7 +278,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                 <div>
                   <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider">
-                    شناسه یکتای سفارش
+                    {t('subscription.uniqueOrderId')}
                   </span>
                   <div className="font-mono text-base font-bold text-slate-200 mt-0.5">
                     {activeOrder.id}
@@ -250,23 +289,21 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
                 <div>
-                  <span className="text-slate-400 block mb-1">پلن انتخابی</span>
-                  <span className="font-semibold text-slate-200">{activeOrder.planName}</span>
+                  <span className="text-slate-400 block mb-1">{t('subscription.planDetails')}</span>
+                  <span className="font-semibold text-slate-200">
+                    {getLocalizedPlanName(activeOrder.planId, activeOrder.planName)}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block mb-1">مدت اعتبار</span>
+                  <span className="text-slate-400 block mb-1">{t('subscription.duration')}</span>
                   <span className="font-semibold text-slate-200">
-                    {activeOrder.durationMonths === 1
-                      ? '۱ ماه (۳۰ روز)'
-                      : activeOrder.durationMonths === 3
-                      ? '۳ ماه (۹۰ روز)'
-                      : '۱ سال (۳۶۵ روز)'}
+                    {getLocalizedDuration(activeOrder.durationMonths)}
                   </span>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <span className="text-slate-400 block mb-1">مبلغ پرداختی</span>
+                  <span className="text-slate-400 block mb-1">{t('subscription.planAmount')}</span>
                   <span className="font-mono text-base font-bold text-emerald-400">
-                    {activeOrder.priceTrx} TRX
+                    {activeOrder.priceTrx} {t('subscription.trxUnit')}
                   </span>
                 </div>
               </div>
@@ -275,12 +312,10 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs leading-relaxed space-y-1">
                 <div className="font-semibold flex items-center gap-1.5">
                   <Info className="h-4 w-4 shrink-0 text-amber-400" />
-                  <span>دستورالعمل مهم واریز شبکه TRON (TRC20):</span>
+                  <span>{t('subscription.tronNetworkWarning')}</span>
                 </div>
-                <p className="text-[11px] text-amber-300/90 pr-5">
-                  لطفاً مبلغ دقیق <strong className="font-mono">{activeOrder.priceTrx} TRX</strong> را منحصراً
-                  از طریق شبکه <strong className="font-semibold">TRON (TRC20)</strong> به آدرس کیف پول زیر
-                  انتقال دهید. انتقال روی سایر شبکه‌ها یا ارسال مبالغ مغایر قابل رهگیری نخواهد بود.
+                <p className="text-[11px] text-amber-300/90">
+                  {t('subscription.depositNotice')}
                 </p>
               </div>
 
@@ -289,16 +324,41 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs space-y-1.5">
                   <div className="font-bold flex items-center gap-1.5 text-rose-400">
                     <XCircle className="h-4 w-4" />
-                    <span>علت رد سفارش توسط مدیر:</span>
+                    <span>{t('adminOrders.rejectionReasonLabel')}:</span>
                   </div>
-                  <p className="text-slate-200 pr-5 text-[11px] leading-relaxed">
+                  <p className="text-slate-200 text-[11px] leading-relaxed">
                     {activeOrder.rejectionReason}
-                  </p>
-                  <p className="text-slate-400 pr-5 text-[10px]">
-                    می‌توانید پس از اصلاح، مجدداً شناسه تراکنش صحیح را ثبت کنید.
                   </p>
                 </div>
               )}
+            </div>
+
+            {/* Wallet Address & Copy Box */}
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+              <label className="block text-xs font-semibold text-slate-200">
+                {t('subscription.receivingWalletLabel')}
+              </label>
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <span className="font-mono text-xs text-emerald-400 break-all select-all flex-1">
+                  {activeOrder.walletAddress || receivingWallet}
+                </span>
+                <button
+                  onClick={() => handleCopyWallet(activeOrder.walletAddress || receivingWallet)}
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shrink-0 cursor-pointer"
+                >
+                  {walletCopied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>{t('subscription.walletCopied')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{t('subscription.copyWallet')}</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* TXID Submission Box */}
@@ -306,7 +366,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
               <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
                 <CreditCard className="h-4 w-4 text-emerald-400" />
                 <h3 className="text-sm font-semibold text-slate-100">
-                  ثبت هش تراکنش (TXID)
+                  {t('subscription.txidInputLabel')}
                 </h3>
               </div>
 
@@ -314,7 +374,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-center space-y-2">
                   <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto" />
                   <p className="text-sm font-semibold text-emerald-300">
-                    این سفارش با موفقیت توسط مدیر تأیید شده است.
+                    {t('adminOrders.approvedBanner')}
                   </p>
                   {activeOrder.txid && (
                     <div className="font-mono text-xs text-slate-400 truncate mt-1">
@@ -327,14 +387,15 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                   <div className="p-4 rounded-xl border border-blue-500/20 bg-blue-500/5 space-y-2">
                     <div className="flex items-center gap-2 text-blue-400 font-semibold text-xs">
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      <span>تراکنش شما در حال بررسی توسط مدیر است</span>
+                      <span>{t('subscription.pendingReview')}</span>
                     </div>
                     <p className="text-xs text-slate-400 leading-relaxed">
-                      شناسه تراکنش ارسال شده است. پس از بررسی دستی وضعیت روی بلاکچین ترون، سفارش شما به‌روزرسانی
-                      خواهد شد.
+                      {t('subscription.txidSuccessNotice')}
                     </p>
                     <div className="pt-2 font-mono text-xs text-slate-300 break-all bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                      <span className="text-slate-500 block text-[10px] mb-0.5">TXID ثبت شده:</span>
+                      <span className="text-slate-500 block text-[10px] mb-0.5">
+                        {t('subscription.submittedTxidStatus')}:
+                      </span>
                       {activeOrder.txid}
                     </div>
                   </div>
@@ -342,22 +403,22 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                   {/* Allow updating TXID if previously entered incorrectly */}
                   <details className="text-xs text-slate-400 cursor-pointer">
                     <summary className="hover:text-slate-200 transition-colors">
-                      نیاز به ویرایش یا ارسال مجدد TXID دارید؟
+                      {t('adminOrders.reviewModalSubtitle')}
                     </summary>
                     <form onSubmit={handleSubmitTxid} className="mt-3 space-y-3 pt-2">
                       <input
                         type="text"
                         value={txidInput}
                         onChange={(e) => setTxidInput(e.target.value)}
-                        placeholder="شناسه تراکنش جدید (TXID)"
+                        placeholder={t('subscription.txidInputPlaceholder')}
                         className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
                       />
                       <button
                         type="submit"
                         disabled={submittingTxid}
-                        className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold"
+                        className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold cursor-pointer"
                       >
-                        {submittingTxid ? 'در حال ارسال...' : 'به‌روزرسانی TXID'}
+                        {submittingTxid ? t('subscription.submittingTxid') : t('subscription.submitTxidButton')}
                       </button>
                     </form>
                   </details>
@@ -366,19 +427,16 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 <form onSubmit={handleSubmitTxid} className="space-y-4">
                   <div>
                     <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                      هش تراکنش (TXID) <span className="text-rose-400">*</span>
+                      {t('subscription.txidInputLabel')} <span className="text-rose-400">*</span>
                     </label>
                     <input
                       type="text"
                       value={txidInput}
                       onChange={(e) => setTxidInput(e.target.value)}
-                      placeholder="مثال: 7f3b8a1c9e... یا شناسه ۶۴ کاراکتری ترون"
+                      placeholder={t('subscription.txidInputPlaceholder')}
                       required
                       className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none tracking-wider placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-600"
                     />
-                    <p className="text-[11px] text-slate-500 mt-1.5">
-                      پس از انتقال وجه از کیف پول خود (تراست ولت، ترون لینک، نوبیتکس یا صرافی)، شناسه تراکنش را اینجا وارد کنید.
-                    </p>
                   </div>
 
                   <button
@@ -389,12 +447,12 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                     {submittingTxid ? (
                       <>
                         <RefreshCw className="h-4 w-4 animate-spin" />
-                        <span>در حال بررسی و ثبت...</span>
+                        <span>{t('subscription.submittingTxid')}</span>
                       </>
                     ) : (
                       <>
                         <Check className="h-4 w-4" />
-                        <span>ارسال پرداخت برای بررسی</span>
+                        <span>{t('subscription.submitTxidButton')}</span>
                       </>
                     )}
                   </button>
@@ -407,23 +465,23 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
           <div className="lg:col-span-5 space-y-6">
             <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 flex flex-col items-center text-center">
               <h3 className="text-sm font-semibold text-slate-200 mb-1">
-                اسکن و واریز سریع با QR Code
+                {t('subscription.scanToPay')}
               </h3>
               <p className="text-xs text-slate-400 mb-5">
-                کیف پول مقصد در شبکه TRON (TRC20)
+                TRON (TRC20)
               </p>
 
               <TronQrCode address={activeOrder.walletAddress || receivingWallet} size={210} />
 
-              <div className="mt-6 pt-5 border-t border-slate-800 w-full text-[11px] text-slate-400 space-y-2 text-right">
-                <div className="flex items-center gap-2 text-slate-300 font-medium">
-                  <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <span>واریز بدون کارمزد اضافی از طرف پلتفرم</span>
+              {/* Payment Guide */}
+              <div className="mt-6 pt-5 border-t border-slate-800 w-full text-[11px] text-slate-400 space-y-2 text-start">
+                <div className="font-semibold text-slate-300 mb-2">
+                  {t('subscription.paymentGuideTitle')}
                 </div>
-                <div className="flex items-center gap-2 text-slate-300 font-medium">
-                  <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <span>تأیید دستی و فعال‌سازی سریع پس از بررسی</span>
-                </div>
+                <p>{t('subscription.guideStep1')}</p>
+                <p>{t('subscription.guideStep2')}</p>
+                <p>{t('subscription.guideStep3')}</p>
+                <p>{t('subscription.guideStep4')}</p>
               </div>
             </div>
           </div>
@@ -435,7 +493,6 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
             {plans.map((plan) => {
               const isYearly = plan.id === '1_year';
-              const isSelected = selectedPlanId === plan.id;
 
               return (
                 <div
@@ -450,7 +507,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                   {plan.isBestValue && (
                     <div className="w-full bg-emerald-500 text-slate-950 text-center py-1.5 px-4 text-[11px] font-bold tracking-wide flex items-center justify-center gap-1.5 shadow-xs">
                       <Sparkles className="h-3.5 w-3.5" />
-                      <span>به‌صرفه‌ترین انتخاب (۲۵٪ تخفیف کل)</span>
+                      <span>{t('subscription.bestValueBadge')}</span>
                     </div>
                   )}
 
@@ -458,10 +515,12 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                     <div>
                       {/* Plan Duration Title */}
                       <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-base font-bold text-slate-100">{plan.name}</h2>
+                        <h2 className="text-base font-bold text-slate-100">
+                          {getLocalizedPlanName(plan.id, plan.name)}
+                        </h2>
                         {plan.savingsPercent > 0 && !plan.isBestValue && (
                           <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                            {plan.savingsPercent}٪ صرفه‌جویی
+                            {t('subscription.savings', { percent: plan.savingsPercent })}
                           </span>
                         )}
                       </div>
@@ -472,11 +531,12 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                           <span className="font-mono text-3xl sm:text-4xl font-extrabold text-slate-50 tracking-tight">
                             {plan.priceTrx}
                           </span>
-                          <span className="text-sm font-semibold text-emerald-400 font-mono">TRX</span>
+                          <span className="text-sm font-semibold text-emerald-400 font-mono">
+                            {t('subscription.trxUnit')}
+                          </span>
                         </div>
                         <div className="text-xs text-slate-400 mt-1 flex items-center gap-1.5 font-mono">
-                          <span>معادل ماهانه:</span>
-                          <strong className="text-slate-300 font-bold">{plan.equivalentMonthlyTrx} TRX / ماه</strong>
+                          <span>{t('subscription.monthlyEquivalent', { amount: plan.equivalentMonthlyTrx })}</span>
                         </div>
                       </div>
 
@@ -506,11 +566,11 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                         {creatingOrder ? (
                           <>
                             <RefreshCw className="h-4 w-4 animate-spin" />
-                            <span>در حال ایجاد سفارش...</span>
+                            <span>{t('common.loading')}</span>
                           </>
                         ) : (
                           <>
-                            <span>انتخاب پلن</span>
+                            <span>{t('subscription.selectPlanButton')}</span>
                             <ArrowRight className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} />
                           </>
                         )}
@@ -529,41 +589,45 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                 <div className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-slate-400" />
                   <h3 className="text-sm font-semibold text-slate-200">
-                    تاریخچه سفارش‌های اشتراک شما
+                    {t('subscription.orderHistoryTitle')}
                   </h3>
                 </div>
                 <span className="text-xs text-slate-500 font-mono">
-                  {userOrders.length} سفارش
+                  {userOrders.length} {t('common.trades')}
                 </span>
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-right text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-b border-slate-800 text-slate-400">
-                      <th className="py-2.5 px-3 font-medium">شناسه سفارش</th>
-                      <th className="py-2.5 px-3 font-medium">پلن</th>
-                      <th className="py-2.5 px-3 font-medium">مبلغ</th>
-                      <th className="py-2.5 px-3 font-medium">وضعیت</th>
-                      <th className="py-2.5 px-3 font-medium">هش تراکنش (TXID)</th>
-                      <th className="py-2.5 px-3 font-medium">تاریخ</th>
-                      <th className="py-2.5 px-3 font-medium text-left">عملیات</th>
+                      <th className="py-2.5 px-3 font-medium text-start">{t('adminOrders.tableOrderId')}</th>
+                      <th className="py-2.5 px-3 font-medium text-start">{t('adminOrders.tablePlan')}</th>
+                      <th className="py-2.5 px-3 font-medium text-start">{t('adminOrders.tableAmount')}</th>
+                      <th className="py-2.5 px-3 font-medium text-start">{t('adminOrders.tableStatus')}</th>
+                      <th className="py-2.5 px-3 font-medium text-start">{t('adminOrders.tableTxid')}</th>
+                      <th className="py-2.5 px-3 font-medium text-start">{t('adminOrders.tableCreated')}</th>
+                      <th className="py-2.5 px-3 font-medium text-start">{t('adminOrders.tableActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/60 font-mono">
                     {userOrders.map((ord) => (
                       <tr key={ord.id} className="hover:bg-slate-800/30 transition-colors">
                         <td className="py-3 px-3 text-slate-200 font-bold">{ord.id}</td>
-                        <td className="py-3 px-3 font-sans text-slate-300">{ord.planName}</td>
-                        <td className="py-3 px-3 text-emerald-400 font-bold">{ord.priceTrx} TRX</td>
+                        <td className="py-3 px-3 font-sans text-slate-300">
+                          {getLocalizedPlanName(ord.planId, ord.planName)}
+                        </td>
+                        <td className="py-3 px-3 text-emerald-400 font-bold">
+                          {ord.priceTrx} {t('subscription.trxUnit')}
+                        </td>
                         <td className="py-3 px-3 font-sans">{getStatusBadge(ord.status)}</td>
                         <td className="py-3 px-3 text-slate-400 text-[11px] max-w-[160px] truncate">
-                          {ord.txid ? ord.txid : <span className="text-slate-600 font-sans">ثبت نشده</span>}
+                          {ord.txid ? ord.txid : <span className="text-slate-600 font-sans">—</span>}
                         </td>
                         <td className="py-3 px-3 text-slate-400 text-[11px]">
-                          {new Date(ord.createdAt).toLocaleDateString('fa-IR')}
+                          {formatDate(ord.createdAt)}
                         </td>
-                        <td className="py-3 px-3 text-left font-sans">
+                        <td className="py-3 px-3 font-sans">
                           <button
                             type="button"
                             onClick={() => {
@@ -572,7 +636,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                             }}
                             className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
                           >
-                            مشاهده جزئیات
+                            {t('trades.review')}
                           </button>
                         </td>
                       </tr>

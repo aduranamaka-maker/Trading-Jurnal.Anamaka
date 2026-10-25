@@ -51,7 +51,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'connections', label: t('nav.connections'), icon: <Cable className="h-4 w-4" /> },
     {
       id: 'subscription',
-      label: language === 'fa' ? 'خرید اشتراک' : 'Subscription',
+      label: t('nav.subscription'),
       icon: <Sparkles className="h-4 w-4 text-emerald-400" />,
       isSpecial: true,
     },
@@ -61,7 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   if (isAdmin) {
     navItems.push({
       id: 'admin_orders',
-      label: language === 'fa' ? 'بررسی پرداخت‌ها' : 'Admin Orders',
+      label: t('nav.admin_orders'),
       icon: <ShieldCheck className="h-4 w-4 text-purple-400" />,
     });
   }

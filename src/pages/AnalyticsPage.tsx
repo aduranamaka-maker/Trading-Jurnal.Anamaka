@@ -26,6 +26,7 @@ import {
 import { MetricCard } from '../components/common/MetricCard';
 import { EquityCurveChart } from '../components/charts/EquityCurveChart';
 import { BarChart, BarChartItem } from '../components/charts/BarChart';
+import { useTranslation } from '../i18n';
 
 interface AnalyticsPageProps {
   trades: Trade[];
@@ -40,6 +41,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
   selectedJournalId,
   onSelectJournal,
 }) => {
+  const { t } = useTranslation();
   const [dateRange, setDateRange] = useState<DateRangePreset>('all');
   const [symbolFilter, setSymbolFilter] = useState('ALL');
   const [strategyFilter, setStrategyFilter] = useState('ALL');
@@ -144,7 +146,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         <div className="flex items-center gap-2">
           <Info className="h-4 w-4 text-cyan-400 shrink-0" />
           <span>
-            <strong className="text-slate-200">Demo Analytics Engine:</strong> All statistics below are mathematically generated in real time from your active filtered dataset ({filteredTrades.length} trades).
+            <strong className="text-slate-200">{t('analytics.demoEngine')}: </strong>
+            {t('analytics.demoNotice', { count: filteredTrades.length })}
           </span>
         </div>
       </div>
@@ -153,31 +156,31 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-2xl border border-slate-800 bg-slate-900/50 p-4 text-xs">
         <div>
           <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-            Date Range
+            {t('analytics.dateRange')}
           </label>
           <select
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as any)}
             className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
-            <option value="all">All History</option>
-            <option value="today">Today</option>
-            <option value="this_week">This Week</option>
-            <option value="this_month">This Month</option>
-            <option value="last_30_days">Last 30 Days</option>
+            <option value="all">{t('analytics.allHistory')}</option>
+            <option value="today">{t('analytics.today')}</option>
+            <option value="this_week">{t('analytics.thisWeek')}</option>
+            <option value="this_month">{t('analytics.thisMonth')}</option>
+            <option value="last_30_days">{t('analytics.last30Days')}</option>
           </select>
         </div>
 
         <div>
           <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-            Journal
+            {t('analytics.journal')}
           </label>
           <select
             value={selectedJournalId}
             onChange={(e) => onSelectJournal(e.target.value)}
             className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
-            <option value="all">All Journals</option>
+            <option value="all">{t('analytics.allJournals')}</option>
             {journals.map((j) => (
               <option key={j.id} value={j.id}>
                 {j.name}
@@ -188,14 +191,14 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
 
         <div>
           <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-            Symbol
+            {t('analytics.symbol')}
           </label>
           <select
             value={symbolFilter}
             onChange={(e) => setSymbolFilter(e.target.value)}
             className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
-            <option value="ALL">All Symbols</option>
+            <option value="ALL">{t('trades.allSymbols')}</option>
             {allSymbols.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -206,14 +209,14 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
 
         <div>
           <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-            Strategy
+            {t('analytics.strategy')}
           </label>
           <select
             value={strategyFilter}
             onChange={(e) => setStrategyFilter(e.target.value)}
             className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
-            <option value="ALL">All Strategies</option>
+            <option value="ALL">{t('trades.allReviews')}</option>
             {allStrategies.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -226,38 +229,38 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
       {/* Top Level Metric Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
         <MetricCard
-          title="Filtered Net P&L"
+          title={t('analytics.filteredNetPnl')}
           value={`${metrics.totalNetPnl >= 0 ? '+' : ''}${formatCurrency(metrics.totalNetPnl)}`}
           trend={metrics.totalNetPnl >= 0 ? 'positive' : 'negative'}
-          subtitle={`${metrics.closedTrades} closed`}
+          subtitle={t('analytics.closedTrades', { count: metrics.closedTrades })}
           highlight={true}
         />
         <MetricCard
-          title="Win Rate"
+          title={t('overview.winRate')}
           value={formatPercent(metrics.winRate)}
-          subtitle={`${metrics.winningTrades} wins / ${metrics.losingTrades} losses`}
+          subtitle={t('analytics.winsLossesCount', { wins: metrics.winningTrades, losses: metrics.losingTrades })}
           trend={metrics.winRate >= 50 ? 'positive' : 'neutral'}
         />
         <MetricCard
-          title="Profit Factor"
+          title={t('overview.profitFactor')}
           value={metrics.profitFactor > 99 ? '99.9+' : metrics.profitFactor.toFixed(2)}
-          subtitle={`Total profit: ${formatCurrency(metrics.totalProfit)}`}
+          subtitle={t('analytics.totalProfitSubtitle', { amount: formatCurrency(metrics.totalProfit) })}
         />
         <MetricCard
-          title="Avg Win / Loss"
+          title={t('analytics.avgWinLoss')}
           value={`${formatCurrency(metrics.avgWin)} / -${formatCurrency(metrics.avgLoss)}`}
-          subtitle={`Ratio: ${(metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2)}`}
+          subtitle={t('analytics.ratioLabel', { ratio: (metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2) })}
         />
         <MetricCard
-          title="Max Drawdown"
+          title={t('overview.maxDrawdown')}
           value={`-${formatPercent(metrics.maxDrawdownPercent)}`}
           trend="negative"
-          subtitle={`Peak to trough: -${formatCurrency(metrics.maxDrawdownAmount)}`}
+          subtitle={t('analytics.drawdownFromPeak', { amount: formatCurrency(metrics.maxDrawdownAmount) })}
         />
         <MetricCard
-          title="Avg R-Multiple"
+          title={t('analytics.avgRMultiple')}
           value={formatRMultiple(metrics.avgRMultiple)}
-          subtitle="Risk-adjusted return"
+          subtitle={t('analytics.riskAdjustedReturn')}
         />
       </div>
 
@@ -267,10 +270,10 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           <div>
             <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-400" />
-              Equity Trajectory & Drawdown Curve
+              {t('analytics.equityCurveTitle')}
             </h2>
             <p className="text-xs text-slate-400">
-              Interactive visual progression across all executed positions
+              {t('analytics.equityCurveSubtitle')}
             </p>
           </div>
         </div>
@@ -282,18 +285,18 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         {/* Long vs Short Comparison (5 cols) */}
         <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
           <h2 className="text-sm font-semibold text-slate-100">
-            Long vs Short Directional Bias
+            {t('analytics.directionalBiasTitle')}
           </h2>
 
           <div className="grid grid-cols-2 gap-3 font-mono text-xs">
             {/* Longs */}
             <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-emerald-400 uppercase">Long (Buy)</span>
-                <span className="text-[11px] text-slate-500">{metrics.longTradesCount} trades</span>
+                <span className="font-bold text-emerald-400 uppercase">{t('trades.longBuy')}</span>
+                <span className="text-[11px] text-slate-500">{metrics.longTradesCount} {t('common.trades')}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 block uppercase">Net P&L</span>
+                <span className="text-[10px] text-slate-500 block uppercase">{t('trades.pnl')}</span>
                 <span
                   className={`text-lg font-bold tabular-nums ${
                     metrics.longNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -304,7 +307,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 </span>
               </div>
               <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
-                <span>Win Rate:</span>
+                <span>{t('overview.winRate')}:</span>
                 <span className="text-slate-200 font-semibold">
                   {formatPercent(metrics.longWinRate)}
                 </span>
@@ -314,11 +317,11 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
             {/* Shorts */}
             <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-rose-400 uppercase">Short (Sell)</span>
-                <span className="text-[11px] text-slate-500">{metrics.shortTradesCount} trades</span>
+                <span className="font-bold text-rose-400 uppercase">{t('trades.shortSell')}</span>
+                <span className="text-[11px] text-slate-500">{metrics.shortTradesCount} {t('common.trades')}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 block uppercase">Net P&L</span>
+                <span className="text-[10px] text-slate-500 block uppercase">{t('trades.pnl')}</span>
                 <span
                   className={`text-lg font-bold tabular-nums ${
                     metrics.shortNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -329,7 +332,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 </span>
               </div>
               <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
-                <span>Win Rate:</span>
+                <span>{t('overview.winRate')}:</span>
                 <span className="text-slate-200 font-semibold">
                   {formatPercent(metrics.shortWinRate)}
                 </span>
@@ -338,7 +341,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           </div>
 
           <p className="text-[11px] text-slate-500 leading-relaxed">
-            Comparing long vs short win rates reveals whether your execution performs better in trend continuation or counter-trend pullbacks.
+            {t('analytics.directionalBiasDesc')}
           </p>
         </div>
 
@@ -346,14 +349,14 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-100">
-              Performance by Day of Week
+              {t('analytics.dayOfWeekTitle')}
             </h2>
-            <span className="text-xs font-mono text-slate-500">Mon - Fri</span>
+            <span className="text-xs font-mono text-slate-500">{t('analytics.dayOfWeekSubtitle')}</span>
           </div>
           <BarChart
             data={weekdayBarData}
             height={190}
-            secondaryFormatter={(val) => `${val} trades`}
+            secondaryFormatter={(val) => `${val} ${t('common.trades')}`}
           />
         </div>
       </div>
@@ -363,21 +366,21 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         {/* By Symbol (6 cols) */}
         <div className="lg:col-span-6 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
           <h2 className="text-sm font-semibold text-slate-100">
-            Performance by Symbol
+            {t('analytics.symbolPerformanceTitle')}
           </h2>
           <BarChart
             data={symbolBarData}
             height={180}
-            secondaryFormatter={(val) => `${val} trades`}
+            secondaryFormatter={(val) => `${val} ${t('common.trades')}`}
           />
           <div className="overflow-x-auto pt-2">
             <table className="w-full text-left font-mono text-xs">
               <thead className="border-b border-slate-800 text-slate-500">
                 <tr>
-                  <th className="pb-1.5">Symbol</th>
-                  <th className="pb-1.5">Trades</th>
-                  <th className="pb-1.5">Win Rate</th>
-                  <th className="pb-1.5 text-right">Net P&L</th>
+                  <th className="pb-1.5">{t('analytics.symbolCol')}</th>
+                  <th className="pb-1.5">{t('analytics.tradesCol')}</th>
+                  <th className="pb-1.5">{t('analytics.winRateCol')}</th>
+                  <th className="pb-1.5 text-right">{t('analytics.netPnlCol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
@@ -404,21 +407,21 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         {/* By Strategy (6 cols) */}
         <div className="lg:col-span-6 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
           <h2 className="text-sm font-semibold text-slate-100">
-            Performance by Strategy Setup
+            {t('analytics.strategyPerformanceTitle')}
           </h2>
           <BarChart
             data={strategyBarData}
             height={180}
-            secondaryFormatter={(val) => `${val} trades`}
+            secondaryFormatter={(val) => `${val} ${t('common.trades')}`}
           />
           <div className="overflow-x-auto pt-2">
             <table className="w-full text-left font-mono text-xs">
               <thead className="border-b border-slate-800 text-slate-500">
                 <tr>
-                  <th className="pb-1.5">Strategy</th>
-                  <th className="pb-1.5">Trades</th>
-                  <th className="pb-1.5">Win Rate</th>
-                  <th className="pb-1.5 text-right">Net P&L</th>
+                  <th className="pb-1.5">{t('analytics.strategyCol')}</th>
+                  <th className="pb-1.5">{t('analytics.tradesCol')}</th>
+                  <th className="pb-1.5">{t('analytics.winRateCol')}</th>
+                  <th className="pb-1.5 text-right">{t('analytics.netPnlCol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">

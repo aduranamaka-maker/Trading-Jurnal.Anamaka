@@ -52,6 +52,32 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
   const [actionLoading, setActionLoading] = useState(false);
   const [copiedTxid, setCopiedTxid] = useState<string | null>(null);
 
+  const getLocalizedPlanName = (planId: string, fallbackName?: string) => {
+    if (planId === '1_month') return t('subscription.plan1Month');
+    if (planId === '3_months') return t('subscription.plan3Months');
+    if (planId === '1_year') return t('subscription.plan1Year');
+    return fallbackName || planId;
+  };
+
+  const formatDate = (isoString: string) => {
+    try {
+      const localeMap: Record<string, string> = {
+        fa: 'fa-IR',
+        ar: 'ar-EG',
+        'zh-CN': 'zh-CN',
+        fr: 'fr-FR',
+        en: 'en-US',
+      };
+      return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+    } catch {
+      return isoString.slice(0, 10);
+    }
+  };
+
   // Load orders & verify admin status
   const loadAdminOrders = async () => {
     setLoading(true);
@@ -66,7 +92,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
       setIsAdmin(adminAllowed);
 
       if (!adminAllowed) {
-        setErrorMsg('دسترسی غیرمجاز: حساب کاربری شما فاقد دسترسی مدیریتی است.');
+        setErrorMsg(t('adminOrders.unauthorizedNotice'));
         setLoading(false);
         return;
       }
@@ -74,7 +100,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
       const allOrders = await subscriptionService.getAllOrdersForAdmin(currentUser);
       setOrders(allOrders);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'خطا در بارگذاری فهرست سفارش‌ها.');
+      setErrorMsg(err?.message || t('adminOrders.errorLoadingOrders'));
     } finally {
       setLoading(false);
     }
@@ -100,9 +126,9 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
       if (selectedOrder?.id === orderId) {
         setSelectedOrder(updated);
       }
-      setSuccessMsg(`سفارش ${orderId} با موفقیت تأیید شد.`);
+      setSuccessMsg(t('adminOrders.orderApprovedSuccess', { id: orderId }));
     } catch (err: any) {
-      setErrorMsg(err?.message || 'خطا در تأیید سفارش.');
+      setErrorMsg(err?.message || t('adminOrders.errorAction'));
     } finally {
       setActionLoading(false);
     }
@@ -114,7 +140,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
     if (!rejectingOrder) return;
 
     if (!rejectionReason.trim()) {
-      setErrorMsg('وارد کردن دلیل رد سفارش الزامی است.');
+      setErrorMsg(t('adminOrders.rejectModalPrompt'));
       return;
     }
 
@@ -132,11 +158,11 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
       if (selectedOrder?.id === rejectingOrder.id) {
         setSelectedOrder(updated);
       }
-      setSuccessMsg(`سفارش ${rejectingOrder.id} رد شد و دلیل آن برای کاربر ثبت گردید.`);
+      setSuccessMsg(t('adminOrders.orderRejectedSuccess', { id: rejectingOrder.id }));
       setRejectingOrder(null);
       setRejectionReason('');
     } catch (err: any) {
-      setErrorMsg(err?.message || 'خطا در رد سفارش.');
+      setErrorMsg(err?.message || t('adminOrders.errorAction'));
     } finally {
       setActionLoading(false);
     }
@@ -170,29 +196,29 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
       case 'pending_payment':
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            <Clock className="h-3 w-3" />
-            <span>در انتظار پرداخت</span>
+            <Clock className="h-3 w-3 shrink-0" />
+            <span>{t('subscription.pendingPayment')}</span>
           </span>
         );
       case 'pending_review':
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
-            <RefreshCw className="h-3 w-3 animate-spin" />
-            <span>در انتظار بررسی</span>
+            <RefreshCw className="h-3 w-3 animate-spin shrink-0" />
+            <span>{t('subscription.pendingReview')}</span>
           </span>
         );
       case 'approved':
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="h-3 w-3" />
-            <span>تأیید شده</span>
+            <CheckCircle2 className="h-3 w-3 shrink-0" />
+            <span>{t('subscription.approved')}</span>
           </span>
         );
       case 'rejected':
         return (
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            <XCircle className="h-3 w-3" />
-            <span>رد شده</span>
+            <XCircle className="h-3 w-3 shrink-0" />
+            <span>{t('subscription.rejected')}</span>
           </span>
         );
       default:
@@ -207,15 +233,12 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
         <div className="h-14 w-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
           <ShieldAlert className="h-8 w-8" />
         </div>
-        <h2 className="text-lg font-bold text-slate-100">دسترسی به بخش مدیریت محدود است</h2>
-        <p className="text-xs text-slate-400 max-w-md leading-relaxed">
-          تنها حساب‌های کاربری مجاز با نقش مدیر امکان مشاهده سفارش‌ها و تأیید پرداخت‌ها را دارند.
-        </p>
+        <h2 className="text-lg font-bold text-slate-100">{t('adminOrders.unauthorizedNotice')}</h2>
         <button
           onClick={onBackToUserView}
           className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
         >
-          بازگشت به برنامه
+          {t('common.back')}
         </button>
       </div>
     );
@@ -229,14 +252,14 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
           <div className="flex items-center gap-2 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-purple-400 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-md flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5" />
-              <span>پنل اختصاصی مدیریت</span>
+              <span>{t('adminOrders.title')}</span>
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-100">
-            بررسی پرداخت‌ها و سفارش‌های اشتراک
+            {t('adminOrders.title')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            مشاهده، جستجو و تأیید یا رد تراکنش‌های TRX واریزشده توسط کاربران
+            {t('adminOrders.subtitle')}
           </p>
         </div>
 
@@ -244,7 +267,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
           <button
             onClick={loadAdminOrders}
             className="p-2 rounded-xl border border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-slate-300 text-xs transition-colors cursor-pointer"
-            title="به‌روزرسانی فهرست"
+            title={t('common.retry')}
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -253,7 +276,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-800 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
           >
             <ChevronLeft className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} />
-            <span>بازگشت به پلن‌ها</span>
+            <span>{t('subscription.viewAllPlans')}</span>
           </button>
         </div>
       </div>
@@ -277,13 +300,15 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
-          <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+          <Search className={`absolute top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 ${isRTL ? 'right-3.5' : 'left-3.5'}`} />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="جستجو با شناسه سفارش، ایمیل، یا هش TXID..."
-            className="w-full rounded-xl border border-slate-800 bg-slate-950/80 pr-10 pl-3.5 py-2 text-xs text-slate-200 placeholder:text-slate-600 focus:border-purple-500 focus:outline-none"
+            placeholder={t('adminOrders.searchPlaceholder')}
+            className={`w-full rounded-xl border border-slate-800 bg-slate-950/80 py-2 text-xs text-slate-200 placeholder:text-slate-600 focus:border-purple-500 focus:outline-none ${
+              isRTL ? 'pr-10 pl-3.5' : 'pl-10 pr-3.5'
+            }`}
           />
         </div>
 
@@ -297,7 +322,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                 : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-slate-200'
             }`}
           >
-            همه ({orders.length})
+            {t('common.all')} ({orders.length})
           </button>
           <button
             onClick={() => setStatusFilter('pending_review')}
@@ -307,7 +332,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                 : 'bg-slate-900/60 border-slate-800 text-blue-400 hover:bg-blue-500/10'
             }`}
           >
-            در انتظار بررسی ({orders.filter((o) => o.status === 'pending_review').length})
+            {t('subscription.pendingReview')} ({orders.filter((o) => o.status === 'pending_review').length})
           </button>
           <button
             onClick={() => setStatusFilter('approved')}
@@ -317,7 +342,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                 : 'bg-slate-900/60 border-slate-800 text-emerald-400 hover:bg-emerald-500/10'
             }`}
           >
-            تأیید شده ({orders.filter((o) => o.status === 'approved').length})
+            {t('subscription.approved')} ({orders.filter((o) => o.status === 'approved').length})
           </button>
           <button
             onClick={() => setStatusFilter('rejected')}
@@ -327,7 +352,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                 : 'bg-slate-900/60 border-slate-800 text-rose-400 hover:bg-rose-500/10'
             }`}
           >
-            رد شده ({orders.filter((o) => o.status === 'rejected').length})
+            {t('subscription.rejected')} ({orders.filter((o) => o.status === 'rejected').length})
           </button>
           <button
             onClick={() => setStatusFilter('pending_payment')}
@@ -337,7 +362,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                 : 'bg-slate-900/60 border-slate-800 text-amber-400 hover:bg-amber-500/10'
             }`}
           >
-            در انتظار پرداخت ({orders.filter((o) => o.status === 'pending_payment').length})
+            {t('subscription.pendingPayment')} ({orders.filter((o) => o.status === 'pending_payment').length})
           </button>
         </div>
       </div>
@@ -345,17 +370,17 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
       {/* Orders Table */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-950/80 border-b border-slate-800 text-slate-400">
               <tr>
-                <th className="py-3 px-4 font-semibold">شناسه سفارش</th>
-                <th className="py-3 px-4 font-semibold">کاربر / ایمیل</th>
-                <th className="py-3 px-4 font-semibold">پلن</th>
-                <th className="py-3 px-4 font-semibold">مبلغ مورد انتظار</th>
-                <th className="py-3 px-4 font-semibold">TXID ارسالی</th>
-                <th className="py-3 px-4 font-semibold">تاریخ سفارش / ارسال</th>
-                <th className="py-3 px-4 font-semibold">وضعیت</th>
-                <th className="py-3 px-4 font-semibold text-left">عملیات مدیریت</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tableOrderId')}</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tableUser')}</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tablePlan')}</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tableAmount')}</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tableTxid')}</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tableCreated')}</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tableStatus')}</th>
+                <th className="py-3 px-4 font-semibold text-start">{t('adminOrders.tableActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-mono">
@@ -363,13 +388,13 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-400 font-sans">
                     <RefreshCw className="h-6 w-6 animate-spin mx-auto text-purple-400 mb-2" />
-                    <span>در حال بارگذاری اطلاعات سفارش‌ها...</span>
+                    <span>{t('common.loading')}</span>
                   </td>
                 </tr>
               ) : filteredOrders.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-500 font-sans">
-                    هیچ سفارشی مطابق فیلترهای انتخابی یافت نشد.
+                    {t('adminOrders.noOrdersFound')}
                   </td>
                 </tr>
               ) : (
@@ -379,7 +404,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                     <td className="py-3 px-4 font-bold text-slate-200">
                       <button
                         onClick={() => setSelectedOrder(ord)}
-                        className="hover:underline text-purple-300 text-right cursor-pointer"
+                        className="hover:underline text-purple-300 text-start cursor-pointer"
                       >
                         {ord.id}
                       </button>
@@ -394,12 +419,12 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
 
                     {/* Plan */}
                     <td className="py-3 px-4 font-sans text-slate-300 font-medium">
-                      {ord.planName}
+                      {getLocalizedPlanName(ord.planId, ord.planName)}
                     </td>
 
                     {/* Amount */}
                     <td className="py-3 px-4 text-emerald-400 font-bold">
-                      {ord.priceTrx} TRX
+                      {ord.priceTrx} {t('subscription.trxUnit')}
                     </td>
 
                     {/* TXID */}
@@ -415,8 +440,8 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                           <button
                             type="button"
                             onClick={() => handleCopyTxid(ord.txid!)}
-                            className="p-1 text-slate-400 hover:text-slate-100 rounded"
-                            title="کپی TXID"
+                            className="p-1 text-slate-400 hover:text-slate-100 rounded cursor-pointer"
+                            title={t('adminOrders.copyTxid')}
                           >
                             {copiedTxid === ord.txid ? (
                               <Check className="h-3 w-3 text-emerald-400" />
@@ -429,22 +454,22 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                             target="_blank"
                             rel="noreferrer"
                             className="p-1 text-slate-400 hover:text-cyan-400 rounded"
-                            title="بررسی در TronScan"
+                            title={t('adminOrders.viewOnTronscan')}
                           >
                             <ExternalLink className="h-3 w-3" />
                           </a>
                         </div>
                       ) : (
-                        <span className="text-slate-600 font-sans text-[11px]">هنوز ثبت نشده</span>
+                        <span className="text-slate-600 font-sans text-[11px]">—</span>
                       )}
                     </td>
 
                     {/* Dates */}
                     <td className="py-3 px-4 font-sans text-[11px] text-slate-400">
-                      <div>ثبت: {new Date(ord.createdAt).toLocaleDateString('fa-IR')}</div>
+                      <div>{formatDate(ord.createdAt)}</div>
                       {ord.txidSubmittedAt && (
                         <div className="text-slate-500">
-                          ارسال: {new Date(ord.txidSubmittedAt).toLocaleDateString('fa-IR')}
+                          {formatDate(ord.txidSubmittedAt)}
                         </div>
                       )}
                     </td>
@@ -453,8 +478,8 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                     <td className="py-3 px-4 font-sans">{getStatusBadge(ord.status)}</td>
 
                     {/* Actions */}
-                    <td className="py-3 px-4 text-left font-sans">
-                      <div className="flex items-center justify-end gap-1.5">
+                    <td className="py-3 px-4 text-start font-sans">
+                      <div className="flex items-center gap-1.5">
                         {ord.status === 'pending_review' ? (
                           <>
                             <button
@@ -463,7 +488,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                               disabled={actionLoading}
                               className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-emerald-600/90 hover:bg-emerald-500 text-white transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                             >
-                              تأیید
+                              {t('adminOrders.approveButton')}
                             </button>
                             <button
                               type="button"
@@ -474,7 +499,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                               disabled={actionLoading}
                               className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-rose-600/90 hover:bg-rose-500 text-white transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                             >
-                              رد
+                              {t('adminOrders.rejectButton')}
                             </button>
                           </>
                         ) : (
@@ -483,7 +508,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                             onClick={() => setSelectedOrder(ord)}
                             className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
                           >
-                            مشاهده جزئیات
+                            {t('trades.review')}
                           </button>
                         )}
                       </div>
@@ -504,12 +529,12 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-purple-400" />
                 <h3 className="text-sm font-bold text-slate-100">
-                  جزئیات کامل سفارش {selectedOrder.id}
+                  {t('adminOrders.reviewModalTitle')}: {selectedOrder.id}
                 </h3>
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors"
+                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -518,42 +543,46 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
             <div className="p-6 space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <span className="text-slate-500 block mb-1">شناسه سفارش</span>
+                  <span className="text-slate-500 block mb-1">{t('subscription.uniqueOrderId')}</span>
                   <span className="font-mono font-bold text-slate-200">{selectedOrder.id}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block mb-1">وضعیت سفارش</span>
+                  <span className="text-slate-500 block mb-1">{t('subscription.orderStatus')}</span>
                   <div>{getStatusBadge(selectedOrder.status)}</div>
                 </div>
                 <div>
-                  <span className="text-slate-500 block mb-1">کاربر</span>
+                  <span className="text-slate-500 block mb-1">{t('adminOrders.tableUser')}</span>
                   <span className="font-sans text-slate-200">{selectedOrder.userEmail || selectedOrder.userId}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block mb-1">پلن اشتراک</span>
-                  <span className="font-sans text-slate-200 font-bold">{selectedOrder.planName}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block mb-1">مبلغ پرداختی</span>
-                  <span className="font-mono text-base font-bold text-emerald-400">
-                    {selectedOrder.priceTrx} TRX
+                  <span className="text-slate-500 block mb-1">{t('subscription.planDetails')}</span>
+                  <span className="font-sans text-slate-200 font-bold">
+                    {getLocalizedPlanName(selectedOrder.planId, selectedOrder.planName)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block mb-1">مدت زمان</span>
-                  <span className="font-sans text-slate-200">{selectedOrder.durationMonths} ماه</span>
+                  <span className="text-slate-500 block mb-1">{t('subscription.planAmount')}</span>
+                  <span className="font-mono text-base font-bold text-emerald-400">
+                    {selectedOrder.priceTrx} {t('subscription.trxUnit')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block mb-1">{t('subscription.duration')}</span>
+                  <span className="font-sans text-slate-200">
+                    {selectedOrder.durationMonths} {t('common.days')}
+                  </span>
                 </div>
               </div>
 
               <div className="pt-3 border-t border-slate-800">
-                <span className="text-slate-500 block mb-1">کیف پول دریافت TRX</span>
+                <span className="text-slate-500 block mb-1">{t('subscription.receivingWalletLabel')}</span>
                 <span className="font-mono text-[11px] text-slate-300 select-all block bg-slate-950 p-2 rounded-lg border border-slate-800 break-all">
                   {selectedOrder.walletAddress}
                 </span>
               </div>
 
               <div className="pt-2">
-                <span className="text-slate-500 block mb-1">هش تراکنش (TXID)</span>
+                <span className="text-slate-500 block mb-1">{t('subscription.txidInputLabel')}</span>
                 {selectedOrder.txid ? (
                   <div className="flex items-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800">
                     <span className="font-mono text-[11px] text-slate-200 break-all flex-1 select-all">
@@ -564,19 +593,19 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                       target="_blank"
                       rel="noreferrer"
                       className="text-cyan-400 hover:text-cyan-300 p-1"
-                      title="مشاهده در TronScan"
+                      title={t('adminOrders.viewOnTronscan')}
                     >
                       <ExternalLink className="h-4 w-4" />
                     </a>
                   </div>
                 ) : (
-                  <span className="text-slate-600 italic">کاربر هنوز هش تراکنش را ثبت نکرده است.</span>
+                  <span className="text-slate-600 italic">—</span>
                 )}
               </div>
 
               {selectedOrder.rejectionReason && (
                 <div className="pt-2 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300">
-                  <span className="font-bold block mb-1">علت رد پرداخت:</span>
+                  <span className="font-bold block mb-1">{t('adminOrders.rejectionReasonLabel')}:</span>
                   <p className="text-slate-200 text-[11px] leading-relaxed">
                     {selectedOrder.rejectionReason}
                   </p>
@@ -592,16 +621,16 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                       setRejectingOrder(selectedOrder);
                       setRejectionReason('');
                     }}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-colors"
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-colors cursor-pointer"
                   >
-                    رد پرداخت
+                    {t('adminOrders.rejectButton')}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApprove(selectedOrder.id)}
-                    className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors"
+                    className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 transition-colors cursor-pointer"
                   >
-                    تأیید پرداخت
+                    {t('adminOrders.approveButton')}
                   </button>
                 </div>
               )}
@@ -618,12 +647,12 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
               <div className="flex items-center gap-2">
                 <XCircle className="h-5 w-5 text-rose-400" />
                 <h3 className="text-sm font-bold text-slate-100">
-                  ثبت دلیل رد سفارش {rejectingOrder.id}
+                  {t('adminOrders.rejectModalTitle')}: {rejectingOrder.id}
                 </h3>
               </div>
               <button
                 onClick={() => setRejectingOrder(null)}
-                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800"
+                className="p-1 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -631,7 +660,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
 
             <form onSubmit={handleRejectSubmit} className="p-6 space-y-4 text-xs">
               <p className="text-slate-300 leading-relaxed">
-                لطفاً دلیل رد را به طور شفاف وارد کنید. این دلیل در پنل سفارش کاربر نمایش داده خواهد شد:
+                {t('adminOrders.rejectModalPrompt')}
               </p>
 
               <div>
@@ -639,7 +668,7 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                   rows={3}
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="مثال: هش تراکنش وارد شده در شبکه ترون یافت نشد، یا مبلغ واریزی کمتر از ۳۹ TRX است."
+                  placeholder={t('adminOrders.rejectionReasonPlaceholder')}
                   required
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-xs text-slate-200 focus:border-rose-500 focus:outline-none resize-none leading-relaxed"
                 />
@@ -649,16 +678,16 @@ export const AdminOrdersPage: React.FC<AdminOrdersPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setRejectingOrder(null)}
-                  className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors"
+                  className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors cursor-pointer"
                 >
-                  انصراف
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={actionLoading || !rejectionReason.trim()}
                   className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
                 >
-                  {actionLoading ? 'در حال ثبت...' : 'تأیید رد سفارش'}
+                  {actionLoading ? t('common.loading') : t('adminOrders.confirmReject')}
                 </button>
               </div>
             </form>

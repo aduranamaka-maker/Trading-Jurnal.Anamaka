@@ -22,6 +22,7 @@ import {
   formatRMultiple,
 } from '../utils/calculations';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
+import { useTranslation } from '../i18n';
 
 interface TradesPageProps {
   trades: Trade[];
@@ -49,6 +50,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   selectedJournalId,
   onSelectJournal,
 }) => {
+  const { t, language } = useTranslation();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [symbolFilter, setSymbolFilter] = useState('ALL');
   const [directionFilter, setDirectionFilter] = useState<'ALL' | 'LONG' | 'SHORT'>('ALL');
@@ -159,7 +162,25 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   };
 
   const getJournalName = (jId: string) => {
-    return journals.find((j) => j.id === jId)?.name || 'Unknown Journal';
+    return journals.find((j) => j.id === jId)?.name || '—';
+  };
+
+  const formatDate = (isoString: string) => {
+    try {
+      const localeMap: Record<string, string> = {
+        fa: 'fa-IR',
+        ar: 'ar-EG',
+        'zh-CN': 'zh-CN',
+        fr: 'fr-FR',
+        en: 'en-US',
+      };
+      return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+    } catch {
+      return isoString.slice(5, 10);
+    }
   };
 
   return (
@@ -169,13 +190,13 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Search box */}
           <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+            <Search className="absolute start-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search symbol, strategy, rationale..."
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+              placeholder={t('trades.searchPlaceholder')}
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 ps-9 pe-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
@@ -183,10 +204,10 @@ export const TradesPage: React.FC<TradesPageProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={onOpenNewTrade}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-xs cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Log Trade</span>
+              <span>{t('trades.logTrade')}</span>
             </button>
           </div>
         </div>
@@ -196,14 +217,14 @@ export const TradesPage: React.FC<TradesPageProps> = ({
           {/* Journal */}
           <div>
             <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-              Journal
+              {t('trades.filterByJournal')}
             </label>
             <select
               value={selectedJournalId}
               onChange={(e) => onSelectJournal(e.target.value)}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
             >
-              <option value="all">All Journals</option>
+              <option value="all">{t('header.allJournals')}</option>
               {journals.map((j) => (
                 <option key={j.id} value={j.id}>
                   {j.name}
@@ -215,14 +236,14 @@ export const TradesPage: React.FC<TradesPageProps> = ({
           {/* Symbol */}
           <div>
             <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-              Symbol
+              {t('trades.symbol')}
             </label>
             <select
               value={symbolFilter}
               onChange={(e) => setSymbolFilter(e.target.value)}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Symbols</option>
+              <option value="ALL">{t('trades.allSymbols')}</option>
               {allSymbols.map((sym) => (
                 <option key={sym} value={sym}>
                   {sym}
@@ -234,65 +255,65 @@ export const TradesPage: React.FC<TradesPageProps> = ({
           {/* Direction */}
           <div>
             <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-              Direction
+              {t('trades.direction')}
             </label>
             <select
               value={directionFilter}
               onChange={(e) => setDirectionFilter(e.target.value as any)}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Sides</option>
-              <option value="LONG">Long (Buy)</option>
-              <option value="SHORT">Short (Sell)</option>
+              <option value="ALL">{t('trades.allSides')}</option>
+              <option value="LONG">{t('trades.longBuy')}</option>
+              <option value="SHORT">{t('trades.shortSell')}</option>
             </select>
           </div>
 
           {/* Outcome */}
           <div>
             <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-              Outcome
+              {t('trades.filterByOutcome')}
             </label>
             <select
               value={outcomeFilter}
               onChange={(e) => setOutcomeFilter(e.target.value as any)}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Outcomes</option>
-              <option value="WIN">Wins only</option>
-              <option value="LOSS">Losses only</option>
-              <option value="BREAKEVEN">Breakeven</option>
+              <option value="ALL">{t('trades.allOutcomes')}</option>
+              <option value="WIN">{t('trades.winsOnly')}</option>
+              <option value="LOSS">{t('trades.lossesOnly')}</option>
+              <option value="BREAKEVEN">{t('trades.breakeven')}</option>
             </select>
           </div>
 
           {/* Status */}
           <div>
             <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-              Status
+              {t('trades.filterByStatus')}
             </label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as any)}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Status</option>
-              <option value="CLOSED">Closed</option>
-              <option value="OPEN">Open</option>
+              <option value="ALL">{t('trades.allStatuses')}</option>
+              <option value="CLOSED">{t('trades.closed')}</option>
+              <option value="OPEN">{t('trades.open')}</option>
             </select>
           </div>
 
           {/* Review Status */}
           <div>
             <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
-              Review
+              {t('trades.filterByReview')}
             </label>
             <select
               value={reviewFilter}
               onChange={(e) => setReviewFilter(e.target.value as any)}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Reviews</option>
-              <option value="COMPLETE">Reviewed</option>
-              <option value="PENDING">Pending Review</option>
+              <option value="ALL">{t('trades.allReviews')}</option>
+              <option value="COMPLETE">{t('trades.reviewed')}</option>
+              <option value="PENDING">{t('trades.pendingReview')}</option>
             </select>
           </div>
         </div>
@@ -302,105 +323,104 @@ export const TradesPage: React.FC<TradesPageProps> = ({
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm">
         <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 bg-slate-950/60 text-xs">
           <span className="font-mono text-slate-400">
-            Showing <strong className="text-slate-100">{sortedTrades.length}</strong> of{' '}
-            {trades.length} trades
+            {t('trades.showingCount', { current: sortedTrades.length, total: trades.length })}
           </span>
-          <span className="text-slate-500 text-[11px]">
-            Click any row to open the complete trade review
+          <span className="text-slate-500 text-[11px] hidden sm:inline">
+            {t('trades.clickRowHint')}
           </span>
         </div>
 
         {sortedTrades.length === 0 ? (
           <div className="p-12 text-center text-slate-500 space-y-2">
             <p className="text-sm font-semibold text-slate-300">
-              No trades match the current filter criteria.
+              {t('trades.noTradesFound')}
             </p>
             <p className="text-xs text-slate-500">
-              Try resetting your filters or log a new trade record.
+              {t('trades.resetFilters')}
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-slate-950/80 border-b border-slate-800 font-mono text-[11px] text-slate-400 select-none">
                 <tr>
                   <th
                     onClick={() => toggleSort('symbol')}
-                    className="p-3 cursor-pointer hover:text-slate-200 whitespace-nowrap"
+                    className="p-3 cursor-pointer hover:text-slate-200 whitespace-nowrap text-start"
                   >
                     <div className="flex items-center gap-1">
-                      <span>Symbol</span>
+                      <span>{t('trades.symbol')}</span>
                       <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="p-3 whitespace-nowrap">Side</th>
+                  <th className="p-3 whitespace-nowrap text-start">{t('trades.direction')}</th>
                   <th
                     onClick={() => toggleSort('date')}
-                    className="p-3 cursor-pointer hover:text-slate-200 whitespace-nowrap"
+                    className="p-3 cursor-pointer hover:text-slate-200 whitespace-nowrap text-start"
                   >
                     <div className="flex items-center gap-1">
-                      <span>Entry / Exit</span>
+                      <span>{t('trades.date')}</span>
                       <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="p-3 whitespace-nowrap">Prices</th>
+                  <th className="p-3 whitespace-nowrap text-start">{t('trades.entryPrice')} / {t('trades.exitPrice')}</th>
                   <th
                     onClick={() => toggleSort('volume')}
-                    className="p-3 cursor-pointer hover:text-slate-200 whitespace-nowrap"
+                    className="p-3 cursor-pointer hover:text-slate-200 whitespace-nowrap text-start"
                   >
                     <div className="flex items-center gap-1">
-                      <span>Lots</span>
+                      <span>{t('trades.volume')}</span>
                       <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="p-3 whitespace-nowrap">SL / TP</th>
+                  <th className="p-3 whitespace-nowrap text-start">SL / TP</th>
                   <th
                     onClick={() => toggleSort('pnl')}
-                    className="p-3 cursor-pointer hover:text-slate-200 text-right whitespace-nowrap"
+                    className="p-3 cursor-pointer hover:text-slate-200 text-end whitespace-nowrap"
                   >
                     <div className="flex items-center justify-end gap-1">
-                      <span>Net P&L</span>
+                      <span>{t('trades.pnl')}</span>
                       <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
                   <th
                     onClick={() => toggleSort('rMultiple')}
-                    className="p-3 cursor-pointer hover:text-slate-200 text-right whitespace-nowrap"
+                    className="p-3 cursor-pointer hover:text-slate-200 text-end whitespace-nowrap"
                   >
                     <div className="flex items-center justify-end gap-1">
-                      <span>R-Mult</span>
+                      <span>{t('trades.rMultiple')}</span>
                       <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="p-3 whitespace-nowrap">Strategy</th>
-                  <th className="p-3 text-center whitespace-nowrap">Screenshots</th>
-                  <th className="p-3 text-center whitespace-nowrap">Review</th>
-                  <th className="p-3 text-right whitespace-nowrap">Actions</th>
+                  <th className="p-3 whitespace-nowrap text-start">{t('tradeDetail.strategy')}</th>
+                  <th className="p-3 text-center whitespace-nowrap">{t('tradeDetail.screenshots')}</th>
+                  <th className="p-3 text-center whitespace-nowrap">{t('trades.review')}</th>
+                  <th className="p-3 text-end whitespace-nowrap">{t('trades.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-mono">
-                {sortedTrades.map((t) => {
-                  const isPositive = t.netPnl > 0.001;
-                  const isNegative = t.netPnl < -0.001;
+                {sortedTrades.map((tItem) => {
+                  const isPositive = tItem.netPnl > 0.001;
+                  const isNegative = tItem.netPnl < -0.001;
 
                   return (
                     <tr
-                      key={t.id}
-                      onClick={() => onOpenTrade(t)}
+                      key={tItem.id}
+                      onClick={() => onOpenTrade(tItem)}
                       className="cursor-pointer hover:bg-slate-800/40 transition-colors group"
                     >
                       {/* Symbol */}
                       <td className="p-3 font-bold text-slate-100 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span>{t.symbol}</span>
-                          {t.status === 'OPEN' && (
+                          <span>{tItem.symbol}</span>
+                          {tItem.status === 'OPEN' && (
                             <span className="text-[9px] px-1 py-0.2 rounded bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
-                              OPEN
+                              {t('common.open')}
                             </span>
                           )}
                         </div>
                         <span className="text-[10px] text-slate-500 block font-sans truncate max-w-[110px]">
-                          {getJournalName(t.journalId)}
+                          {getJournalName(tItem.journalId)}
                         </span>
                       </td>
 
@@ -408,66 +428,54 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       <td className="p-3 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                            t.direction === 'LONG'
+                            tItem.direction === 'LONG'
                               ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                               : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
                           }`}
                         >
-                          {t.direction}
+                          {tItem.direction === 'LONG' ? t('common.long') : t('common.short')}
                         </span>
                       </td>
 
                       {/* Entry / Exit Dates */}
                       <td className="p-3 text-slate-400 whitespace-nowrap">
                         <div>
-                          {new Date(t.entryTime).toLocaleDateString([], {
-                            month: 'short',
-                            day: 'numeric',
-                          })}{' '}
+                          {formatDate(tItem.entryTime)}{' '}
                           <span className="text-slate-500">
-                            {new Date(t.entryTime).toLocaleTimeString([], {
+                            {new Date(tItem.entryTime).toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit',
                             })}
                           </span>
                         </div>
-                        {t.exitTime && (
-                          <div className="text-[10px] text-slate-500">
-                            Exit:{' '}
-                            {new Date(t.exitTime).toLocaleTimeString([], {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </div>
-                        )}
                       </td>
 
                       {/* Prices */}
                       <td className="p-3 text-slate-300 whitespace-nowrap">
-                        <div>{formatPrice(t.entryPrice, t.symbol)}</div>
+                        <div>{formatPrice(tItem.entryPrice, tItem.symbol)}</div>
                         <div className="text-[10px] text-slate-500">
-                          {t.exitPrice ? formatPrice(t.exitPrice, t.symbol) : '—'}
+                          {tItem.exitPrice ? formatPrice(tItem.exitPrice, tItem.symbol) : '—'}
                         </div>
                       </td>
 
                       {/* Lots */}
                       <td className="p-3 text-slate-200 whitespace-nowrap">
-                        {t.volume.toFixed(2)}
+                        {tItem.volume.toFixed(2)}
                       </td>
 
                       {/* SL / TP */}
                       <td className="p-3 text-slate-400 whitespace-nowrap">
                         <div className="text-rose-400/90 text-[11px]">
-                          SL: {t.stopLoss ? formatPrice(t.stopLoss, t.symbol) : '—'}
+                          SL: {tItem.stopLoss ? formatPrice(tItem.stopLoss, tItem.symbol) : '—'}
                         </div>
                         <div className="text-emerald-400/90 text-[11px]">
-                          TP: {t.takeProfit ? formatPrice(t.takeProfit, t.symbol) : '—'}
+                          TP: {tItem.takeProfit ? formatPrice(tItem.takeProfit, tItem.symbol) : '—'}
                         </div>
                       </td>
 
                       {/* Net P&L */}
                       <td
-                        className={`p-3 text-right font-bold tabular-nums whitespace-nowrap ${
+                        className={`p-3 text-end font-bold tabular-nums whitespace-nowrap ${
                           isPositive
                             ? 'text-emerald-400'
                             : isNegative
@@ -476,28 +484,28 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                         }`}
                       >
                         {isPositive ? '+' : ''}
-                        {formatCurrency(t.netPnl)}
+                        {formatCurrency(tItem.netPnl)}
                       </td>
 
                       {/* R-Multiple */}
-                      <td className="p-3 text-right text-slate-400 tabular-nums whitespace-nowrap">
-                        {formatRMultiple(t.rMultiple)}
+                      <td className="p-3 text-end text-slate-400 tabular-nums whitespace-nowrap">
+                        {formatRMultiple(tItem.rMultiple)}
                       </td>
 
                       {/* Strategy */}
                       <td className="p-3 text-slate-300 font-sans max-w-[140px] truncate">
-                        {t.review?.strategy || 'Uncategorized'}
+                        {tItem.review?.strategy || '—'}
                       </td>
 
                       {/* Screenshots */}
                       <td className="p-3 text-center whitespace-nowrap">
-                        {t.screenshots && t.screenshots.length > 0 ? (
+                        {tItem.screenshots && tItem.screenshots.length > 0 ? (
                           <span
-                            title={`${t.screenshots.length} screenshot(s) available`}
+                            title={`${tItem.screenshots.length} screenshot(s)`}
                             className="inline-flex items-center gap-1 text-slate-300"
                           >
                             <Camera className="h-3.5 w-3.5 text-indigo-400" />
-                            <span className="text-[10px]">{t.screenshots.length}</span>
+                            <span className="text-[10px]">{tItem.screenshots.length}</span>
                           </span>
                         ) : (
                           <span className="text-slate-600">—</span>
@@ -506,41 +514,41 @@ export const TradesPage: React.FC<TradesPageProps> = ({
 
                       {/* Review status */}
                       <td className="p-3 text-center whitespace-nowrap">
-                        {t.review?.isComplete ? (
+                        {tItem.review?.isComplete ? (
                           <span className="text-[10px] text-emerald-400 flex items-center justify-center gap-1">
-                            <CheckCircle2 className="h-3 w-3" /> Reviewed
+                            <CheckCircle2 className="h-3 w-3" /> {t('trades.reviewed')}
                           </span>
                         ) : (
                           <span className="text-[10px] text-amber-400/80 flex items-center justify-center gap-1">
-                            <AlertCircle className="h-3 w-3" /> Pending
+                            <AlertCircle className="h-3 w-3" /> {t('trades.pendingReview')}
                           </span>
                         )}
                       </td>
 
                       {/* Action buttons */}
-                      <td className="p-3 text-right whitespace-nowrap">
+                      <td className="p-3 text-end whitespace-nowrap">
                         <div
                           className="flex items-center justify-end gap-1"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
-                            onClick={() => onOpenReplay(t)}
-                            title="Interactive Replay Preview"
-                            className="p-1 text-slate-400 hover:text-indigo-400 rounded-md hover:bg-slate-800 transition-colors"
+                            onClick={() => onOpenReplay(tItem)}
+                            title={t('trades.replay')}
+                            className="p-1 text-slate-400 hover:text-indigo-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
                           >
                             <Play className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            onClick={() => onEditTrade(t)}
-                            title="Edit Trade"
-                            className="p-1 text-slate-400 hover:text-slate-100 rounded-md hover:bg-slate-800 transition-colors"
+                            onClick={() => onEditTrade(tItem)}
+                            title={t('trades.edit')}
+                            className="p-1 text-slate-400 hover:text-slate-100 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
                           >
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            onClick={() => setDeletingTradeId(t.id)}
-                            title="Delete Trade"
-                            className="p-1 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-800 transition-colors"
+                            onClick={() => setDeletingTradeId(tItem.id)}
+                            title={t('trades.delete')}
+                            className="p-1 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -558,9 +566,9 @@ export const TradesPage: React.FC<TradesPageProps> = ({
       {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={!!deletingTradeId}
-        title="Delete Trade Record"
-        message="Are you sure you want to permanently delete this trade record from local storage? This action cannot be undone."
-        confirmLabel="Delete Trade"
+        title={t('trades.deleteConfirmTitle')}
+        message={t('trades.deleteConfirmMessage')}
+        confirmLabel={t('trades.delete')}
         isDestructive={true}
         onConfirm={() => {
           if (deletingTradeId) {

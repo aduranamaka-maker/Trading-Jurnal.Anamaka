@@ -40,24 +40,27 @@
           document.documentElement.style.colorScheme = theme;
 
           // Initialize Language & Direction
+          var validLangs = ['en', 'fa', 'zh-CN', 'fr', 'ar'];
           var savedLang = localStorage.getItem('tradejournal_language');
-          if (!savedLang) {
+          if (!savedLang || validLangs.indexOf(savedLang) === -1) {
             var sRaw = localStorage.getItem('tradejournal_settings');
             if (sRaw) {
               var p = JSON.parse(sRaw);
-              if (p && (p.language === 'en' || p.language === 'fa')) {
+              if (p && validLangs.indexOf(p.language) !== -1) {
                 savedLang = p.language;
               }
             }
           }
-          if (savedLang === 'fa') {
-            document.documentElement.lang = 'fa';
-            document.documentElement.dir = 'rtl';
+          if (!savedLang || validLangs.indexOf(savedLang) === -1) {
+            savedLang = 'en';
+          }
+          var isRtl = savedLang === 'fa' || savedLang === 'ar';
+          document.documentElement.lang = savedLang;
+          document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
+          if (isRtl) {
             document.documentElement.classList.add('rtl');
             document.documentElement.classList.remove('ltr');
           } else {
-            document.documentElement.lang = 'en';
-            document.documentElement.dir = 'ltr';
             document.documentElement.classList.add('ltr');
             document.documentElement.classList.remove('rtl');
           }

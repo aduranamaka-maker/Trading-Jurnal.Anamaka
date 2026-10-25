@@ -1,8 +1,23 @@
-import React, { useState } from 'react';
-import { ShieldCheck, Mail, Lock, User, ArrowRight, AlertCircle, CheckCircle2, Globe, Sun, Moon, Database } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  ShieldCheck,
+  Mail,
+  Lock,
+  User,
+  ArrowRight,
+  AlertCircle,
+  CheckCircle2,
+  Globe,
+  Sun,
+  Moon,
+  Database,
+  ChevronDown,
+  Check,
+} from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import { useTranslation } from '../i18n';
-import { Language } from '../i18n';
+import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../i18n';
+import { en } from '../i18n/locales/en';
+import { fa } from '../i18n/locales/fa';
 
 interface AuthPageProps {
   onAuthSuccess: () => void;
@@ -10,7 +25,23 @@ interface AuthPageProps {
   onToggleTheme: () => void;
 }
 
-export function formatAuthError(error: any, lang: 'fa' | 'en'): string {
+export function formatAuthError(
+  error: any,
+  tOrLang: ((keyPath: string) => string) | Language | string = 'en'
+): string {
+  const t: (key: string) => string =
+    typeof tOrLang === 'function'
+      ? tOrLang
+      : (keyPath: string) => {
+          const dict = tOrLang === 'fa' ? fa : en;
+          const parts = keyPath.split('.');
+          let val: any = dict;
+          for (const p of parts) {
+            val = val?.[p];
+          }
+          return typeof val === 'string' ? val : keyPath;
+        };
+
   const msg = (error?.message || '').toLowerCase();
 
   if (
@@ -18,58 +49,44 @@ export function formatAuthError(error: any, lang: 'fa' | 'en'): string {
     msg.includes('already registered') ||
     msg.includes('email address is already registered')
   ) {
-    return lang === 'fa'
-      ? 'این ایمیل قبلاً در سیستم ثبت‌نام شده است. لطفاً وارد شوید.'
-      : 'This email is already registered. Please sign in.';
+    return t('auth.errors.alreadyRegistered');
   }
   if (msg.includes('invalid login credentials')) {
-    return lang === 'fa'
-      ? 'ایمیل یا رمز عبور اشتباه است.'
-      : 'Invalid email or password.';
+    return t('auth.errors.invalidCredentials');
   }
   if (
     msg.includes('password should be at least') ||
     msg.includes('password is too short') ||
     msg.includes('weak password')
   ) {
-    return lang === 'fa'
-      ? 'رمز عبور باید حداقل ۶ کاراکتر باشد.'
-      : 'Password should be at least 6 characters.';
+    return t('auth.errors.weakPassword');
   }
   if (
     msg.includes('unable to validate email') ||
     msg.includes('invalid email') ||
     msg.includes('valid email')
   ) {
-    return lang === 'fa'
-      ? 'فرمت آدرس ایمیل وارد شده معتبر نیست.'
-      : 'Please enter a valid email address.';
+    return t('auth.errors.invalidEmail');
   }
   if (msg.includes('email not confirmed')) {
-    return lang === 'fa'
-      ? 'ایمیل حساب شما تأیید نشده است (تنظیم Confirm email در داشبورد Supabase باید خاموش شود).'
-      : 'Email is not confirmed (Confirm email should be disabled in the Supabase dashboard).';
+    return t('auth.errors.notConfirmed');
   }
   if (
     msg.includes('rate limit') ||
     msg.includes('too many requests') ||
     msg.includes('over_email_send_rate_limit')
   ) {
-    return lang === 'fa'
-      ? 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد مجدداً تلاش کنید.'
-      : 'Too many requests. Please wait a moment and try again.';
+    return t('auth.errors.rateLimit');
   }
   if (
     msg.includes('failed to fetch') ||
     msg.includes('networkerror') ||
     msg.includes('network request failed')
   ) {
-    return lang === 'fa'
-      ? 'خطای ارتباط با سرور. لطفاً اتصال اینترنت خود را بررسی کنید.'
-      : 'Network error. Please check your internet connection.';
+    return t('auth.errors.networkError');
   }
 
-  return error?.message || (lang === 'fa' ? 'خطا در عملیات ورود/ثبت‌نام.' : 'Authentication error.');
+  return error?.message || t('auth.errors.generalError');
 }
 
 export const AuthPage: React.FC<AuthPageProps> = ({
@@ -77,7 +94,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   currentTheme,
   onToggleTheme,
 }) => {
-  const { t, language, setLanguage } = useTranslation();
+  const { t, language, setLanguage, isRTL } = useTranslation();
   const isConfigured = isSupabaseConfigured();
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
@@ -88,23 +105,31 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement>(null);
+
+  const currentLangInfo =
+    SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(event.target as Node)) {
+        setIsLangMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isConfigured || !supabase) {
-      setErrorMsg(
-        language === 'fa'
-          ? 'اتصال به Supabase پیکربندی نشده است. لطفاً متغیرهای محیطی VITE_SUPABASE_URL و VITE_SUPABASE_PUBLISHABLE_KEY را تنظیم کنید.'
-          : 'Supabase is not configured. Please set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.'
-      );
+      setErrorMsg(t('auth.errors.notConfigured'));
       return;
     }
 
     if (!email.trim() || (!password && mode !== 'reset')) {
-      setErrorMsg(
-        language === 'fa'
-          ? 'لطفاً تمام فیلدهای الزامی را پر کنید.'
-          : 'Please enter all required fields.'
-      );
+      setErrorMsg(t('auth.errors.invalidEmail'));
       return;
     }
 
@@ -122,11 +147,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         if (error) throw error;
 
         if (data?.session && data?.user) {
-          setSuccessMsg(
-            language === 'fa'
-              ? 'ورود با موفقیت انجام شد. در حال بارگذاری اطلاعات...'
-              : 'Signed in successfully. Loading account data...'
-          );
+          setSuccessMsg(t('common.success'));
           setTimeout(() => {
             onAuthSuccess();
           }, 300);
@@ -148,33 +169,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
         // With Confirm email turned OFF in Supabase, session is issued immediately
         if (data.session && data.user) {
-          setSuccessMsg(
-            language === 'fa'
-              ? 'ثبت‌نام با موفقیت انجام شد! در حال راه‌اندازی حساب شما...'
-              : 'Account created and signed in! Setting up your workspace...'
-          );
+          setSuccessMsg(t('common.success'));
           setTimeout(() => {
             onAuthSuccess();
           }, 300);
         } else if (data.user && !data.session) {
-          // If Confirm email is still ON in Supabase, do NOT log in and do NOT show email confirmation waiting message
-          setErrorMsg(
-            language === 'fa'
-              ? 'حساب کاربری در Supabase ایجاد شد، اما نشست ورود صادر نشد؛ تنظیم "Confirm email" در داشبورد Supabase هنوز فعال است. برای ورود مستقیم، مالک پروژه باید گزینه Confirm email را در داشبورد Supabase غیرفعال کند.'
-              : 'Account was created in Supabase, but no active session was returned because "Confirm email" is still enabled in the Supabase dashboard. To allow direct signup, disable Confirm email in your Supabase Auth settings.'
-          );
+          setErrorMsg(t('auth.errors.notConfirmed'));
         }
       } else if (mode === 'reset') {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
         if (error) throw error;
-        setSuccessMsg(
-          language === 'fa'
-            ? 'دستورالعمل بازیابی رمز عبور به ایمیل شما ارسال شد.'
-            : 'Password reset link sent to your email.'
-        );
+        setSuccessMsg(t('auth.resetPasswordButton') + ': ' + t('common.success'));
       }
     } catch (err: any) {
-      setErrorMsg(formatAuthError(err, language as 'fa' | 'en'));
+      setErrorMsg(formatAuthError(err, t));
     } finally {
       setLoading(false);
     }
@@ -190,36 +198,84 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
           <div>
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-100 flex items-center gap-2">
-              TradeJournal
+              {t('app.name')}
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 PRO
               </span>
             </h1>
             <p className="text-[11px] text-slate-400 hidden sm:block">
-              {language === 'fa' ? 'پلتفرم تخصصی ژورنال‌نویسی و بازبینی معاملات' : 'Professional Trading Journal & Analytics'}
+              {t('app.tagline')}
             </p>
           </div>
         </div>
 
         {/* Language & Theme Controls */}
         <div className="flex items-center gap-2">
-          {/* Language Switch */}
-          <button
-            onClick={() => setLanguage(language === 'en' ? 'fa' : 'en')}
-            title={language === 'en' ? 'تغییر به فارسی' : 'Switch to English'}
-            aria-label="Change Language"
-            className="flex items-center gap-1 px-2.5 py-1 text-xs text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800/80 border border-slate-800 transition-colors"
-          >
-            <Globe className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="font-mono text-[11px] font-bold">{language === 'en' ? 'FA' : 'EN'}</span>
-          </button>
+          {/* 5-Language Dropdown */}
+          <div className="relative" ref={langMenuRef}>
+            <button
+              onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
+              title={t('header.language')}
+              aria-label={t('header.language')}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-colors cursor-pointer"
+            >
+              <Globe className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+              <span className="text-xs">{currentLangInfo.flag}</span>
+              <span className="font-semibold text-[11px] font-mono hidden sm:inline">
+                {currentLangInfo.shortCode}
+              </span>
+              <ChevronDown className={`h-3 w-3 text-slate-400 transition-transform duration-150 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isLangMenuOpen && (
+              <div
+                className={`absolute top-full mt-1.5 z-50 w-48 rounded-xl border border-slate-800 bg-[#0F172A] p-1.5 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100 ${
+                  isRTL ? 'left-0' : 'right-0'
+                }`}
+              >
+                <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase border-b border-slate-800/80 mb-1">
+                  {t('header.language')}
+                </div>
+                <div className="space-y-0.5">
+                  {SUPPORTED_LANGUAGES.map((langItem) => {
+                    const isSelected = language === langItem.code;
+                    return (
+                      <button
+                        key={langItem.code}
+                        onClick={() => {
+                          setLanguage(langItem.code);
+                          setIsLangMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-emerald-500/15 text-emerald-300 font-semibold'
+                            : 'text-slate-300 hover:bg-slate-800 hover:text-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm">{langItem.flag}</span>
+                          <div className="flex flex-col text-start">
+                            <span className="leading-tight">{langItem.nativeName}</span>
+                            <span className="text-[10px] text-slate-500 leading-tight">
+                              {langItem.code.toUpperCase()} {langItem.isRtl ? '• RTL' : ''}
+                            </span>
+                          </div>
+                        </div>
+                        {isSelected && <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Theme Toggle */}
           <button
             onClick={onToggleTheme}
-            title={currentTheme === 'dark' ? 'Switch to Light' : 'Switch to Dark'}
+            title={currentTheme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
             aria-label="Toggle Theme"
-            className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800/80 border border-slate-800 transition-colors"
+            className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800/80 border border-slate-800 transition-colors cursor-pointer"
           >
             {currentTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -236,15 +292,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             </div>
             <h2 className="text-xl font-bold text-slate-100 tracking-tight">
               {mode === 'signin'
-                ? (language === 'fa' ? 'ورود به حساب کاربری' : 'Sign In to Your Account')
+                ? t('auth.signInTitle')
                 : mode === 'signup'
-                ? (language === 'fa' ? 'ایجاد حساب کاربری جدید' : 'Create Your Account')
-                : (language === 'fa' ? 'بازیابی رمز عبور' : 'Reset Your Password')}
+                ? t('auth.signUpTitle')
+                : t('auth.resetTitle')}
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              {language === 'fa'
-                ? 'پایگاه داده ابری امن متصل به حساب‌های معاملاتی شما'
-                : 'Secure cloud database connected to your trading accounts'}
+              {t('app.environment')} · Supabase
             </p>
           </div>
 
@@ -257,13 +311,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className={`flex-1 py-1.5 rounded-lg transition-colors text-center ${
+              className={`flex-1 py-1.5 rounded-lg transition-colors text-center cursor-pointer ${
                 mode === 'signin'
                   ? 'bg-emerald-600 text-white shadow-xs font-semibold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {language === 'fa' ? 'ورود' : 'Sign In'}
+              {t('auth.signInButton')}
             </button>
             <button
               type="button"
@@ -272,13 +326,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className={`flex-1 py-1.5 rounded-lg transition-colors text-center ${
+              className={`flex-1 py-1.5 rounded-lg transition-colors text-center cursor-pointer ${
                 mode === 'signup'
                   ? 'bg-emerald-600 text-white shadow-xs font-semibold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {language === 'fa' ? 'ثبت‌نام' : 'Sign Up'}
+              {t('auth.signUpButton')}
             </button>
             <button
               type="button"
@@ -287,13 +341,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 setErrorMsg(null);
                 setSuccessMsg(null);
               }}
-              className={`flex-1 py-1.5 rounded-lg transition-colors text-center ${
+              className={`flex-1 py-1.5 rounded-lg transition-colors text-center cursor-pointer ${
                 mode === 'reset'
                   ? 'bg-emerald-600 text-white shadow-xs font-semibold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {language === 'fa' ? 'فراموشی رمز' : 'Reset'}
+              {t('auth.forgotPassword')}
             </button>
           </div>
 
@@ -318,7 +372,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             {mode === 'signup' && (
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {language === 'fa' ? 'نام تریدر / نام کامل' : 'Trader Name / Full Name'}
+                  {t('auth.traderNameLabel')}
                 </label>
                 <div className="relative">
                   <User className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
@@ -327,7 +381,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     required
                     value={traderName}
                     onChange={(e) => setTraderName(e.target.value)}
-                    placeholder={language === 'fa' ? 'علی محمدی' : 'John Doe'}
+                    placeholder="Trader"
                     className="w-full ps-9 pe-3 py-2 text-xs rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
                   />
                 </div>
@@ -336,7 +390,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                {language === 'fa' ? 'آدرس ایمیل' : 'Email Address'}
+                {t('auth.emailLabel')}
               </label>
               <div className="relative">
                 <Mail className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
@@ -355,7 +409,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             {mode !== 'reset' && (
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {language === 'fa' ? 'رمز عبور' : 'Password'}
+                  {t('auth.passwordLabel')}
                 </label>
                 <div className="relative">
                   <Lock className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
@@ -379,17 +433,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               className="w-full mt-2 py-2.5 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
-                <span>{language === 'fa' ? 'در حال ارسال اطلاعات...' : 'Processing...'}</span>
+                <span>{t('auth.processing')}</span>
               ) : (
                 <>
                   <span>
                     {mode === 'signin'
-                      ? (language === 'fa' ? 'ورود به حساب' : 'Sign In')
+                      ? t('auth.signInButton')
                       : mode === 'signup'
-                      ? (language === 'fa' ? 'ایجاد حساب کاربری' : 'Create Account')
-                      : (language === 'fa' ? 'ارسال لینک بازیابی' : 'Send Reset Link')}
+                      ? t('auth.signUpButton')
+                      : t('auth.resetPasswordButton')}
                   </span>
-                  <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+                  <ArrowRight className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} />
                 </>
               )}
             </button>
@@ -401,14 +455,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <Database className="h-3 w-3 text-emerald-400" />
               <span>Supabase Cloud RLS</span>
             </span>
-            <span>v2.4 PostgreSQL</span>
+            <span>PostgreSQL</span>
           </div>
         </div>
       </main>
 
       {/* Footer copyright */}
       <footer className="w-full py-3 px-4 text-center text-[11px] text-slate-500 border-t border-slate-800/60">
-        TradeJournal Platform · All rights reserved
+        {t('app.name')} · {t('app.allRightsReserved')}
       </footer>
     </div>
   );
