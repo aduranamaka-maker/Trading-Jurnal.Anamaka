@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Lock, Mail, User, AlertCircle, CheckCircle2, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { supabase, isSupabaseConfigured, getSupabaseConfigState } from '../../lib/supabase';
+import { formatAuthError } from '../../pages/AuthPage';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -27,10 +28,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+
     if (!isConfigured || !supabase) {
+      const configState = getSupabaseConfigState();
       setErrorMsg(
-        'Supabase is not configured yet. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to activate cloud authentication.'
+        configState.detail ||
+        'Supabase is not configured yet. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.'
       );
+      return;
+    }
+
+    const cleanEmail = email.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!cleanEmail || !emailRegex.test(cleanEmail)) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+
+    if (mode !== 'reset' && (!password || password.length < 6)) {
+      setErrorMsg('Password should be at least 6 characters.');
       return;
     }
 
@@ -40,19 +57,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     try {
       if (mode === 'signin') {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
           password,
         });
         if (error) throw error;
-        setSuccessMsg('Successfully signed in.');
-        setTimeout(() => {
-          onAuthSuccess();
-          onClose();
-        }, 800);
+        if (data?.session && data?.user) {
+          setSuccessMsg('Successfully signed in.');
+          setTimeout(() => {
+            onAuthSuccess();
+            onClose();
+          }, 600);
+        } else {
+          throw new Error('No session returned from Supabase Auth.');
+        }
       } else if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({
-          email: email.trim(),
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
           password,
           options: {
             data: {
@@ -61,18 +82,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           },
         });
         if (error) throw error;
-        setSuccessMsg('Account created! Please check your email to confirm registration or sign in.');
-        setTimeout(() => {
-          setMode('signin');
-          setSuccessMsg(null);
-        }, 2500);
+        if (data?.session && data?.user) {
+          setSuccessMsg('Account created and signed in successfully!');
+          setTimeout(() => {
+            onAuthSuccess();
+            onClose();
+          }, 800);
+        } else {
+          setSuccessMsg('Account created successfully! If email confirmation is enabled, please check your inbox to verify before signing in.');
+          setTimeout(() => {
+            setMode('signin');
+            setSuccessMsg(null);
+          }, 3500);
+        }
       } else if (mode === 'reset') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+        const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo: redirectUrl,
+        });
         if (error) throw error;
         setSuccessMsg('Password reset instructions sent to your email.');
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Authentication operation failed.');
+      setErrorMsg(formatAuthError(err, 'en'));
     } finally {
       setLoading(false);
     }

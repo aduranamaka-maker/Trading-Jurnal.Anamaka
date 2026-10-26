@@ -15,6 +15,7 @@ import {
 } from '../replayEngine';
 import { calculateMetrics, formatCurrency, formatPercent } from '../calculations';
 import { CandleBar, Trade } from '../../types';
+import { runAuthVerificationTests } from './authVerification.test';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -31,7 +32,7 @@ function assert(condition: boolean, testName: string, detail?: string) {
   }
 }
 
-function runAllTests() {
+async function runAllTests() {
   console.log('\n======================================================');
   console.log('TradeJournal Stage 3 Validation Test Suite');
   console.log('======================================================\n');
@@ -295,10 +296,21 @@ function runAllTests() {
 
   // Summary
   console.log('\n======================================================');
-  console.log(`Test Execution Summary: ${totalTests} total | ${passedTests} passed | ${failedTests} failed`);
+  console.log(`Replay Engine Tests Summary: ${totalTests} total | ${passedTests} passed | ${failedTests} failed`);
   console.log('======================================================\n');
 
-  if (failedTests > 0) {
+  // Run Auth Verification Tests
+  const authResults = await runAuthVerificationTests();
+
+  const grandTotal = totalTests + authResults.total;
+  const grandPassed = passedTests + authResults.passed;
+  const grandFailed = failedTests + authResults.failed;
+
+  console.log('\n======================================================');
+  console.log(`GRAND TOTAL SUMMARY: ${grandTotal} total | ${grandPassed} passed | ${grandFailed} failed`);
+  console.log('======================================================\n');
+
+  if (grandFailed > 0) {
     process.exit(1);
   }
 }

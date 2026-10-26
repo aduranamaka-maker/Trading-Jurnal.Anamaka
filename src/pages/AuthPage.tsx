@@ -14,7 +14,7 @@ import {
   ChevronDown,
   Check,
 } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { supabase, isSupabaseConfigured, getSupabaseConfigState } from '../lib/supabase';
 import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../i18n';
 import { en } from '../i18n/locales/en';
 import { fa } from '../i18n/locales/fa';
@@ -43,38 +43,47 @@ export function formatAuthError(
         };
 
   const msg = (error?.message || '').toLowerCase();
+  const code = (error?.code || '').toLowerCase();
 
   if (
     msg.includes('user already registered') ||
     msg.includes('already registered') ||
-    msg.includes('email address is already registered')
+    msg.includes('email address is already registered') ||
+    code === 'user_already_exists'
   ) {
     return t('auth.errors.alreadyRegistered');
   }
-  if (msg.includes('invalid login credentials')) {
+  if (
+    msg.includes('invalid login credentials') ||
+    msg.includes('invalid_grant') ||
+    code === 'invalid_credentials'
+  ) {
     return t('auth.errors.invalidCredentials');
   }
   if (
     msg.includes('password should be at least') ||
     msg.includes('password is too short') ||
-    msg.includes('weak password')
+    msg.includes('weak password') ||
+    code === 'weak_password'
   ) {
     return t('auth.errors.weakPassword');
   }
   if (
     msg.includes('unable to validate email') ||
     msg.includes('invalid email') ||
-    msg.includes('valid email')
+    msg.includes('valid email') ||
+    code === 'validation_failed'
   ) {
     return t('auth.errors.invalidEmail');
   }
-  if (msg.includes('email not confirmed')) {
+  if (msg.includes('email not confirmed') || code === 'email_not_confirmed') {
     return t('auth.errors.notConfirmed');
   }
   if (
     msg.includes('rate limit') ||
     msg.includes('too many requests') ||
-    msg.includes('over_email_send_rate_limit')
+    msg.includes('over_email_send_rate_limit') ||
+    code === 'over_email_send_rate_limit'
   ) {
     return t('auth.errors.rateLimit');
   }
@@ -84,6 +93,13 @@ export function formatAuthError(
     msg.includes('network request failed')
   ) {
     return t('auth.errors.networkError');
+  }
+  if (
+    msg.includes('invalid api key') ||
+    msg.includes('apikey') ||
+    msg.includes('jwt')
+  ) {
+    return t('auth.errors.keyInvalid') || t('auth.errors.generalError');
   }
 
   return error?.message || t('auth.errors.generalError');
@@ -95,7 +111,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onToggleTheme,
 }) => {
   const { t, language, setLanguage, isRTL } = useTranslation();
-  const isConfigured = isSupabaseConfigured();
+  const configState = getSupabaseConfigState();
+  const isConfigured = configState.status === 'ready';
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [email, setEmail] = useState('');
@@ -123,13 +140,22 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return; // Prevent double submit
+
     if (!isConfigured || !supabase) {
-      setErrorMsg(t('auth.errors.notConfigured'));
+      setErrorMsg(configState.detail || t('auth.errors.notConfigured'));
       return;
     }
 
-    if (!email.trim() || (!password && mode !== 'reset')) {
+    const cleanEmail = email.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!cleanEmail || !emailRegex.test(cleanEmail)) {
       setErrorMsg(t('auth.errors.invalidEmail'));
+      return;
+    }
+
+    if (mode !== 'reset' && (!password || password.length < 6)) {
+      setErrorMsg(t('auth.errors.weakPassword'));
       return;
     }
 
@@ -140,7 +166,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     try {
       if (mode === 'signin') {
         const { data, error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
 
@@ -151,10 +177,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           setTimeout(() => {
             onAuthSuccess();
           }, 300);
+        } else {
+          throw new Error('No session returned from login');
         }
       } else if (mode === 'signup') {
         const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           options: {
             data: {
@@ -167,19 +195,32 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
         if (error) throw error;
 
-        // With Confirm email turned OFF in Supabase, session is issued immediately
+        // If auto-confirm is enabled, session is granted immediately
         if (data.session && data.user) {
-          setSuccessMsg(t('common.success'));
+          setSuccessMsg(t('auth.signUpSuccess'));
           setTimeout(() => {
             onAuthSuccess();
-          }, 300);
+          }, 400);
         } else if (data.user && !data.session) {
-          setErrorMsg(t('auth.errors.notConfirmed'));
+          // Email confirmation is required by Supabase project settings
+          // NOTE: This is a SUCCESSFUL registration, not an error!
+          setSuccessMsg(t('auth.signUpSuccessEmailSent'));
+          setTimeout(() => {
+            setMode('signin');
+          }, 4000);
+        } else {
+          setSuccessMsg(t('auth.signUpSuccess'));
+          setTimeout(() => {
+            onAuthSuccess();
+          }, 400);
         }
       } else if (mode === 'reset') {
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+        const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo: redirectUrl,
+        });
         if (error) throw error;
-        setSuccessMsg(t('auth.resetPasswordButton') + ': ' + t('common.success'));
+        setSuccessMsg(t('auth.resetPasswordSuccess'));
       }
     } catch (err: any) {
       setErrorMsg(formatAuthError(err, t));
@@ -297,10 +338,35 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 ? t('auth.signUpTitle')
                 : t('auth.resetTitle')}
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              {t('app.environment')} · Supabase
-            </p>
+            <div className="flex items-center justify-center gap-1.5 mt-1.5 text-xs">
+              {isConfigured ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>zodviluhritleedbqmmw · Cloud</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  <span>Config Missing (.env.local)</span>
+                </span>
+              )}
+            </div>
           </div>
+
+          {/* Unconfigured Alert Banner */}
+          {!isConfigured && (
+            <div className="mb-5 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-300 space-y-2">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+                <div className="space-y-1">
+                  <p className="font-semibold">{t('auth.configIncomplete')}</p>
+                  <p className="text-[11px] text-amber-300/80 leading-relaxed font-mono">
+                    {configState.detail}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Mode Switch Tabs */}
           <div className="flex rounded-xl bg-slate-950 p-1 border border-slate-800 mb-6 font-medium text-xs">

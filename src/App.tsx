@@ -151,6 +151,11 @@ export default function App() {
     setupRepositoryForUser(null);
     setJournals([]);
     setTrades([]);
+    setIsAdmin(false);
+    setSelectedJournalId('all');
+    setInspectingTrade(null);
+    setReplayTrade(null);
+    setLoading(false);
   };
 
   // Theme toggle
@@ -368,7 +373,19 @@ export default function App() {
     return (
       <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
         <AuthPage
-          onAuthSuccess={loadData}
+          onAuthSuccess={async () => {
+            if (supabase) {
+              const { data: { session } } = await supabase.auth.getSession();
+              const user = session?.user ?? null;
+              if (user) {
+                setCurrentUser(user);
+                setupRepositoryForUser(user);
+                await loadData();
+              }
+            } else {
+              await loadData();
+            }
+          }}
           currentTheme={settings.theme}
           onToggleTheme={handleToggleTheme}
         />
