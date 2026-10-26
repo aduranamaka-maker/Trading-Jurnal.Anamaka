@@ -1,49 +1,49 @@
 //+------------------------------------------------------------------+
 //|                                       TradeJournalConnector.mq5  |
 //|                   TradeJournal - Professional Trading Analytics  |
-//|                            https://tradejournal.io               |
+//|                         Version 3.30 (Endpoint Embedded)         |
 //+------------------------------------------------------------------+
 #property copyright "TradeJournal Platform"
 #property link      "https://tradejournal.io"
-#property version   "3.00"
-#property description "Automated trade event streamer, historical candle synchronizer, and chart screenshot publisher for MT5."
-#property description "Durable offline event queue, idempotent transaction delivery, zero password transmission, and native CopyRates candle export."
+#property version   "3.30"
+#property description "Sends trade events, SL/TP changes, close data and chart screenshots to TradeJournal via Supabase."
+#property description "Uses secure per-user Ingest Token. Offline queue supported."
+#property strict
 
-//--- INPUT PARAMETERS
-input group "=== Cloud Ingestion Endpoint ==="
-input string   InpApiEndpoint       = "https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest"; // WebRequest Allowed Ingest URL
-input string   InpIngestToken       = ""; // Secret Ingest Token (tj_live_ea_...) - Keep Private!
-input string   InpAccountLabel      = "MT5 Live Account"; // Human-readable Account Label
+//--- INPUTS
+input group "=== 1. Connection Settings (Required) ==="
+input string   InpIngestToken     = ""; // Personal token from TradeJournal > Connections
+input string   InpAccountLabel    = "My MT5 Account"; // Display name shown in TradeJournal
 
-input group "=== Historical Replay Candle Settings ==="
-input bool     InpSyncHistoryBars   = true;  // Sync M1, M5, M15 historical candles for Replay
-input int      InpContextBarsBefore = 100;   // Number of historical bars before trade entry
-input int      InpMaxBarsPerBatch   = 300;   // Maximum bars per candle batch upload
+input group "=== 2. Features ==="
+input bool     InpCaptureScreenshots = true;   // Take chart screenshot on Entry and Exit
+input bool     InpSyncHistoryBars    = true;   // Send M1/M5/M15 candles for Replay
+input int      InpContextBarsBefore  = 100;    // Candles before entry
+input int      InpMaxBarsPerBatch    = 300;    // Max bars per request
 
-input group "=== Chart Screenshot Settings ==="
-input bool     InpCaptureScreenshots = true;  // Capture Chart Screenshot on Entry and Exit
-input int      InpScreenshotWidth   = 1920;  // Screenshot Width (pixels)
-input int      InpScreenshotHeight  = 1080;  // Screenshot Height (pixels)
+input group "=== 3. Advanced ==="
+input int      InpRetryIntervalSec   = 15;     // Retry interval (seconds)
+input int      InpMaxBatchSize       = 15;     // Max events per HTTP request
+input bool     InpVerboseLogging     = true;   // Print detailed logs
+input int      InpScreenshotWidth    = 1280;   // Screenshot width
+input int      InpScreenshotHeight   = 720;    // Screenshot height
 
-input group "=== Synchronization & Retry Settings ==="
-input int      InpRetryIntervalSec  = 15;    // Retry Interval on Network Error (seconds)
-input int      InpMaxBatchSize      = 15;    // Maximum Events per HTTP Dispatch
-input bool     InpVerboseLogging    = true;  // Print Detailed Diagnostic Logs
-
-//--- CONSTANTS & FILE STORAGE
+//--- CONSTANTS
+#define API_ENDPOINT "https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest"
 #define QUEUE_FILENAME "TradeJournal_EventQueue.txt"
-#define HTTP_TIMEOUT_MS 10000
+#define HTTP_TIMEOUT_MS 20000
+#define MAX_SCREENSHOT_BYTES (5 * 1024 * 1024)
 
 //--- EVENT STRUCTURE
 struct TradeJournalEvent
 {
    string   idempotencyKey;
-   string   eventType;        // ORDER_OPEN, POSITION_FILLED, SL_MODIFIED, TP_MODIFIED, PARTIAL_CLOSE, POSITION_CLOSED
+   string   eventType;
    long     positionTicket;
    long     orderTicket;
    long     dealTicket;
    string   symbol;
-   string   direction;        // LONG or SHORT
+   string   direction;
    double   volume;
    double   price;
    double   stopLoss;
@@ -55,94 +55,91 @@ struct TradeJournalEvent
    string   screenshotName;
 };
 
-//--- GLOBAL STATE
-bool     g_isConfigured = false;
-datetime g_lastRetryTime = 0;
-long     g_accountNumber = 0;
-string   g_brokerServer = "";
+//--- GLOBALS
+bool     g_isConfigured   = false;
+long     g_accountNumber  = 0;
+string   g_brokerServer   = "";
+long     g_cachedPositionTickets[];
+double   g_cachedSL[];
+double   g_cachedTP[];
+bool     g_processingQueue = false;
 
 //+------------------------------------------------------------------+
-//| Expert initialization function                                   |
+//| Expert initialization                                            |
 //+------------------------------------------------------------------+
 int OnInit()
 {
    g_accountNumber = AccountInfoInteger(ACCOUNT_LOGIN);
    g_brokerServer  = AccountInfoString(ACCOUNT_SERVER);
 
-   Print("==================================================================");
-   Print("TradeJournalConnector EA v3.00 Initializing...");
+   Print("==========================================================");
+   Print("TradeJournalConnector v3.30 starting...");
    Print("Account: ", g_accountNumber, " | Server: ", g_brokerServer);
 
-   // Validation of configuration
-   if(StringLen(InpIngestToken) < 16 || InpIngestToken == "YOUR_TOKEN_HERE")
+   if(StringLen(InpIngestToken) < 20)
    {
-      Print("WARNING: Valid InpIngestToken not provided. EA will queue events locally but cannot sync to cloud.");
-      Print("Please generate a token in TradeJournal -> Connections -> MT5 Desktop Connector.");
+      Print("ERROR: InpIngestToken is missing or too short.");
+      Print("Go to TradeJournal -> Connections -> Generate Token and paste it here.");
       g_isConfigured = false;
    }
    else
    {
       g_isConfigured = true;
-      Print("Configuration verified. Authenticated cloud ingestion active.");
+      Print("Configuration OK. Cloud sync is active. Only the personal connection token is required in EA inputs.");
    }
 
-   Print("Durable queue file: MQL5\\Files\\", QUEUE_FILENAME);
-   Print("CRITICAL: Ensure '", InpApiEndpoint, "' is added to MT5 Tools -> Options -> Expert Advisors -> Allow WebRequest.");
-   Print("==================================================================");
+   Print("Queue file: MQL5\\Files\\", QUEUE_FILENAME);
+   Print("If WebRequest is blocked, one-time MT5 allow-list setup is required; see the installation guide.");
+   Print("The server endpoint is built into this EA; do not enter a Supabase URL or Supabase API key in EA inputs.");
+   Print("==========================================================");
 
-   // Dispatch any pending events stored in queue from previous session
-   EventSetTimer(InpRetryIntervalSec);
+   int retrySeconds = InpRetryIntervalSec;
+   if(retrySeconds < 5) retrySeconds = 5;
+
+   InitializePositionCache();
+   EventSetTimer(retrySeconds);
    ProcessDurableQueue();
 
    return(INIT_SUCCEEDED);
 }
 
 //+------------------------------------------------------------------+
-//| Expert deinitialization function                                 |
+//| Deinitialization                                                 |
 //+------------------------------------------------------------------+
 void OnDeinit(const int reason)
 {
    EventKillTimer();
-   Print("TradeJournalConnector EA stopped. Reason code: ", reason);
+   Print("TradeJournalConnector stopped. Reason: ", reason);
 }
 
 //+------------------------------------------------------------------+
-//| Periodic Timer Handler (Queue Retry & Heartbeat)                 |
+//| Timer - retry queue                                              |
 //+------------------------------------------------------------------+
 void OnTimer()
 {
-   if(!g_isConfigured) return;
-
-   // Attempt to flush pending events in queue
-   ProcessDurableQueue();
+   if(g_isConfigured)
+      ProcessDurableQueue();
 }
 
 //+------------------------------------------------------------------+
-//| Core MQL5 Trade Transaction Event Handler                        |
+//| Main trade transaction handler                                   |
 //+------------------------------------------------------------------+
 void OnTradeTransaction(const MqlTradeTransaction &trans,
                         const MqlTradeRequest &request,
                         const MqlTradeResult &result)
 {
-   // Filter for relevant transaction types
    if(trans.type == TRADE_TRANSACTION_DEAL_ADD)
-   {
       HandleDealAdd(trans.deal);
-   }
-   else if(trans.type == TRADE_TRANSACTION_ORDER_UPDATE)
-   {
-      HandleOrderUpdate(trans.order);
-   }
+   else if(trans.type == TRADE_TRANSACTION_POSITION)
+      HandlePositionOrOrderChange(trans);
 }
 
 //+------------------------------------------------------------------+
-//| Handle Deal Execution (Entry, Partial Exit, or Full Exit)         |
+//| Handle new deal (Entry / Partial / Full Close)                   |
 //+------------------------------------------------------------------+
 void HandleDealAdd(const ulong dealTicket)
 {
    if(dealTicket == 0) return;
-
-   // Select deal from history
    if(!HistoryDealSelect(dealTicket)) return;
 
    long dealEntry = HistoryDealGetInteger(dealTicket, DEAL_ENTRY);
@@ -157,7 +154,6 @@ void HandleDealAdd(const ulong dealTicket)
    double swap    = HistoryDealGetDouble(dealTicket, DEAL_SWAP);
    datetime time  = (datetime)HistoryDealGetInteger(dealTicket, DEAL_TIME);
 
-   // Filter only BUY and SELL deals
    if(dealType != DEAL_TYPE_BUY && dealType != DEAL_TYPE_SELL) return;
 
    TradeJournalEvent ev;
@@ -173,449 +169,587 @@ void HandleDealAdd(const ulong dealTicket)
    ev.commission     = comm;
    ev.swap           = swap;
    ev.eventTime      = time;
+   ev.idempotencyKey = StringFormat("deal_%d_%I64d_%d", g_accountNumber, dealTicket, (long)time);
 
-   // Direction
+   bool isExit = (dealEntry == DEAL_ENTRY_OUT || dealEntry == DEAL_ENTRY_OUT_BY);
+
    if(dealType == DEAL_TYPE_BUY)
-      ev.direction = (dealEntry == DEAL_ENTRY_OUT) ? "SHORT" : "LONG";
+      ev.direction = isExit ? "SHORT" : "LONG";
    else
-      ev.direction = (dealEntry == DEAL_ENTRY_OUT) ? "LONG" : "SHORT";
+      ev.direction = isExit ? "LONG" : "SHORT";
 
-   // Stop Loss & Take Profit from current position if still open
    if(PositionSelectByTicket(posId))
    {
       ev.stopLoss   = PositionGetDouble(POSITION_SL);
       ev.takeProfit = PositionGetDouble(POSITION_TP);
    }
 
-   // Deterministic Idempotency Key: deal_{account}_{ticket}_{timestamp}
-   ev.idempotencyKey = StringFormat("deal_%d_%d_%d", g_accountNumber, dealTicket, (long)time);
-
-   // Determine Event Nature
    if(dealEntry == DEAL_ENTRY_IN)
    {
       ev.eventType = "POSITION_FILLED";
+
       if(InpCaptureScreenshots)
          ev.screenshotName = CaptureAndUploadChartScreenshot("ENTRY", posId, sym);
-      Print("Recorded ENTRY deal: Ticket #", dealTicket, " | Pos #", posId, " | ", sym, " | Vol: ", vol);
 
-      // Trigger historical candle synchronization for M1, M5, M15
       if(InpSyncHistoryBars)
-      {
          SyncTradeHistoricalCandles(sym, time, posId);
-      }
+
+      if(InpVerboseLogging)
+         Print("ENTRY recorded | Pos #", posId, " | ", sym, " | Vol: ", vol, " | Price: ", price);
    }
-   else if(dealEntry == DEAL_ENTRY_OUT)
+   else if(dealEntry == DEAL_ENTRY_OUT ||
+           dealEntry == DEAL_ENTRY_OUT_BY ||
+           dealEntry == DEAL_ENTRY_INOUT)
    {
-      // Check if position still has remaining volume open
-      bool stillOpen = PositionSelectByTicket(posId);
-      if(stillOpen && PositionGetDouble(POSITION_VOLUME) > 0.0001)
+      bool stillOpen = PositionSelectByTicket(posId) &&
+                       PositionGetDouble(POSITION_VOLUME) > 0.0000001;
+
+      if(stillOpen)
       {
          ev.eventType = "PARTIAL_CLOSE";
-         Print("Recorded PARTIAL CLOSE deal: Ticket #", dealTicket, " | Pos #", posId, " | Profit: $", profit);
+
+         if(InpVerboseLogging)
+            Print("PARTIAL CLOSE | Pos #", posId, " | Profit: ", profit);
       }
       else
       {
          ev.eventType = "POSITION_CLOSED";
+
          if(InpCaptureScreenshots)
             ev.screenshotName = CaptureAndUploadChartScreenshot("EXIT", posId, sym);
-         Print("Recorded FULL CLOSE deal: Ticket #", dealTicket, " | Pos #", posId, " | Profit: $", profit);
 
-         // Sync closing candles covering the full trade life cycle
          if(InpSyncHistoryBars)
-         {
             SyncTradeHistoricalCandles(sym, time, posId);
-         }
+
+         if(InpVerboseLogging)
+            Print("FULL CLOSE | Pos #", posId, " | Profit: ", profit);
       }
    }
-   else
+   else return;
+
+   AppendEventToQueue(ev);
+   ProcessDurableQueue();
+}
+
+// Seed the SL/TP cache for positions already open at EA startup.
+void InitializePositionCache()
+{
+   int total = PositionsTotal();
+
+   for(int i = 0; i < total; i++)
    {
+      ulong ticket = PositionGetTicket(i);
+      if(ticket == 0 || !PositionSelectByTicket(ticket)) continue;
+
+      int n = ArraySize(g_cachedPositionTickets);
+
+      ArrayResize(g_cachedPositionTickets, n + 1);
+      ArrayResize(g_cachedSL, n + 1);
+      ArrayResize(g_cachedTP, n + 1);
+
+      g_cachedPositionTickets[n] = (long)ticket;
+      g_cachedSL[n] = PositionGetDouble(POSITION_SL);
+      g_cachedTP[n] = PositionGetDouble(POSITION_TP);
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Handle SL / TP modification                                      |
+//+------------------------------------------------------------------+
+void HandlePositionOrOrderChange(const MqlTradeTransaction &trans)
+{
+   long posId = (long)trans.position;
+   if(posId <= 0 || !PositionSelectByTicket((ulong)posId)) return;
+
+   double sl = PositionGetDouble(POSITION_SL);
+   double tp = PositionGetDouble(POSITION_TP);
+   string sym = PositionGetString(POSITION_SYMBOL);
+   int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+
+   int idx = -1;
+
+   for(int i = 0; i < ArraySize(g_cachedPositionTickets); i++)
+   {
+      if(g_cachedPositionTickets[i] == posId)
+      {
+         idx = i;
+         break;
+      }
+   }
+
+   if(idx < 0)
+   {
+      int n = ArraySize(g_cachedPositionTickets);
+
+      ArrayResize(g_cachedPositionTickets, n + 1);
+      ArrayResize(g_cachedSL, n + 1);
+      ArrayResize(g_cachedTP, n + 1);
+
+      g_cachedPositionTickets[n] = posId;
+      g_cachedSL[n] = sl;
+      g_cachedTP[n] = tp;
       return;
    }
 
-   // Append to local durable queue file
-   AppendEventToQueue(ev);
+   bool slChanged = (MathAbs(g_cachedSL[idx] - sl) > MathPow(10.0, -digits) / 2.0);
+   bool tpChanged = (MathAbs(g_cachedTP[idx] - tp) > MathPow(10.0, -digits) / 2.0);
 
-   // Immediately attempt transmission
-   ProcessDurableQueue();
-}
+   if(!slChanged && !tpChanged) return;
 
-//+------------------------------------------------------------------+
-//| Handle Order Update (SL/TP modification)                         |
-//+------------------------------------------------------------------+
-void HandleOrderUpdate(const ulong orderTicket)
-{
-   if(orderTicket == 0) return;
-   if(!OrderSelect(orderTicket)) return;
-
-   long orderState = OrderGetInteger(ORDER_STATE);
-   long posId      = OrderGetInteger(ORDER_POSITION_ID);
-   if(posId == 0) return;
-
-   double sl = OrderGetDouble(ORDER_SL);
-   double tp = OrderGetDouble(ORDER_TP);
+   g_cachedSL[idx] = sl;
+   g_cachedTP[idx] = tp;
 
    TradeJournalEvent ev;
    ZeroMemory(ev);
-   ev.eventType      = "SL_MODIFIED";
+
+   ev.eventType      = slChanged ? "SL_MODIFIED" : "TP_MODIFIED";
    ev.positionTicket = posId;
-   ev.orderTicket    = orderTicket;
-   ev.symbol         = OrderGetString(ORDER_SYMBOL);
+   ev.symbol         = sym;
    ev.stopLoss       = sl;
    ev.takeProfit     = tp;
    ev.eventTime      = TimeCurrent();
-   ev.idempotencyKey = StringFormat("ord_%d_%d_%d", g_accountNumber, orderTicket, (long)ev.eventTime);
+   ev.idempotencyKey = StringFormat("sltp_%I64d_%I64d_%I64d_%I64d",
+                                    g_accountNumber, posId,
+                                    (long)TimeCurrent(), (long)GetTickCount());
 
    AppendEventToQueue(ev);
    ProcessDurableQueue();
+
+   if(InpVerboseLogging)
+      Print(ev.eventType, " | Pos #", posId, " | SL: ", sl, " | TP: ", tp);
 }
 
 //+------------------------------------------------------------------+
-//| Capture & Upload Chart Screenshot                                |
+//| Capture chart screenshot and upload                              |
 //+------------------------------------------------------------------+
 string CaptureAndUploadChartScreenshot(string tag, long positionId, string symbol)
 {
-   string filename = StringFormat("TJ_%s_%s_%d_%d.png", symbol, tag, positionId, (long)TimeCurrent());
-   if(ChartScreenShot(0, filename, InpScreenshotWidth, InpScreenshotHeight, ALIGN_RIGHT))
+   string safeSymbol = symbol;
+
+   StringReplace(safeSymbol, "/", "_");
+   StringReplace(safeSymbol, "\\", "_");
+
+   string filename = StringFormat("TJ_%s_%s_%I64d_%d.png",
+                                  safeSymbol, tag, positionId, (long)TimeCurrent());
+
+   if(!ChartScreenShot(0, filename, InpScreenshotWidth, InpScreenshotHeight, ALIGN_RIGHT))
+   {
+      if(InpVerboseLogging) Print("Screenshot failed for ", filename);
+      return "";
+   }
+
+   if(InpVerboseLogging) Print("Screenshot saved: ", filename);
+
+   if(!UploadScreenshotFile(filename, tag, positionId, symbol))
    {
       if(InpVerboseLogging)
-         Print("Captured chart screenshot: MQL5\\Files\\", filename);
-
-      // Upload binary image in base64 format to edge ingestion endpoint
-      UploadScreenshotFile(filename, tag, positionId, symbol);
-      return filename;
+         Print("Screenshot upload failed; filename will not be attached to event: ", filename);
+      return "";
    }
-   return "";
+
+   return filename;
 }
 
 //+------------------------------------------------------------------+
-//| Upload Screenshot Image to Supabase Cloud Ingestion               |
+//| Upload screenshot as base64                                      |
 //+------------------------------------------------------------------+
 bool UploadScreenshotFile(string filename, string tag, long positionId, string symbol)
 {
    if(!g_isConfigured) return false;
 
-   int fileHandle = FileOpen(filename, FILE_READ|FILE_BIN);
-   if(fileHandle == INVALID_HANDLE)
+   int h = FileOpen(filename, FILE_READ|FILE_BIN);
+   if(h == INVALID_HANDLE) return false;
+
+   ulong size = FileSize(h);
+
+   if(size == 0 || size > MAX_SCREENSHOT_BYTES)
    {
-      if(InpVerboseLogging)
-         Print("Cannot open screenshot file for reading: ", filename);
+      FileClose(h);
+      Print("Screenshot exceeds configured upload limit: ", size);
       return false;
    }
 
-   ulong fileSize = FileSize(fileHandle);
-   if(fileSize == 0 || fileSize > 10 * 1024 * 1024) // 10MB limit
-   {
-      FileClose(fileHandle);
-      return false;
-   }
+   uchar bytes[];
+   ArrayResize(bytes, (int)size);
+   FileReadArray(h, bytes, 0, (int)size);
+   FileClose(h);
 
-   uchar fileBytes[];
-   ArrayResize(fileBytes, (int)fileSize);
-   FileReadArray(fileHandle, fileBytes, 0, (int)fileSize);
-   FileClose(fileHandle);
+   string base64 = Base64Encode(bytes);
+   if(StringLen(base64) < 10) return false;
 
-   // Encode image bytes to Base64
-   uchar base64Bytes[];
-   uchar key[] = {0};
-   if(CryptEncode(CRYPT_BASE64, fileBytes, key, base64Bytes) <= 0)
-   {
-      Print("Base64 screenshot encoding failed for ", filename);
-      return false;
-   }
-
-   string base64Str = CharArrayToString(base64Bytes, 0, WHOLE_ARRAY, CP_UTF8);
-
-   // Construct screenshot upload JSON payload
-   string json = "{\n";
-   json += "  \"action\": \"screenshot_upload\",\n";
-   json += StringFormat("  \"account_number\": \"%d\",\n", g_accountNumber);
-   json += StringFormat("  \"position_ticket\": \"%d\",\n", positionId);
-   json += StringFormat("  \"symbol\": \"%s\",\n", symbol);
-   json += StringFormat("  \"screenshot_type\": \"%s\",\n", tag);
-   json += StringFormat("  \"filename\": \"%s\",\n", filename);
-   json += StringFormat("  \"timestamp\": %d,\n", (long)TimeCurrent());
-   json += StringFormat("  \"image_base64\": \"%s\"\n", base64Str);
+   string json = "{";
+   json += "\"action\":\"screenshot_upload\",";
+   json += "\"account_number\":\"" + IntegerToString(g_accountNumber) + "\",";
+   json += "\"position_ticket\":\"" + IntegerToString(positionId) + "\",";
+   json += "\"symbol\":\"" + JsonEscape(symbol) + "\",";
+   json += "\"screenshot_type\":\"" + tag + "\",";
+   json += "\"filename\":\"" + JsonEscape(filename) + "\",";
+   json += "\"image_base64\":\"" + base64 + "\",";
+   json += "\"timestamp\":" + IntegerToString((long)TimeCurrent());
    json += "}";
 
-   string headers = "Content-Type: application/json\r\n" +
-                    "Authorization: Bearer " + InpIngestToken + "\r\n";
-
-   char postData[];
-   char resultData[];
-   string resultHeaders;
-   StringToCharArray(json, postData, 0, WHOLE_ARRAY, CP_UTF8);
-   ArrayResize(postData, ArraySize(postData) - 1);
-
-   ResetLastError();
-   int res = WebRequest("POST", InpApiEndpoint, headers, HTTP_TIMEOUT_MS, postData, resultData, resultHeaders);
-   if(res == 200 || res == 201)
-   {
-      if(InpVerboseLogging)
-         Print("Screenshot upload succeeded for ", filename);
-      return true;
-   }
-   else
-   {
-      Print("Screenshot upload failed. HTTP code: ", res, " | Error: ", GetLastError());
-      return false;
-   }
+   return SendHttpRequest(json);
 }
 
 //+------------------------------------------------------------------+
-//| Retrieve and Sync Historical Candles for M1, M5, M15 Timeframes   |
+//| Sync historical candles for Replay                               |
 //+------------------------------------------------------------------+
 void SyncTradeHistoricalCandles(string symbol, datetime tradeTime, long positionId)
 {
    if(!g_isConfigured || !InpSyncHistoryBars) return;
 
-   // Synchronize for M1, M5, and M15 timeframes
-   UploadTimeframeBars(symbol, PERIOD_M1,  "M1",  tradeTime, positionId);
-   UploadTimeframeBars(symbol, PERIOD_M5,  "M5",  tradeTime, positionId);
-   UploadTimeframeBars(symbol, PERIOD_M15, "M15", tradeTime, positionId);
-}
+   ENUM_TIMEFRAMES tfs[3] = {PERIOD_M1, PERIOD_M5, PERIOD_M15};
+   string labels[3] = {"M1", "M5", "M15"};
 
-//+------------------------------------------------------------------+
-//| Extract Bounded Rates and Dispatch Batch to Cloud                |
-//+------------------------------------------------------------------+
-bool UploadTimeframeBars(string symbol, ENUM_TIMEFRAMES period, string tfLabel, datetime targetTime, long positionId)
-{
-   // Determine bar index for targetTime
-   int barShift = iBarShift(symbol, period, targetTime, false);
-   if(barShift < 0) barShift = 0;
+   int barsToCopy = InpMaxBarsPerBatch;
+   if(barsToCopy < 1) barsToCopy = 1;
+   if(barsToCopy > 1000) barsToCopy = 1000;
 
-   int startShift = barShift + InpContextBarsBefore;
-   int barsToCopy = MathMin(InpMaxBarsPerBatch, startShift + 50);
-
-   MqlRates rates[];
-   ArraySetAsSeries(rates, true);
-
-   int copied = CopyRates(symbol, period, 0, barsToCopy, rates);
-   if(copied <= 0)
+   for(int t = 0; t < 3; t++)
    {
-      if(InpVerboseLogging)
-         Print("CopyRates returned no bars for ", symbol, " ", tfLabel, ". Error: ", GetLastError());
-      return false;
-   }
+      int seconds = PeriodSeconds(tfs[t]);
+      datetime fromTime = tradeTime - (datetime)(MathMax(0, InpContextBarsBefore) * seconds);
 
-   // Format JSON candle batch
-   string json = "{\n";
-   json += "  \"action\": \"candle_batch\",\n";
-   json += StringFormat("  \"account_number\": \"%d\",\n", g_accountNumber);
-   json += StringFormat("  \"position_ticket\": \"%d\",\n", positionId);
-   json += StringFormat("  \"symbol\": \"%s\",\n", symbol);
-   json += StringFormat("  \"timeframe\": \"%s\",\n", tfLabel);
-   json += StringFormat("  \"bar_count\": %d,\n", copied);
-   json += "  \"bars\": [\n";
+      MqlRates rates[];
+      ArraySetAsSeries(rates, false);
 
-   // Traverse in chronological order (from oldest to newest)
-   for(int i = copied - 1; i >= 0; i--)
-   {
-      json += "    {\n";
-      json += StringFormat("      \"time\": %d,\n", (long)rates[i].time);
-      json += StringFormat("      \"open\": %.5f,\n", rates[i].open);
-      json += StringFormat("      \"high\": %.5f,\n", rates[i].high);
-      json += StringFormat("      \"low\": %.5f,\n", rates[i].low);
-      json += StringFormat("      \"close\": %.5f,\n", rates[i].close);
-      json += StringFormat("      \"volume\": %d\n", (long)rates[i].tick_volume);
-      json += "    }";
-      if(i > 0) json += ",";
-      json += "\n";
-   }
+      int copied = CopyRates(symbol, tfs[t], fromTime, tradeTime + seconds * 2, rates);
 
-   json += "  ]\n";
-   json += "}";
+      if(copied <= 0)
+      {
+         if(InpVerboseLogging)
+            Print("CopyRates failed for ", symbol, " ", labels[t], ". Error: ", GetLastError());
+         continue;
+      }
 
-   string headers = "Content-Type: application/json\r\n" +
-                    "Authorization: Bearer " + InpIngestToken + "\r\n";
+      if(copied > barsToCopy)
+      {
+         int start = copied - barsToCopy;
+         MqlRates trimmed[];
+         ArrayResize(trimmed, barsToCopy);
 
-   char postData[];
-   char resultData[];
-   string resultHeaders;
-   StringToCharArray(json, postData, 0, WHOLE_ARRAY, CP_UTF8);
-   ArrayResize(postData, ArraySize(postData) - 1);
+         for(int j = 0; j < barsToCopy; j++)
+            trimmed[j] = rates[start + j];
 
-   ResetLastError();
-   int res = WebRequest("POST", InpApiEndpoint, headers, HTTP_TIMEOUT_MS, postData, resultData, resultHeaders);
-   if(res == 200 || res == 201)
-   {
-      if(InpVerboseLogging)
-         Print("Synced ", copied, " historical ", tfLabel, " bars for ", symbol);
-      return true;
-   }
-   else
-   {
-      Print("Failed to sync ", tfLabel, " candles. HTTP: ", res, " | Error: ", GetLastError());
-      return false;
+         ArrayCopy(rates, trimmed);
+         ArrayResize(rates, barsToCopy);
+         copied = barsToCopy;
+      }
+
+      int digits = (int)SymbolInfoInteger(symbol, SYMBOL_DIGITS);
+
+      string json = "{";
+      json += "\"action\":\"candle_batch\",";
+      json += "\"account_number\":\"" + IntegerToString(g_accountNumber) + "\",";
+      json += "\"position_ticket\":\"" + IntegerToString(positionId) + "\",";
+      json += "\"symbol\":\"" + JsonEscape(symbol) + "\",";
+      json += "\"timeframe\":\"" + labels[t] + "\",";
+      json += "\"bar_count\":" + IntegerToString(copied) + ",";
+      json += "\"bars\":[";
+
+      for(int i = 0; i < copied; i++)
+      {
+         if(i > 0) json += ",";
+
+         json += "{";
+         json += "\"time\":" + IntegerToString((long)rates[i].time) + ",";
+         json += "\"open\":" + DoubleToString(rates[i].open, digits) + ",";
+         json += "\"high\":" + DoubleToString(rates[i].high, digits) + ",";
+         json += "\"low\":" + DoubleToString(rates[i].low, digits) + ",";
+         json += "\"close\":" + DoubleToString(rates[i].close, digits) + ",";
+         json += "\"volume\":" + IntegerToString((long)rates[i].tick_volume);
+         json += "}";
+      }
+
+      json += "]}";
+
+      if(!SendHttpRequest(json) && InpVerboseLogging)
+         Print("Candle batch upload failed: ", symbol, " ", labels[t]);
    }
 }
 
 //+------------------------------------------------------------------+
-//| Serialize & Append Event to Local Durable Disk Queue             |
+//| Append event to durable local queue                              |
 //+------------------------------------------------------------------+
 void AppendEventToQueue(const TradeJournalEvent &ev)
 {
-   int fileHandle = FileOpen(QUEUE_FILENAME, FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON);
-   if(fileHandle == INVALID_HANDLE)
-   {
-      fileHandle = FileOpen(QUEUE_FILENAME, FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON);
-      if(fileHandle == INVALID_HANDLE)
-      {
-         Print("ERROR: Cannot open queue file on disk! Error: ", GetLastError());
-         return;
-      }
-   }
-
-   FileSeek(fileHandle, 0, SEEK_END);
-
-   // Delimited row format:
-   // key|type|posId|ordId|dealId|sym|dir|vol|price|sl|tp|profit|comm|swap|time|screenshot
-   string line = StringFormat("%s|%s|%d|%d|%d|%s|%s|%.2f|%.5f|%.5f|%.5f|%.2f|%.2f|%.2f|%d|%s\r\n",
-      ev.idempotencyKey,
-      ev.eventType,
-      ev.positionTicket,
-      ev.orderTicket,
-      ev.dealTicket,
-      ev.symbol,
-      ev.direction,
-      ev.volume,
-      ev.price,
-      ev.stopLoss,
-      ev.takeProfit,
-      ev.profit,
-      ev.commission,
-      ev.swap,
-      (long)ev.eventTime,
-      ev.screenshotName
+   string line = StringFormat(
+      "%s|%s|%I64d|%I64d|%I64d|%s|%s|%.4f|%.5f|%.5f|%.5f|%.2f|%.2f|%.2f|%d|%s",
+      ev.idempotencyKey, ev.eventType,
+      ev.positionTicket, ev.orderTicket, ev.dealTicket,
+      ev.symbol, ev.direction,
+      ev.volume, ev.price, ev.stopLoss, ev.takeProfit,
+      ev.profit, ev.commission, ev.swap,
+      (long)ev.eventTime, ev.screenshotName
    );
 
-   FileWriteString(fileHandle, line);
-   FileClose(fileHandle);
+   int h = FileOpen(QUEUE_FILENAME, FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(h == INVALID_HANDLE) return;
+
+   FileSeek(h, 0, SEEK_END);
+   FileWriteString(h, line + "\n");
+   FileClose(h);
 }
 
 //+------------------------------------------------------------------+
-//| Read & Transmit Events from Durable Queue to HTTPS Endpoint       |
+//| Process and send queued events                                   |
 //+------------------------------------------------------------------+
 void ProcessDurableQueue()
 {
-   if(!g_isConfigured) return;
+   if(!g_isConfigured || g_processingQueue) return;
 
-   int fileHandle = FileOpen(QUEUE_FILENAME, FILE_READ|FILE_TXT|FILE_ANSI|FILE_COMMON);
-   if(fileHandle == INVALID_HANDLE) return;
+   g_processingQueue = true;
 
-   string lines[];
-   int count = 0;
+   int h = FileOpen(QUEUE_FILENAME, FILE_READ|FILE_TXT|FILE_ANSI);
 
-   while(!FileIsEnding(fileHandle))
+   if(h == INVALID_HANDLE)
    {
-      string line = FileReadString(fileHandle);
-      StringTrimLeft(line);
-      StringTrimRight(line);
+      g_processingQueue = false;
+      return;
+   }
+
+   string allLines[];
+
+   while(!FileIsEnding(h))
+   {
+      string line = FileReadString(h);
+
       if(StringLen(line) > 10)
       {
-         ArrayResize(lines, count + 1);
-         lines[count] = line;
-         count++;
+         int n = ArraySize(allLines);
+         ArrayResize(allLines, n + 1);
+         allLines[n] = line;
       }
    }
-   FileClose(fileHandle);
 
-   if(count == 0) return;
+   FileClose(h);
 
-   // Process in batches up to InpMaxBatchSize
-   int batchLimit = MathMin(count, InpMaxBatchSize);
-   string jsonPayload = BuildBatchJson(lines, batchLimit);
+   int total = ArraySize(allLines);
 
-   // HTTP Headers
-   string headers = "Content-Type: application/json\r\n" +
-                    "Authorization: Bearer " + InpIngestToken + "\r\n";
-
-   char postData[];
-   char resultData[];
-   string resultHeaders;
-   StringToCharArray(jsonPayload, postData, 0, WHOLE_ARRAY, CP_UTF8);
-   ArrayResize(postData, ArraySize(postData) - 1); // remove null terminator
-
-   ResetLastError();
-   int res = WebRequest("POST", InpApiEndpoint, headers, HTTP_TIMEOUT_MS, postData, resultData, resultHeaders);
-
-   if(res == 200 || res == 201)
+   if(total == 0)
    {
-      string responseStr = CharArrayToString(resultData, 0, WHOLE_ARRAY, CP_UTF8);
-      if(InpVerboseLogging)
-         Print("Sync Success! Server Ack: ", responseStr);
-
-      // Remove dispatched events from file by rewriting remaining lines
-      RewriteQueueFile(lines, batchLimit, count);
+      g_processingQueue = false;
+      return;
    }
-   else
+
+   int batchLimit = InpMaxBatchSize;
+   if(batchLimit < 1) batchLimit = 1;
+   if(batchLimit > 100) batchLimit = 100;
+
+   int count = MathMin(total, batchLimit);
+
+   string batch[];
+   ArrayResize(batch, count);
+
+   for(int i = 0; i < count; i++)
+      batch[i] = allLines[i];
+
+   string json = BuildBatchJson(batch, count);
+
+   if(StringLen(json) < 2)
    {
-      int err = GetLastError();
-      Print("HTTP Dispatch Failed! Status Code: ", res, " | MQL5 Error: ", err);
-      if(err == 4060)
+      Print("ERROR: Queue batch could not be built. No queued events were removed.");
+      g_processingQueue = false;
+      return;
+   }
+
+   bool ok = SendHttpRequest(json);
+
+   if(ok)
+   {
+      if(total > count)
       {
-         Print("CRITICAL: URL '", InpApiEndpoint, "' is not allowed in MT5 WebRequest settings!");
+         int h2 = FileOpen(QUEUE_FILENAME, FILE_WRITE|FILE_TXT|FILE_ANSI);
+
+         if(h2 != INVALID_HANDLE)
+         {
+            for(int j = count; j < total; j++)
+               FileWriteString(h2, allLines[j] + "\n");
+
+            FileClose(h2);
+         }
+         else
+         {
+            Print("WARNING: batch sent, but could not rewrite remaining queue. Do not delete queue file manually.");
+         }
       }
+      else
+      {
+         FileDelete(QUEUE_FILENAME);
+      }
+
+      if(InpVerboseLogging)
+         Print("Successfully sent ", count, " events; queue had ", total, ".");
    }
+
+   g_processingQueue = false;
 }
 
 //+------------------------------------------------------------------+
-//| Construct Safe JSON Payload for Edge Function Ingestion          |
+//| Build JSON for event_batch                                       |
 //+------------------------------------------------------------------+
 string BuildBatchJson(const string &lines[], int count)
 {
-   string json = "{\n";
-   json += "  \"action\": \"event_batch\",\n";
-   json += StringFormat("  \"account_label\": \"%s\",\n", InpAccountLabel);
-   json += StringFormat("  \"account_number\": \"%d\",\n", g_accountNumber);
-   json += StringFormat("  \"broker_server\": \"%s\",\n", g_brokerServer);
-   json += StringFormat("  \"terminal_build\": %d,\n", (int)TerminalInfoInteger(TERMINAL_BUILD));
-   json += "  \"events\": [\n";
+   string json = "{";
+   json += "\"action\":\"event_batch\",";
+   json += "\"account_label\":\"" + JsonEscape(InpAccountLabel) + "\",";
+   json += "\"account_number\":\"" + IntegerToString(g_accountNumber) + "\",";
+   json += "\"broker_server\":\"" + JsonEscape(g_brokerServer) + "\",";
+   json += "\"terminal_build\":" + IntegerToString(TerminalInfoInteger(TERMINAL_BUILD)) + ",";
+   json += "\"events\":[";
+
+   int added = 0;
 
    for(int i = 0; i < count; i++)
    {
-      string fields[];
-      StringSplit(lines[i], '|', fields);
-      if(ArraySize(fields) < 16) continue;
+      string f[];
+      int n = StringSplit(lines[i], '|', f);
 
-      json += "    {\n";
-      json += StringFormat("      \"idempotency_key\": \"%s\",\n", fields[0]);
-      json += StringFormat("      \"event_type\": \"%s\",\n", fields[1]);
-      json += StringFormat("      \"position_ticket\": \"%s\",\n", fields[2]);
-      json += StringFormat("      \"order_ticket\": \"%s\",\n", fields[3]);
-      json += StringFormat("      \"deal_ticket\": \"%s\",\n", fields[4]);
-      json += StringFormat("      \"symbol\": \"%s\",\n", fields[5]);
-      json += StringFormat("      \"direction\": \"%s\",\n", fields[6]);
-      json += StringFormat("      \"volume\": %s,\n", fields[7]);
-      json += StringFormat("      \"price\": %s,\n", fields[8]);
-      json += StringFormat("      \"stop_loss\": %s,\n", fields[9]);
-      json += StringFormat("      \"take_profit\": %s,\n", fields[10]);
-      json += StringFormat("      \"profit\": %s,\n", fields[11]);
-      json += StringFormat("      \"commission\": %s,\n", fields[12]);
-      json += StringFormat("      \"swap\": %s,\n", fields[13]);
-      json += StringFormat("      \"timestamp\": %s,\n", fields[14]);
-      json += StringFormat("      \"screenshot_name\": \"%s\"\n", fields[15]);
-      json += "    }";
-      if(i < count - 1) json += ",";
-      json += "\n";
+      if(n < 15)
+      {
+         Print("ERROR: Malformed queue row #", i, ". Queue retained to prevent event loss.");
+         return "";
+      }
+
+      if(added > 0) json += ",";
+
+      json += "{";
+      json += "\"idempotency_key\":\"" + JsonEscape(f[0]) + "\",";
+      json += "\"event_type\":\"" + JsonEscape(f[1]) + "\",";
+      json += "\"position_ticket\":\"" + JsonEscape(f[2]) + "\",";
+      json += "\"order_ticket\":\"" + JsonEscape(f[3]) + "\",";
+      json += "\"deal_ticket\":\"" + JsonEscape(f[4]) + "\",";
+      json += "\"symbol\":\"" + JsonEscape(f[5]) + "\",";
+      json += "\"direction\":\"" + JsonEscape(f[6]) + "\",";
+      json += "\"volume\":" + f[7] + ",";
+      json += "\"price\":" + f[8] + ",";
+      json += "\"stop_loss\":" + f[9] + ",";
+      json += "\"take_profit\":" + f[10] + ",";
+      json += "\"profit\":" + f[11] + ",";
+      json += "\"commission\":" + f[12] + ",";
+      json += "\"swap\":" + f[13] + ",";
+      json += "\"timestamp\":" + f[14];
+
+      if(n > 15 && StringLen(f[15]) > 0)
+         json += ",\"screenshot_name\":\"" + JsonEscape(f[15]) + "\"";
+
+      json += "}";
+      added++;
    }
 
-   json += "  ]\n";
-   json += "}";
+   if(added == 0) return "";
+
+   json += "]}";
    return json;
 }
 
 //+------------------------------------------------------------------+
-//| Rewrite Queue File Discarding Dispatched Events                  |
+//| Send HTTP POST request                                           |
 //+------------------------------------------------------------------+
-void RewriteQueueFile(const string &lines[], int removedCount, int totalCount)
+bool SendHttpRequest(string jsonBody)
 {
-   int fileHandle = FileOpen(QUEUE_FILENAME, FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_COMMON);
-   if(fileHandle == INVALID_HANDLE) return;
+   if(!g_isConfigured) return false;
+   if(StringLen(jsonBody) < 2) return false;
 
-   for(int i = removedCount; i < totalCount; i++)
+   char postData[];
+   char resultData[];
+   string resultHeaders;
+
+   string headers =
+      "Content-Type: application/json; charset=utf-8\r\n"
+      "Authorization: Bearer " + InpIngestToken + "\r\n";
+
+   int converted = StringToCharArray(jsonBody, postData, 0, WHOLE_ARRAY, CP_UTF8);
+
+   if(converted <= 1) return false;
+
+   ArrayResize(postData, converted - 1);
+
+   ResetLastError();
+
+   int res = WebRequest(
+      "POST",
+      API_ENDPOINT,
+      headers,
+      HTTP_TIMEOUT_MS,
+      postData,
+      resultData,
+      resultHeaders
+   );
+
+   if(res == -1)
    {
-      FileWriteString(fileHandle, lines[i] + "\r\n");
+      int err = GetLastError();
+
+      if(err == 4060)
+         Print("CRITICAL: WebRequest is blocked by MT5. Add the TradeJournal server origin to the MT5 Expert Advisors allow-list, then restart the EA.");
+      else
+         Print("WebRequest failed. Error: ", err);
+
+      return false;
    }
-   FileClose(fileHandle);
+
+   string responseText = CharArrayToString(resultData, 0, ArraySize(resultData), CP_UTF8);
+
+   if(res >= 200 && res < 300)
+   {
+      if(StringFind(responseText, "\"success\":true") >= 0 ||
+         StringFind(responseText, "\"success\": true") >= 0)
+         return true;
+
+      Print("Server returned HTTP ", res, " but did not confirm success. Queue retained.");
+      return false;
+   }
+
+   if(StringLen(responseText) > 400)
+      responseText = StringSubstr(responseText, 0, 400);
+
+   Print("Server returned HTTP ", res, ". Response preview: ", responseText);
+
+   return false;
 }
+
 //+------------------------------------------------------------------+
+//| Simple Base64 encoder                                            |
+//+------------------------------------------------------------------+
+string Base64Encode(const uchar &data[])
+{
+   const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+   string out = "";
+   int len = ArraySize(data);
+
+   for(int i = 0; i < len; i += 3)
+   {
+      int b1 = (int)data[i];
+
+      bool hasB2 = (i + 1 < len);
+      bool hasB3 = (i + 2 < len);
+
+      int b2 = hasB2 ? (int)data[i + 1] : 0;
+      int b3 = hasB3 ? (int)data[i + 2] : 0;
+
+      int e1 = (b1 >> 2) & 63;
+      int e2 = ((b1 & 3) << 4) | ((b2 >> 4) & 15);
+      int e3 = ((b2 & 15) << 2) | ((b3 >> 6) & 3);
+      int e4 = b3 & 63;
+
+      out += StringSubstr(alphabet, e1, 1);
+      out += StringSubstr(alphabet, e2, 1);
+      out += hasB2 ? StringSubstr(alphabet, e3, 1) : "=";
+      out += hasB3 ? StringSubstr(alphabet, e4, 1) : "=";
+   }
+
+   return out;
+}
+
+// Escape strings before embedding them in JSON.
+string JsonEscape(string value)
+{
+   StringReplace(value, "\\", "\\\\");
+   StringReplace(value, "\"", "\\\"");
+   StringReplace(value, "\r", "\\r");
+   StringReplace(value, "\n", "\\n");
+   StringReplace(value, "\t", "\\t");
+
+   return value;
+}

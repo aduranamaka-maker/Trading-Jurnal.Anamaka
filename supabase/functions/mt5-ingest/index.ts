@@ -1,5 +1,6 @@
-// Follow this setup guide to integrate the Deno Edge Runtime with Supabase:
-// https://supabase.com/docs/guides/functions
+// TradeJournal MetaTrader 5 Edge Ingestion Function
+// Follows Supabase Edge Runtime & Deno specifications
+// Endpoints: https://<project-ref>.supabase.co/functions/v1/mt5-ingest
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
@@ -12,9 +13,9 @@ const corsHeaders = {
 interface MT5EventPayload {
   idempotency_key: string;
   event_type: "ORDER_OPEN" | "POSITION_FILLED" | "SL_MODIFIED" | "TP_MODIFIED" | "PARTIAL_CLOSE" | "POSITION_CLOSED";
-  position_ticket: string;
-  order_ticket?: string;
-  deal_ticket?: string;
+  position_ticket: string | number;
+  order_ticket?: string | number;
+  deal_ticket?: string | number;
   symbol: string;
   direction: "LONG" | "SHORT";
   volume: number;
@@ -107,14 +108,14 @@ serve(async (req) => {
 
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-  // Look up active token
+  // Look up active token using verified column `revoked_at` (is_active does not exist in schema)
   const { data: tokenRecord, error: tokenErr } = await supabase
     .from("mt5_ingest_tokens")
-    .select("id, user_id, connection_id, is_active, expires_at")
+    .select("id, user_id, connection_id, revoked_at, expires_at")
     .eq("token_hash", tokenHash)
     .single();
 
-  if (tokenErr || !tokenRecord || !tokenRecord.is_active) {
+  if (tokenErr || !tokenRecord || tokenRecord.revoked_at !== null) {
     return new Response(
       JSON.stringify({ error: "Unauthorized. Token revoked, inactive, or not found." }),
       { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -203,6 +204,8 @@ serve(async (req) => {
     }
 
     // Validate OHLC mathematical consistency for every candle
+    // Note: mt5_candle_bars columns: user_id, symbol, timeframe, bar_time, open, high, low, close, volume
+    // Unique constraint: (user_id, symbol, timeframe, bar_time)
     const validRows = [];
     let minTime = Infinity;
     let maxTime = -Infinity;
@@ -218,7 +221,6 @@ serve(async (req) => {
       if (bar.time > maxTime) maxTime = bar.time;
 
       validRows.push({
-        connection_id: connectionId,
         user_id: userId,
         symbol: payload.symbol.toUpperCase().trim(),
         timeframe: payload.timeframe,
@@ -227,7 +229,7 @@ serve(async (req) => {
         high: bar.high,
         low: bar.low,
         close: bar.close,
-        tick_volume: bar.volume || 0,
+        volume: bar.volume || 0,
       });
     }
 
@@ -235,7 +237,7 @@ serve(async (req) => {
       // Upsert candle bars into database
       const { error: upsertErr } = await supabase
         .from("mt5_candle_bars")
-        .upsert(validRows, { onConflict: "connection_id, symbol, timeframe, bar_time" });
+        .upsert(validRows, { onConflict: "user_id, symbol, timeframe, bar_time" });
 
       if (upsertErr) {
         return new Response(
@@ -244,23 +246,39 @@ serve(async (req) => {
         );
       }
 
-      // Update dataset metadata
+      // Update mt5_candle_datasets metadata (columns: user_id, symbol, timeframe, position_ticket, start_time, end_time, bar_count)
       if (minTime !== Infinity && maxTime !== -Infinity) {
-        await supabase
+        const { data: existingDs } = await supabase
           .from("mt5_candle_datasets")
-          .upsert(
-            {
-              connection_id: connectionId,
-              user_id: userId,
-              symbol: payload.symbol.toUpperCase().trim(),
-              timeframe: payload.timeframe,
+          .select("id")
+          .eq("user_id", userId)
+          .eq("symbol", payload.symbol.toUpperCase().trim())
+          .eq("timeframe", payload.timeframe)
+          .maybeSingle();
+
+        if (existingDs) {
+          await supabase
+            .from("mt5_candle_datasets")
+            .update({
               start_time: new Date(minTime * 1000).toISOString(),
               end_time: new Date(maxTime * 1000).toISOString(),
               bar_count: validRows.length,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "connection_id, symbol, timeframe" }
-          );
+              position_ticket: payload.position_ticket ? Number(payload.position_ticket) : null,
+            })
+            .eq("id", existingDs.id);
+        } else {
+          await supabase
+            .from("mt5_candle_datasets")
+            .insert({
+              user_id: userId,
+              symbol: payload.symbol.toUpperCase().trim(),
+              timeframe: payload.timeframe,
+              position_ticket: payload.position_ticket ? Number(payload.position_ticket) : null,
+              start_time: new Date(minTime * 1000).toISOString(),
+              end_time: new Date(maxTime * 1000).toISOString(),
+              bar_count: validRows.length,
+            });
+        }
       }
     }
 
@@ -301,7 +319,7 @@ serve(async (req) => {
       );
     }
 
-    // Find corresponding trade
+    // Find corresponding trade by mt5_ticket
     const positionTicket = String(payload.position_ticket);
     const { data: matchedTrades } = await supabase
       .from("trades")
@@ -421,38 +439,69 @@ serve(async (req) => {
       ? new Date(ev.timestamp * 1000).toISOString()
       : new Date(ev.timestamp).toISOString();
 
-    // Reconcile: Find if there is an active trade for this position ticket
     const positionTicket = String(ev.position_ticket);
-    const { data: matchedTrades } = await supabase
+
+    // Reconcile: Match trade precisely by user_id, account_id, and mt5_ticket
+    const { data: matchedTrade } = await supabase
       .from("trades")
       .select("*")
       .eq("user_id", userId)
       .eq("account_id", accountId)
-      .order("created_at", { ascending: false })
-      .limit(1);
+      .eq("mt5_ticket", positionTicket)
+      .maybeSingle();
 
-    let tradeId: string;
+    let tradeId: string = matchedTrade ? matchedTrade.id : "";
 
-    if (matchedTrades && matchedTrades.length > 0 && ev.event_type === "POSITION_CLOSED") {
-      const existingTrade = matchedTrades[0];
-      tradeId = existingTrade.id;
-
-      await supabase
-        .from("trades")
-        .update({
-          status: "closed",
-          closed_at: eventDate,
-          exit_price: ev.price,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", tradeId);
+    if (matchedTrade) {
+      if (ev.event_type === "POSITION_CLOSED") {
+        await supabase
+          .from("trades")
+          .update({
+            status: "closed",
+            closed_at: eventDate,
+            exit_price: ev.price,
+            gross_pnl_usd: (Number(matchedTrade.gross_pnl_usd) || 0) + (Number(ev.profit) || 0),
+            fees_usd: (Number(matchedTrade.fees_usd) || 0) + (Number(ev.commission) || 0),
+            swap_usd: (Number(matchedTrade.swap_usd) || 0) + (Number(ev.swap) || 0),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", tradeId);
+      } else if (ev.event_type === "PARTIAL_CLOSE") {
+        const remainingQuantity = Math.max(0.01, (Number(matchedTrade.quantity) || 1.0) - (Number(ev.volume) || 0));
+        await supabase
+          .from("trades")
+          .update({
+            quantity: remainingQuantity,
+            gross_pnl_usd: (Number(matchedTrade.gross_pnl_usd) || 0) + (Number(ev.profit) || 0),
+            fees_usd: (Number(matchedTrade.fees_usd) || 0) + (Number(ev.commission) || 0),
+            swap_usd: (Number(matchedTrade.swap_usd) || 0) + (Number(ev.swap) || 0),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", tradeId);
+      } else if (ev.event_type === "SL_MODIFIED") {
+        await supabase
+          .from("trades")
+          .update({
+            stop_loss: ev.stop_loss || null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", tradeId);
+      } else if (ev.event_type === "TP_MODIFIED") {
+        await supabase
+          .from("trades")
+          .update({
+            take_profit: ev.take_profit || null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", tradeId);
+      }
     } else {
       // New trade opening or standalone position
       const dbDirection = (ev.direction || "long").toLowerCase() === "short" ? "short" : "long";
       const dbStatus = ev.event_type === "POSITION_CLOSED" ? "closed" : "open";
 
-      // CRITICAL: Exclude net_pnl_usd (calculated column in PostgreSQL)
-      const { data: newTrade } = await supabase
+      // CRITICAL: Exclude net_pnl_usd (calculated generated column in PostgreSQL)
+      const { data: newTrade, error: insertTradeErr } = await supabase
         .from("trades")
         .insert({
           user_id: userId,
@@ -467,13 +516,20 @@ serve(async (req) => {
           quantity: ev.volume || 1.0,
           stop_loss: ev.stop_loss || null,
           take_profit: ev.take_profit || null,
+          gross_pnl_usd: ev.profit !== undefined ? Number(ev.profit) : 0,
+          fees_usd: ev.commission !== undefined ? Number(ev.commission) : 0,
+          swap_usd: ev.swap !== undefined ? Number(ev.swap) : 0,
           setup: "MT5 EA Sync",
-          notes: `Ticket #${positionTicket}`,
+          notes: `MT5 Deal #${ev.deal_ticket || ""} Order #${ev.order_ticket || ""}`,
+          mt5_ticket: positionTicket,
+          source: "MT5",
         })
         .select("id")
         .single();
 
-      tradeId = newTrade?.id || "";
+      if (!insertTradeErr && newTrade) {
+        tradeId = newTrade.id;
+      }
     }
 
     // Insert trade event record

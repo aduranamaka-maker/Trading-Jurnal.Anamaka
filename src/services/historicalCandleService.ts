@@ -77,7 +77,7 @@ class HistoricalCandleService {
 
         const { data, error } = await supabase
           .from('mt5_candle_bars')
-          .select('bar_time, open, high, low, close, tick_volume')
+          .select('bar_time, open, high, low, close, volume')
           .eq('user_id', userId)
           .eq('symbol', trade.symbol.toUpperCase().trim())
           .eq('timeframe', timeframe)
@@ -92,7 +92,7 @@ class HistoricalCandleService {
             high: Number(d.high),
             low: Number(d.low),
             close: Number(d.close),
-            volume: Number(d.tick_volume) || 0,
+            volume: Number(d.volume) || 0,
             isClosed: true,
           }));
 

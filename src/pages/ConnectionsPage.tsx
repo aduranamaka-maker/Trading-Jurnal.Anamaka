@@ -94,13 +94,23 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       try {
         const repo = new SupabaseTradeRepository(supabase);
         const connection = await repo.createMt5Connection(newAccountLabel, newBrokerServer);
-        // Generate initial ingest token (SHA-256 hashed on server)
-        const { plaintextToken } = await repo.generateMt5Token(connection.id, `${newAccountLabel} EA Token`);
-        setRevealedToken(plaintextToken);
-        setIsAddConnectionOpen(false);
-        setNewAccountLabel('');
-        setNewBrokerServer('');
-        await loadConnections(currentUser.id);
+        try {
+          // Generate initial ingest token (SHA-256 hashed on server)
+          const { plaintextToken } = await repo.generateMt5Token(connection.id, `${newAccountLabel} EA Token`);
+          setRevealedToken(plaintextToken);
+          setIsAddConnectionOpen(false);
+          setNewAccountLabel('');
+          setNewBrokerServer('');
+          await loadConnections(currentUser.id);
+        } catch (tokenErr: any) {
+          // Safely rollback orphaned connection
+          try {
+            await repo.deleteMt5Connection(connection.id);
+          } catch {
+            // ignore rollback error
+          }
+          throw new Error(`خطا در صدور توکن اتصال: ${tokenErr?.message || 'نامشخص'}. اتصال بازنشانی شد.`);
+        }
       } catch (err: any) {
         setCreateError(err?.message || 'Failed to create connection');
       }
@@ -220,7 +230,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               <span>{t('connections.downloadEa')}</span>
             </a>
             <span className="text-[11px] font-mono text-slate-400">
-              Source file: <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.00 · ~23 KB)
+              Source file: <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.30 · ~25 KB)
             </span>
           </div>
         </div>

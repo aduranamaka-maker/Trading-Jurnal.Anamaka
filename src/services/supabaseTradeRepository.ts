@@ -1,5 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, AccountType } from '../types';
+import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, AccountType, TradeSource } from '../types';
 import { ITradeRepository } from './tradeRepository';
 import { SEED_USER_SETTINGS } from './seedData';
 
@@ -339,7 +339,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
         swap: 0,
         grossPnl: netPnl,
         netPnl,
-        source: 'MANUAL',
+        mt5Ticket: t.mt5_ticket ? String(t.mt5_ticket) : undefined,
+        source: (t.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
         events,
         screenshots: [],
         review,
@@ -379,6 +380,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       closed_at: dbStatus === 'closed' ? (data.exitTime || new Date().toISOString()) : null,
       setup: data.review?.strategy || '',
       notes: data.review?.entryRationale || data.review?.followUpNotes || '',
+      mt5_ticket: (data as any).mt5Ticket || null,
+      source: data.source === 'MT5_EA' ? 'MT5' : 'MANUAL',
     };
 
     const { data: insertedTrade, error: tradeErr } = await this.client
@@ -417,7 +420,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       swap: 0,
       grossPnl: netPnl,
       netPnl,
-      source: 'MANUAL',
+      mt5Ticket: insertedTrade.mt5_ticket ? String(insertedTrade.mt5_ticket) : undefined,
+      source: insertedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL',
       events: [],
       screenshots: [],
       review: {
@@ -778,7 +782,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
         token_hash: tokenHash,
         token_prefix: tokenPrefix,
         name: name || 'MT5 EA Token',
-        is_active: true,
+        revoked_at: null,
       });
 
     if (error) {
@@ -790,6 +794,14 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
   async deleteMt5Connection(id: string): Promise<boolean> {
     const userId = await this.getUserId();
+
+    // Mark any tokens associated with this connection as revoked first
+    await this.client
+      .from('mt5_ingest_tokens')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('connection_id', id)
+      .eq('user_id', userId);
+
     const { error } = await this.client
       .from('mt5_connections')
       .delete()
