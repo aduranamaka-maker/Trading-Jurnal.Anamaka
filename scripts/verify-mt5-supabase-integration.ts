@@ -27,15 +27,15 @@ async function runVerification() {
     const publicContent = fs.readFileSync(publicMq5Path, 'utf8');
     const mt5Content = fs.readFileSync(mt5Mq5Path, 'utf8');
 
-    const hasV330 = publicContent.includes('Version 3.30 (Endpoint Embedded)');
+    const hasV340 = publicContent.includes('Version 3.40 (Durable Queue and Event Contract Fixes)');
     const hasEndpoint = publicContent.includes('https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest');
     const hasTokenOnly = publicContent.includes('InpIngestToken');
 
-    if (hasV330 && hasEndpoint && hasTokenOnly && publicContent === mt5Content) {
-      console.log('  PASS: TradeJournalConnector.mq5 v3.30 is identical in /public and /mt5');
+    if (hasV340 && hasEndpoint && hasTokenOnly && publicContent === mt5Content) {
+      console.log('  PASS: TradeJournalConnector.mq5 v3.40 is identical in /public and /mt5');
       console.log('  PASS: Endpoint embedded (no URL/Key prompt needed for MT5 users)');
     } else {
-      console.error('FAIL: MT5 Connector content mismatch or missing v3.30 headers');
+      console.error('FAIL: MT5 Connector content mismatch or missing v3.40 headers');
       allPassed = false;
     }
   }

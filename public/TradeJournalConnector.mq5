@@ -1,13 +1,13 @@
 //+------------------------------------------------------------------+
 //|                                       TradeJournalConnector.mq5  |
 //|                   TradeJournal - Professional Trading Analytics  |
-//|                         Version 3.30 (Endpoint Embedded)         |
+//|                         Version 3.40 (Durable Queue and Event Contract Fixes)         |
 //+------------------------------------------------------------------+
 #property copyright "TradeJournal Platform"
 #property link      "https://tradejournal.io"
-#property version   "3.30"
+#property version   "3.40"
 #property description "Sends trade events, SL/TP changes, close data and chart screenshots to TradeJournal via Supabase."
-#property description "Uses secure per-user Ingest Token. Offline queue supported."
+#property description "Uses per-user Ingest Token. Durable per-account event and screenshot queues."
 #property strict
 
 //--- INPUTS
@@ -30,7 +30,8 @@ input int      InpScreenshotHeight   = 720;    // Screenshot height
 
 //--- CONSTANTS
 #define API_ENDPOINT "https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest"
-#define QUEUE_FILENAME "TradeJournal_EventQueue.txt"
+#define QUEUE_PREFIX "TradeJournal_EventQueue_"
+#define SCREENSHOT_QUEUE_PREFIX "TradeJournal_ScreenshotQueue_"
 #define HTTP_TIMEOUT_MS 20000
 #define MAX_SCREENSHOT_BYTES (5 * 1024 * 1024)
 
@@ -63,6 +64,9 @@ long     g_cachedPositionTickets[];
 double   g_cachedSL[];
 double   g_cachedTP[];
 bool     g_processingQueue = false;
+bool     g_processingScreenshots = false;
+string   g_queueFilename = "";
+string   g_screenshotQueueFilename = "";
 
 //+------------------------------------------------------------------+
 //| Expert initialization                                            |
@@ -73,7 +77,9 @@ int OnInit()
    g_brokerServer  = AccountInfoString(ACCOUNT_SERVER);
 
    Print("==========================================================");
-   Print("TradeJournalConnector v3.30 starting...");
+   Print("TradeJournalConnector v3.40 starting...");
+   g_queueFilename = QUEUE_PREFIX + IntegerToString(g_accountNumber) + ".txt";
+   g_screenshotQueueFilename = SCREENSHOT_QUEUE_PREFIX + IntegerToString(g_accountNumber) + ".txt";
    Print("Account: ", g_accountNumber, " | Server: ", g_brokerServer);
 
    if(StringLen(InpIngestToken) < 20)
@@ -88,7 +94,8 @@ int OnInit()
       Print("Configuration OK. Cloud sync is active. Only the personal connection token is required in EA inputs.");
    }
 
-   Print("Queue file: MQL5\\Files\\", QUEUE_FILENAME);
+   Print("Queue file: MQL5\\Files\\", g_queueFilename);
+   Print("Screenshot queue: MQL5\\Files\\", g_screenshotQueueFilename);
    Print("If WebRequest is blocked, one-time MT5 allow-list setup is required; see the installation guide.");
    Print("The server endpoint is built into this EA; do not enter a Supabase URL or Supabase API key in EA inputs.");
    Print("==========================================================");
@@ -96,9 +103,15 @@ int OnInit()
    int retrySeconds = InpRetryIntervalSec;
    if(retrySeconds < 5) retrySeconds = 5;
 
+   if(InpMaxBatchSize < 1 || InpMaxBatchSize > 100)
+      Print("WARNING: InpMaxBatchSize is outside recommended range 1..100; runtime will clamp it.");
+   if(InpScreenshotWidth < 320 || InpScreenshotHeight < 200)
+      Print("WARNING: Screenshot dimensions are unusually small.");
+
    InitializePositionCache();
    EventSetTimer(retrySeconds);
    ProcessDurableQueue();
+   if(IsEventQueueEmpty()) ProcessPendingScreenshots();
 
    return(INIT_SUCCEEDED);
 }
@@ -118,7 +131,10 @@ void OnDeinit(const int reason)
 void OnTimer()
 {
    if(g_isConfigured)
+   {
       ProcessDurableQueue();
+      if(IsEventQueueEmpty()) ProcessPendingScreenshots();
+   }
 }
 
 //+------------------------------------------------------------------+
@@ -169,7 +185,7 @@ void HandleDealAdd(const ulong dealTicket)
    ev.commission     = comm;
    ev.swap           = swap;
    ev.eventTime      = time;
-   ev.idempotencyKey = StringFormat("deal_%d_%I64d_%d", g_accountNumber, dealTicket, (long)time);
+   ev.idempotencyKey = StringFormat("deal_%I64d_%I64d_%I64d", g_accountNumber, (long)dealTicket, (long)time);
 
    bool isExit = (dealEntry == DEAL_ENTRY_OUT || dealEntry == DEAL_ENTRY_OUT_BY);
 
@@ -187,9 +203,6 @@ void HandleDealAdd(const ulong dealTicket)
    if(dealEntry == DEAL_ENTRY_IN)
    {
       ev.eventType = "POSITION_FILLED";
-
-      if(InpCaptureScreenshots)
-         ev.screenshotName = CaptureAndUploadChartScreenshot("ENTRY", posId, sym);
 
       if(InpSyncHistoryBars)
          SyncTradeHistoricalCandles(sym, time, posId);
@@ -215,9 +228,6 @@ void HandleDealAdd(const ulong dealTicket)
       {
          ev.eventType = "POSITION_CLOSED";
 
-         if(InpCaptureScreenshots)
-            ev.screenshotName = CaptureAndUploadChartScreenshot("EXIT", posId, sym);
-
          if(InpSyncHistoryBars)
             SyncTradeHistoricalCandles(sym, time, posId);
 
@@ -227,8 +237,22 @@ void HandleDealAdd(const ulong dealTicket)
    }
    else return;
 
-   AppendEventToQueue(ev);
+   // Capture locally now, but do not enqueue the upload task until the trade event
+   // has been durably written. Upload processing waits until the event queue drains.
+   string screenshotTag = "";
+   string screenshotFile = "";
+   if(InpCaptureScreenshots && ev.eventType == "POSITION_FILLED") screenshotTag = "ENTRY";
+   if(InpCaptureScreenshots && ev.eventType == "POSITION_CLOSED") screenshotTag = "EXIT";
+   if(screenshotTag != "") screenshotFile = CaptureChartScreenshotToFile(screenshotTag, posId, sym);
+
+   if(!AppendEventToQueue(ev))
+   {
+      Print("CRITICAL: trade event could not be persisted; screenshot upload was not queued.");
+      return;
+   }
    ProcessDurableQueue();
+   if(screenshotFile != "") QueueScreenshotTask(screenshotTag, posId, sym, screenshotFile);
+   if(IsEventQueueEmpty()) ProcessPendingScreenshots();
 }
 
 // Seed the SL/TP cache for positions already open at EA startup.
@@ -296,58 +320,155 @@ void HandlePositionOrOrderChange(const MqlTradeTransaction &trans)
 
    if(!slChanged && !tpChanged) return;
 
+   // Update cache first so duplicate transaction notifications do not enqueue duplicates.
    g_cachedSL[idx] = sl;
    g_cachedTP[idx] = tp;
 
-   TradeJournalEvent ev;
-   ZeroMemory(ev);
+   double volume = PositionGetDouble(POSITION_VOLUME);
+   double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
+   string direction = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? "LONG" : "SHORT";
+   datetime eventTime = TimeCurrent();
+   long tick = (long)GetTickCount();
+   double point = MathMax(SymbolInfoDouble(sym, SYMBOL_POINT), 0.00000001);
 
-   ev.eventType      = slChanged ? "SL_MODIFIED" : "TP_MODIFIED";
-   ev.positionTicket = posId;
-   ev.symbol         = sym;
-   ev.stopLoss       = sl;
-   ev.takeProfit     = tp;
-   ev.eventTime      = TimeCurrent();
-   ev.idempotencyKey = StringFormat("sltp_%I64d_%I64d_%I64d_%I64d",
-                                    g_accountNumber, posId,
-                                    (long)TimeCurrent(), (long)GetTickCount());
+   if(slChanged)
+   {
+      TradeJournalEvent slEv;
+      ZeroMemory(slEv);
+      slEv.eventType = "SL_MODIFIED";
+      slEv.positionTicket = posId;
+      slEv.symbol = sym;
+      slEv.direction = direction;
+      slEv.volume = volume;
+      slEv.price = openPrice; // Endpoint requires a finite price for every event.
+      slEv.stopLoss = sl;
+      slEv.takeProfit = tp;
+      slEv.eventTime = eventTime;
+      slEv.idempotencyKey = StringFormat("sltp_sl_%I64d_%I64d_%I64d_%I64d_%I64d",
+         g_accountNumber, posId, (long)eventTime, tick, (long)MathRound(sl / point));
+      if(AppendEventToQueue(slEv) && InpVerboseLogging)
+         Print("SL_MODIFIED | Pos #", posId, " | SL: ", sl, " | TP: ", tp);
+   }
 
-   AppendEventToQueue(ev);
+   if(tpChanged)
+   {
+      TradeJournalEvent tpEv;
+      ZeroMemory(tpEv);
+      tpEv.eventType = "TP_MODIFIED";
+      tpEv.positionTicket = posId;
+      tpEv.symbol = sym;
+      tpEv.direction = direction;
+      tpEv.volume = volume;
+      tpEv.price = openPrice; // Endpoint requires a finite price for every event.
+      tpEv.stopLoss = sl;
+      tpEv.takeProfit = tp;
+      tpEv.eventTime = eventTime;
+      tpEv.idempotencyKey = StringFormat("sltp_tp_%I64d_%I64d_%I64d_%I64d_%I64d",
+         g_accountNumber, posId, (long)eventTime, tick, (long)MathRound(tp / point));
+      if(AppendEventToQueue(tpEv) && InpVerboseLogging)
+         Print("TP_MODIFIED | Pos #", posId, " | SL: ", sl, " | TP: ", tp);
+   }
    ProcessDurableQueue();
-
-   if(InpVerboseLogging)
-      Print(ev.eventType, " | Pos #", posId, " | SL: ", sl, " | TP: ", tp);
 }
 
 //+------------------------------------------------------------------+
 //| Capture chart screenshot and upload                              |
 //+------------------------------------------------------------------+
-string CaptureAndUploadChartScreenshot(string tag, long positionId, string symbol)
+string CaptureChartScreenshotToFile(string tag, long positionId, string symbol)
 {
    string safeSymbol = symbol;
-
    StringReplace(safeSymbol, "/", "_");
    StringReplace(safeSymbol, "\\", "_");
+   StringReplace(safeSymbol, "|", "_");
 
-   string filename = StringFormat("TJ_%s_%s_%I64d_%d.png",
-                                  safeSymbol, tag, positionId, (long)TimeCurrent());
-
+   string filename = StringFormat("TJ_%I64d_%s_%s_%I64d_%I64d.png",
+                                  g_accountNumber, safeSymbol, tag, positionId,
+                                  (long)TimeCurrent(), (long)GetTickCount());
    if(!ChartScreenShot(0, filename, InpScreenshotWidth, InpScreenshotHeight, ALIGN_RIGHT))
    {
-      if(InpVerboseLogging) Print("Screenshot failed for ", filename);
+      if(InpVerboseLogging) Print("Screenshot failed for ", filename, "; error=", GetLastError());
       return "";
    }
-
-   if(InpVerboseLogging) Print("Screenshot saved: ", filename);
-
-   if(!UploadScreenshotFile(filename, tag, positionId, symbol))
-   {
-      if(InpVerboseLogging)
-         Print("Screenshot upload failed; filename will not be attached to event: ", filename);
-      return "";
-   }
-
+   if(InpVerboseLogging) Print("Screenshot queued locally: ", filename);
    return filename;
+}
+
+void QueueScreenshotTask(string tag, long positionId, string symbol, string filename)
+{
+   // Fields are sanitized to avoid the pipe delimiter corrupting the queue format.
+   StringReplace(symbol, "|", "_");
+   StringReplace(filename, "|", "_");
+   int h = FileOpen(g_screenshotQueueFilename, FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(h == INVALID_HANDLE)
+   {
+      Print("ERROR: Could not open screenshot queue; screenshot task not recorded. Error: ", GetLastError());
+      return;
+   }
+   FileSeek(h, 0, SEEK_END);
+   FileWriteString(h, tag + "|" + IntegerToString(positionId) + "|" + symbol + "|" + filename + "\n");
+   FileClose(h);
+}
+
+bool IsEventQueueEmpty()
+{
+   int h = FileOpen(g_queueFilename, FILE_READ|FILE_TXT|FILE_ANSI);
+   if(h == INVALID_HANDLE) return true;
+   bool empty = FileIsEnding(h);
+   if(!empty)
+   {
+      string first = FileReadString(h);
+      empty = (StringLen(first) == 0 && FileIsEnding(h));
+   }
+   FileClose(h);
+   return empty;
+}
+
+void ProcessPendingScreenshots()
+{
+   if(!g_isConfigured || g_processingScreenshots || !IsEventQueueEmpty()) return;
+   g_processingScreenshots = true;
+
+   int h = FileOpen(g_screenshotQueueFilename, FILE_READ|FILE_TXT|FILE_ANSI);
+   if(h == INVALID_HANDLE) { g_processingScreenshots = false; return; }
+   string lines[];
+   while(!FileIsEnding(h))
+   {
+      string line = FileReadString(h);
+      if(StringLen(line) > 5)
+      {
+         int n = ArraySize(lines); ArrayResize(lines, n+1); lines[n] = line;
+      }
+   }
+   FileClose(h);
+   if(ArraySize(lines) == 0) { g_processingScreenshots = false; return; }
+
+   string remaining[];
+   bool failedSeen = false;
+   for(int i=0; i<ArraySize(lines); i++)
+   {
+      string f[]; int n = StringSplit(lines[i], '|', f);
+      if(n < 4) { Print("Malformed screenshot queue row retained."); int k=ArraySize(remaining); ArrayResize(remaining,k+1); remaining[k]=lines[i]; failedSeen=true; continue; }
+      // Once one upload fails, retain it and later tasks in order to avoid repeated reordering.
+      if(failedSeen) { int k=ArraySize(remaining); ArrayResize(remaining,k+1); remaining[k]=lines[i]; continue; }
+      if(!UploadScreenshotFile(f[3], f[0], (long)StringToInteger(f[1]), f[2]))
+      {
+         int k=ArraySize(remaining); ArrayResize(remaining,k+1); remaining[k]=lines[i]; failedSeen=true;
+      }
+      else if(InpVerboseLogging) Print("Screenshot uploaded: ", f[3]);
+   }
+
+   if(ArraySize(remaining) == 0) FileDelete(g_screenshotQueueFilename);
+   else
+   {
+      int wh = FileOpen(g_screenshotQueueFilename, FILE_WRITE|FILE_TXT|FILE_ANSI);
+      if(wh != INVALID_HANDLE)
+      {
+         for(int j=0; j<ArraySize(remaining); j++) FileWriteString(wh, remaining[j] + "\n");
+         FileClose(wh);
+      }
+      else Print("ERROR: Could not rewrite screenshot queue; original queue may require recovery.");
+   }
+   g_processingScreenshots = false;
 }
 
 //+------------------------------------------------------------------+
@@ -471,7 +592,7 @@ void SyncTradeHistoricalCandles(string symbol, datetime tradeTime, long position
 //+------------------------------------------------------------------+
 //| Append event to durable local queue                              |
 //+------------------------------------------------------------------+
-void AppendEventToQueue(const TradeJournalEvent &ev)
+bool AppendEventToQueue(const TradeJournalEvent &ev)
 {
    string line = StringFormat(
       "%s|%s|%I64d|%I64d|%I64d|%s|%s|%.4f|%.5f|%.5f|%.5f|%.2f|%.2f|%.2f|%d|%s",
@@ -483,12 +604,23 @@ void AppendEventToQueue(const TradeJournalEvent &ev)
       (long)ev.eventTime, ev.screenshotName
    );
 
-   int h = FileOpen(QUEUE_FILENAME, FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI);
-   if(h == INVALID_HANDLE) return;
+   int h = FileOpen(g_queueFilename, FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(h == INVALID_HANDLE)
+   {
+      Print("CRITICAL: Cannot open event queue; event was not persisted. Error: ", GetLastError());
+      return false;
+   }
 
    FileSeek(h, 0, SEEK_END);
-   FileWriteString(h, line + "\n");
+   uint written = FileWriteString(h, line + "\n");
+   FileFlush(h);
    FileClose(h);
+   if(written == 0)
+   {
+      Print("CRITICAL: Failed writing event queue row; event may not be persisted.");
+      return false;
+   }
+   return true;
 }
 
 //+------------------------------------------------------------------+
@@ -500,7 +632,7 @@ void ProcessDurableQueue()
 
    g_processingQueue = true;
 
-   int h = FileOpen(QUEUE_FILENAME, FILE_READ|FILE_TXT|FILE_ANSI);
+   int h = FileOpen(g_queueFilename, FILE_READ|FILE_TXT|FILE_ANSI);
 
    if(h == INVALID_HANDLE)
    {
@@ -559,7 +691,7 @@ void ProcessDurableQueue()
    {
       if(total > count)
       {
-         int h2 = FileOpen(QUEUE_FILENAME, FILE_WRITE|FILE_TXT|FILE_ANSI);
+         int h2 = FileOpen(g_queueFilename, FILE_WRITE|FILE_TXT|FILE_ANSI);
 
          if(h2 != INVALID_HANDLE)
          {
@@ -575,7 +707,7 @@ void ProcessDurableQueue()
       }
       else
       {
-         FileDelete(QUEUE_FILENAME);
+         FileDelete(g_queueFilename);
       }
 
       if(InpVerboseLogging)

@@ -230,7 +230,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               <span>{t('connections.downloadEa')}</span>
             </a>
             <span className="text-[11px] font-mono text-slate-400">
-              Source file: <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.30 · ~25 KB)
+              Source file: <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.40 · ~30 KB)
             </span>
           </div>
         </div>
