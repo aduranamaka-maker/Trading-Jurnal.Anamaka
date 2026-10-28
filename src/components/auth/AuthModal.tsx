@@ -34,7 +34,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const configState = getSupabaseConfigState();
       setErrorMsg(
         configState.detail ||
-        'Supabase is not configured yet. Configure VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local.'
+        'Supabase is not configured yet. Please check project credentials.'
       );
       return;
     }

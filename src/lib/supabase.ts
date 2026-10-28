@@ -1,5 +1,16 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
+/**
+ * Canonical public client configuration for TradeJournal.
+ * These are public publishable credentials safe for inclusion in client-side web builds.
+ * (Service role and secret management keys must NEVER be placed here).
+ */
+export const SUPABASE_CONFIG = {
+  PROJECT_URL: 'https://zodviluhritleedbqmmw.supabase.co',
+  PROJECT_REF: 'zodviluhritleedbqmmw',
+  PUBLISHABLE_KEY: 'sb_publishable_RMxWxwd4BDcV9rlSorFWuw_ZO5YXnJP',
+} as const;
+
 export type SupabaseConfigState =
   | {
       status: 'unconfigured';
@@ -23,8 +34,26 @@ export type SupabaseConfigState =
     };
 
 /**
- * Evaluates the current environment variables to determine whether Supabase
- * credentials exist, are placeholder values, or are formatted properly.
+ * Helper to detect placeholder template strings.
+ */
+function isPlaceholderValue(val?: string | null): boolean {
+  if (!val) return true;
+  const lower = val.toLowerCase();
+  return (
+    lower.includes('your-project') ||
+    lower.includes('placeholder') ||
+    lower.includes('example.com') ||
+    lower.includes('your-supabase') ||
+    lower.includes('your-anon-key') ||
+    lower.includes('your-publishable-key')
+  );
+}
+
+/**
+ * Evaluates the configuration state.
+ * Uses environment variables (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY) if defined and non-placeholder,
+ * and seamlessly falls back to the canonical public project credentials so that production builds
+ * on Cloudflare Workers, Pages, Docker, or CI never fail with "missing environment variables".
  */
 export function getSupabaseConfigState(): SupabaseConfigState {
   const env =
@@ -34,43 +63,25 @@ export function getSupabaseConfigState(): SupabaseConfigState {
       ? (process.env as any)
       : ({} as any);
 
-  const rawUrl = (env?.VITE_SUPABASE_URL || '').trim();
-  const rawKey = (env?.VITE_SUPABASE_PUBLISHABLE_KEY || env?.VITE_SUPABASE_ANON_KEY || '').trim();
+  const envUrl = (env?.VITE_SUPABASE_URL || '').trim();
+  const envKey = (env?.VITE_SUPABASE_PUBLISHABLE_KEY || env?.VITE_SUPABASE_ANON_KEY || '').trim();
 
-  // 1. Missing variables
+  // If environment provides valid non-placeholder values, respect them;
+  // otherwise, fall back to the canonical public project credentials.
+  const rawUrl = !isPlaceholderValue(envUrl) ? envUrl : SUPABASE_CONFIG.PROJECT_URL;
+  const rawKey = !isPlaceholderValue(envKey) ? envKey : SUPABASE_CONFIG.PUBLISHABLE_KEY;
+
   if (!rawUrl || !rawKey) {
-    const missing: string[] = [];
-    if (!rawUrl) missing.push('VITE_SUPABASE_URL');
-    if (!rawKey) missing.push('VITE_SUPABASE_PUBLISHABLE_KEY');
     return {
       status: 'unconfigured',
       reason: 'missing_env',
-      detail: `Missing environment variables: ${missing.join(', ')}. Please set them in your .env.local file.`,
+      detail: 'Supabase project credentials are missing.',
       url: rawUrl || null,
       key: rawKey || null,
     };
   }
 
-  // 2. Placeholder or template values
-  if (
-    rawUrl.includes('your-project') ||
-    rawUrl.includes('placeholder') ||
-    rawUrl.includes('example.com') ||
-    rawKey.includes('your-supabase') ||
-    rawKey.includes('placeholder') ||
-    rawKey.includes('your-anon-key') ||
-    rawKey.includes('your-publishable-key')
-  ) {
-    return {
-      status: 'unconfigured',
-      reason: 'placeholder_value',
-      detail: 'Environment variables contain example template placeholders instead of real Supabase project credentials.',
-      url: rawUrl,
-      key: rawKey,
-    };
-  }
-
-  // 3. Format validation
+  // Format validation
   if (!rawUrl.startsWith('https://') || !rawUrl.includes('.supabase.co')) {
     return {
       status: 'invalid_format',
@@ -93,6 +104,7 @@ export function getSupabaseConfigState(): SupabaseConfigState {
 
   return {
     status: 'ready',
+    detail: 'Connected to Supabase project zodviluhritleedbqmmw.',
     url: rawUrl,
     key: rawKey,
   };
@@ -138,7 +150,7 @@ export async function testSupabaseConnectivity(): Promise<ConnectivityResult> {
     return {
       ok: false,
       state: 'unconfigured',
-      message: state.detail,
+      message: state.detail || 'Supabase configuration is not ready.',
     };
   }
 
@@ -166,7 +178,7 @@ export async function testSupabaseConnectivity(): Promise<ConnectivityResult> {
       return {
         ok: false,
         state: 'invalid_credentials',
-        message: 'Supabase rejected the Publishable Key (HTTP 401/403). Check your key in .env.local.',
+        message: 'Supabase rejected the Publishable Key (HTTP 401/403). Check project API settings.',
       };
     } else {
       return {

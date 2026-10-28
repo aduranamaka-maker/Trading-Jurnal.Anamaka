@@ -347,7 +347,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  <span>Config Missing (.env.local)</span>
+                  <span>Configuration Error</span>
                 </span>
               )}
             </div>
