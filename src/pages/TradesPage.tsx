@@ -34,6 +34,7 @@ interface TradesPageProps {
   onOpenReplay: (trade: Trade) => void;
   selectedJournalId: string;
   onSelectJournal: (id: string) => void;
+  timeZone?: string;
 }
 
 type SortField = 'date' | 'pnl' | 'rMultiple' | 'symbol' | 'volume';
@@ -49,6 +50,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   onOpenReplay,
   selectedJournalId,
   onSelectJournal,
+  timeZone,
 }) => {
   const { t, language } = useTranslation();
 
@@ -177,6 +179,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
       return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US', {
         month: 'short',
         day: 'numeric',
+        timeZone: timeZone || undefined,
       });
     } catch {
       return isoString.slice(5, 10);
@@ -445,6 +448,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                             {new Date(tItem.entryTime).toLocaleTimeString([], {
                               hour: '2-digit',
                               minute: '2-digit',
+                              timeZone: timeZone || undefined,
                             })}
                           </span>
                         </div>
@@ -454,7 +458,13 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       <td className="p-3 text-slate-300 whitespace-nowrap">
                         <div>{formatPrice(tItem.entryPrice, tItem.symbol)}</div>
                         <div className="text-[10px] text-slate-500">
-                          {tItem.exitPrice ? formatPrice(tItem.exitPrice, tItem.symbol) : '—'}
+                          {tItem.status === 'OPEN' ? (
+                            <span className="text-cyan-400/80 italic font-sans">{t('trades.holdingOpenPlaceholder')}</span>
+                          ) : tItem.exitPrice ? (
+                            formatPrice(tItem.exitPrice, tItem.symbol)
+                          ) : (
+                            '—'
+                          )}
                         </div>
                       </td>
 
@@ -476,15 +486,25 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       {/* Net P&L */}
                       <td
                         className={`p-3 text-end font-bold tabular-nums whitespace-nowrap ${
-                          isPositive
+                          tItem.status === 'OPEN'
+                            ? 'text-cyan-400'
+                            : isPositive
                             ? 'text-emerald-400'
                             : isNegative
                             ? 'text-rose-400'
                             : 'text-slate-400'
                         }`}
                       >
-                        {isPositive ? '+' : ''}
-                        {formatCurrency(tItem.netPnl)}
+                        {tItem.status === 'OPEN' ? (
+                          <span className="text-[10px] font-sans font-medium px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                            {t('trades.holdingOpenPlaceholder')}
+                          </span>
+                        ) : (
+                          <>
+                            {isPositive ? '+' : ''}
+                            {formatCurrency(tItem.netPnl)}
+                          </>
+                        )}
                       </td>
 
                       {/* R-Multiple */}

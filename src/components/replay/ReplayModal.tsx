@@ -85,6 +85,14 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
       .getCandlesForTrade(trade, selectedTimeframe, userId)
       .then((res) => {
         if (!isMounted) return;
+        if (res.error === 'NO_LIVE_CANDLES' || res.dataset.bars.length === 0) {
+          setAllBars([]);
+          setDataSource(res.source);
+          setIsOffline(res.isOffline);
+          setFetchError('NO_LIVE_CANDLES');
+          setLoading(false);
+          return;
+        }
         setAllBars(res.dataset.bars);
         setDataSource(res.source);
         setIsOffline(res.isOffline);
@@ -191,8 +199,9 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
     }
 
     return () => {
-      if (playbackTimerRef.current) {
+      if (playbackTimerRef.current !== null) {
         clearInterval(playbackTimerRef.current);
+        playbackTimerRef.current = null;
       }
     };
   }, [isPlaying, playbackSpeed, maxAvailableSteps]);
@@ -301,6 +310,14 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
             <div className="flex flex-1 flex-col items-center justify-center space-y-3 font-mono text-xs text-slate-400">
               <div className="h-7 w-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
               <span>{t('replay.loadingHistoricalCandles')}</span>
+            </div>
+          ) : fetchError === 'NO_LIVE_CANDLES' || allBars.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3 font-sans">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-800/80 text-amber-400 border border-slate-700">
+                <AlertCircle className="h-6 w-6" />
+              </div>
+              <h3 className="text-sm font-semibold text-slate-200">{t('replay.noCandlesTitle')}</h3>
+              <p className="text-xs text-slate-400 max-w-md leading-relaxed">{t('replay.noCandlesDesc')}</p>
             </div>
           ) : fetchError ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3">

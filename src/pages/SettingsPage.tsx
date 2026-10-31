@@ -151,10 +151,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onChange={(e) => setExperienceLevel(e.target.value as any)}
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
               >
-                <option value="Beginner">Beginner (&lt; 1 year)</option>
-                <option value="Intermediate">Intermediate (1-3 years)</option>
-                <option value="Advanced">Advanced (3-5 years)</option>
-                <option value="Professional">Professional (Full-time / Prop)</option>
+                <option value="Beginner">{t('settings.experienceBeginner')}</option>
+                <option value="Intermediate">{t('settings.experienceIntermediate')}</option>
+                <option value="Advanced">{t('settings.experienceAdvanced')}</option>
+                <option value="Professional">{t('settings.experienceProfessional')}</option>
               </select>
             </div>
             <div>
@@ -296,7 +296,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
 
         <p className="text-xs text-slate-400 leading-relaxed">
-          Export your complete trading history for tax reporting, personal spreadsheet analysis, or offline backup.
+          {t('settings.exportDescription')}
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">

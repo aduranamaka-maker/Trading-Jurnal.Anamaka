@@ -130,32 +130,53 @@ class HistoricalCandleService {
     }
 
     // 3. Fallback: High-fidelity deterministic candle generation matching trade facts
-    // Used for local demo trades and when terminal hasn't synced cloud bars yet
-    const generatedBars = this.generateRealisticHistoricalBars(trade, timeframe, startSec, endSec);
+    // Used ONLY for local demo trades and prototype datasets.
+    const isDemoTrade = userId === 'demo_local' || trade.id.startsWith('trade-') || (trade as any).accountType === 'demo';
 
-    // Save to IndexedDB cache
-    await replayCacheService.saveCandles(
-      userId,
-      trade.symbol,
-      timeframe,
-      startSec,
-      endSec,
-      generatedBars
-    );
+    if (isDemoTrade) {
+      const generatedBars = this.generateRealisticHistoricalBars(trade, timeframe, startSec, endSec);
 
+      // Save to IndexedDB cache
+      await replayCacheService.saveCandles(
+        userId,
+        trade.symbol,
+        timeframe,
+        startSec,
+        endSec,
+        generatedBars
+      );
+
+      return {
+        dataset: {
+          id: `demo_${trade.symbol}_${timeframe}_trade.id`,
+          userId,
+          symbol: trade.symbol,
+          timeframe,
+          startTime: generatedBars[0].time,
+          endTime: generatedBars[generatedBars.length - 1].time,
+          bars: generatedBars,
+          source: 'DEMO_SEED',
+        },
+        source: 'DEMO_SEED',
+        isOffline: !navigator.onLine,
+      };
+    }
+
+    // For real user / MT5 trades without cloud candle sync, do NOT generate fake data
     return {
       dataset: {
-        id: `demo_${trade.symbol}_${timeframe}_${trade.id}`,
+        id: `empty_${trade.symbol}_${timeframe}_${trade.id}`,
         userId,
         symbol: trade.symbol,
         timeframe,
-        startTime: generatedBars[0].time,
-        endTime: generatedBars[generatedBars.length - 1].time,
-        bars: generatedBars,
-        source: 'DEMO_SEED',
+        startTime: 0,
+        endTime: 0,
+        bars: [],
+        source: 'MT5_CLOUD',
       },
-      source: 'DEMO_SEED',
+      source: 'MT5_CLOUD',
       isOffline: !navigator.onLine,
+      error: 'NO_LIVE_CANDLES',
     };
   }
 

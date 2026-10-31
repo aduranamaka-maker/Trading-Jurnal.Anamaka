@@ -47,7 +47,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
           </div>
           <button
             onClick={onCancel}
-            aria-label="Close dialog"
+            aria-label={t('common.close')}
             className="text-slate-500 hover:text-slate-300 transition-colors p-1 shrink-0"
           >
             <X className="h-4 w-4" />

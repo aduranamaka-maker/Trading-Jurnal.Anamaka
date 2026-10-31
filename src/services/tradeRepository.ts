@@ -130,6 +130,19 @@ class LocalStorageTradeRepository implements ITradeRepository {
     return trades.find((t) => t.id === id) || null;
   }
 
+  private async recalculateJournalBalance(journalId: string): Promise<void> {
+    const journals = await this.getJournals();
+    const journalIndex = journals.findIndex((j) => j.id === journalId);
+    if (journalIndex === -1) return;
+    const trades = await this.getTrades();
+    // Strictly sum netPnl of CLOSED trades only. OPEN trades are ignored.
+    const closedJournalTrades = trades.filter((t) => t.journalId === journalId && t.status === 'CLOSED');
+    const closedPnlSum = closedJournalTrades.reduce((sum, t) => sum + (Number(t.netPnl) || 0), 0);
+    journals[journalIndex].currentBalance = journals[journalIndex].initialBalance + closedPnlSum;
+    journals[journalIndex].updatedAt = new Date().toISOString();
+    this.setStorageItem(STORAGE_KEYS.JOURNALS, journals);
+  }
+
   async createTrade(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>): Promise<Trade> {
     const trades = await this.getTrades();
     const now = new Date().toISOString();
@@ -142,14 +155,8 @@ class LocalStorageTradeRepository implements ITradeRepository {
     trades.unshift(newTrade);
     this.setStorageItem(STORAGE_KEYS.TRADES, trades);
 
-    // Update journal current balance
-    const journals = await this.getJournals();
-    const journalIndex = journals.findIndex((j) => j.id === newTrade.journalId);
-    if (journalIndex !== -1) {
-      journals[journalIndex].currentBalance += newTrade.netPnl;
-      journals[journalIndex].updatedAt = now;
-      this.setStorageItem(STORAGE_KEYS.JOURNALS, journals);
-    }
+    // Update journal current balance accurately based on CLOSED trades only
+    await this.recalculateJournalBalance(newTrade.journalId);
 
     return newTrade;
   }
@@ -170,16 +177,10 @@ class LocalStorageTradeRepository implements ITradeRepository {
     trades[index] = updatedTrade;
     this.setStorageItem(STORAGE_KEYS.TRADES, trades);
 
-    // Update journal balance difference if netPnl changed
-    if (updates.netPnl !== undefined && updates.netPnl !== oldTrade.netPnl) {
-      const pnlDiff = updates.netPnl - oldTrade.netPnl;
-      const journals = await this.getJournals();
-      const journalIndex = journals.findIndex((j) => j.id === updatedTrade.journalId);
-      if (journalIndex !== -1) {
-        journals[journalIndex].currentBalance += pnlDiff;
-        journals[journalIndex].updatedAt = new Date().toISOString();
-        this.setStorageItem(STORAGE_KEYS.JOURNALS, journals);
-      }
+    // Update journal balance based on closed trades
+    await this.recalculateJournalBalance(updatedTrade.journalId);
+    if (oldTrade.journalId !== updatedTrade.journalId) {
+      await this.recalculateJournalBalance(oldTrade.journalId);
     }
 
     return updatedTrade;
@@ -193,14 +194,8 @@ class LocalStorageTradeRepository implements ITradeRepository {
     const filtered = trades.filter((t) => t.id !== id);
     this.setStorageItem(STORAGE_KEYS.TRADES, filtered);
 
-    // Revert journal balance
-    const journals = await this.getJournals();
-    const journalIndex = journals.findIndex((j) => j.id === tradeToDelete.journalId);
-    if (journalIndex !== -1) {
-      journals[journalIndex].currentBalance -= tradeToDelete.netPnl;
-      journals[journalIndex].updatedAt = new Date().toISOString();
-      this.setStorageItem(STORAGE_KEYS.JOURNALS, journals);
-    }
+    // Recalculate journal balance after trade removal
+    await this.recalculateJournalBalance(tradeToDelete.journalId);
 
     return true;
   }

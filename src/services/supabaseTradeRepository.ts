@@ -103,28 +103,35 @@ export class SupabaseTradeRepository implements ITradeRepository {
       return [];
     }
 
-    // Query stats from account_dashboard_stats view to obtain latest live balance
-    const statsMap = new Map<string, number>();
+    // Calculate currentBalance accurately: sum of closed trades' net_pnl + initialBalance
+    const accountClosedPnlMap = new Map<string, number>();
     try {
-      const { data: statsData } = await this.client
-        .from('account_dashboard_stats')
-        .select('account_id, balance_usd')
-        .eq('user_id', userId);
+      const { data: closedTrades } = await this.client
+        .from('trades')
+        .select('account_id, net_pnl, net_pnl_usd, status')
+        .eq('user_id', userId)
+        .eq('status', 'closed');
 
-      if (statsData) {
-        for (const st of statsData) {
-          if (st.account_id && st.balance_usd !== null && st.balance_usd !== undefined) {
-            statsMap.set(st.account_id, Number(st.balance_usd));
+      if (closedTrades) {
+        for (const t of closedTrades) {
+          if (t.account_id) {
+            const pnl = Number(
+              t.net_pnl !== null && t.net_pnl !== undefined
+                ? t.net_pnl
+                : (t.net_pnl_usd || 0)
+            );
+            accountClosedPnlMap.set(t.account_id, (accountClosedPnlMap.get(t.account_id) || 0) + pnl);
           }
         }
       }
     } catch (e) {
-      console.warn('Could not query account_dashboard_stats view:', e);
+      console.warn('Could not query closed trades for balance calculation:', e);
     }
 
     return accounts.map((row: any) => {
       const initialBal = Number(row.initial_balance_usd || 0);
-      const currentBal = statsMap.has(row.id) ? statsMap.get(row.id)! : initialBal;
+      const closedPnl = accountClosedPnlMap.get(row.id) || 0;
+      const currentBal = initialBal + closedPnl;
       const accountType = sanitizeAccountType(row.account_type);
 
       return {
@@ -277,14 +284,18 @@ export class SupabaseTradeRepository implements ITradeRepository {
       const rawStatus = String(t.status || 'closed').toUpperCase();
       const status: 'OPEN' | 'CLOSED' = rawStatus === 'OPEN' ? 'OPEN' : 'CLOSED';
 
-      // PnL: Read database calculated generated column `net_pnl_usd`.
-      // If null or open, calculate theoretical value.
+      // PnL: Prefer manual/stored net_pnl, then net_pnl_usd, else calculate theoretical value.
       let netPnl = 0;
-      if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
+      if (t.net_pnl !== null && t.net_pnl !== undefined) {
+        netPnl = Number(t.net_pnl);
+      } else if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
         netPnl = Number(t.net_pnl_usd);
       } else if (status === 'CLOSED' && t.exit_price) {
         netPnl = calculateTradeNetPnl(direction, Number(t.entry_price), Number(t.exit_price), Number(t.quantity || 1));
       }
+
+      const commission = Number(t.commission ?? t.fees_usd ?? 0);
+      const swap = Number(t.swap ?? t.swap_usd ?? 0);
 
       const review: TradeReview = {
         isComplete: Boolean(t.notes || t.setup),
@@ -335,9 +346,9 @@ export class SupabaseTradeRepository implements ITradeRepository {
         volume: Number(t.quantity || 1.0),
         stopLoss: t.stop_loss ? Number(t.stop_loss) : undefined,
         takeProfit: t.take_profit ? Number(t.take_profit) : undefined,
-        commission: 0,
-        swap: 0,
-        grossPnl: netPnl,
+        commission,
+        swap,
+        grossPnl: netPnl + commission + swap,
         netPnl,
         mt5Ticket: t.mt5_ticket ? String(t.mt5_ticket) : undefined,
         source: (t.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
@@ -364,7 +375,6 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const dbStatus = data.status.toLowerCase() === 'open' ? 'open' : 'closed';
 
     // Map UI trade fields to real `trades` table columns.
-    // CRITICAL: DO NOT include `net_pnl_usd` in the payload! It is a PostgreSQL generated column.
     const payload: any = {
       user_id: userId,
       account_id: data.journalId,
@@ -384,24 +394,47 @@ export class SupabaseTradeRepository implements ITradeRepository {
       source: data.source === 'MT5_EA' ? 'MT5' : 'MANUAL',
     };
 
-    const { data: insertedTrade, error: tradeErr } = await this.client
+    const enhancedPayload: any = { ...payload };
+    if (data.netPnl !== undefined) enhancedPayload.net_pnl = data.netPnl;
+    if (data.commission !== undefined) enhancedPayload.commission = data.commission;
+    if (data.swap !== undefined) enhancedPayload.swap = data.swap;
+
+    let insertedTrade: any = null;
+    const { data: res1, error: err1 } = await this.client
       .from('trades')
-      .insert(payload)
+      .insert(enhancedPayload)
       .select()
       .single();
 
-    if (tradeErr || !insertedTrade) {
-      throw new Error(`خطا در ثبت معامله در Supabase: ${tradeErr?.message}`);
+    if (!err1 && res1) {
+      insertedTrade = res1;
+    } else {
+      // Fallback in case remote DB does not yet have net_pnl/commission/swap columns
+      const { data: res2, error: err2 } = await this.client
+        .from('trades')
+        .insert(payload)
+        .select()
+        .single();
+
+      if (err2 || !res2) {
+        throw new Error(`خطا در ثبت معامله در Supabase: ${err2?.message || err1?.message}`);
+      }
+      insertedTrade = res2;
     }
 
-    const netPnl = insertedTrade.net_pnl_usd !== null && insertedTrade.net_pnl_usd !== undefined
-      ? Number(insertedTrade.net_pnl_usd)
-      : calculateTradeNetPnl(
-          insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
-          Number(insertedTrade.entry_price),
-          insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined,
-          Number(insertedTrade.quantity)
-        );
+    const netPnl = insertedTrade.net_pnl !== null && insertedTrade.net_pnl !== undefined
+      ? Number(insertedTrade.net_pnl)
+      : (insertedTrade.net_pnl_usd !== null && insertedTrade.net_pnl_usd !== undefined
+        ? Number(insertedTrade.net_pnl_usd)
+        : (data.netPnl !== undefined ? data.netPnl : calculateTradeNetPnl(
+            insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
+            Number(insertedTrade.entry_price),
+            insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined,
+            Number(insertedTrade.quantity)
+          )));
+
+    const commission = Number(insertedTrade.commission ?? data.commission ?? 0);
+    const swap = Number(insertedTrade.swap ?? data.swap ?? 0);
 
     return {
       id: insertedTrade.id,
@@ -416,9 +449,9 @@ export class SupabaseTradeRepository implements ITradeRepository {
       volume: Number(insertedTrade.quantity),
       stopLoss: insertedTrade.stop_loss ? Number(insertedTrade.stop_loss) : undefined,
       takeProfit: insertedTrade.take_profit ? Number(insertedTrade.take_profit) : undefined,
-      commission: 0,
-      swap: 0,
-      grossPnl: netPnl,
+      commission,
+      swap,
+      grossPnl: netPnl + commission + swap,
       netPnl,
       mt5Ticket: insertedTrade.mt5_ticket ? String(insertedTrade.mt5_ticket) : undefined,
       source: insertedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL',
@@ -465,28 +498,51 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (updates.review?.strategy !== undefined) payload.setup = updates.review.strategy;
     if (updates.review?.entryRationale !== undefined) payload.notes = updates.review.entryRationale;
 
-    // CRITICAL: NEVER include payload.net_pnl_usd! It is computed by PostgreSQL automatically.
+    const enhancedPayload: any = { ...payload };
+    if (updates.netPnl !== undefined) enhancedPayload.net_pnl = updates.netPnl;
+    if (updates.commission !== undefined) enhancedPayload.commission = updates.commission;
+    if (updates.swap !== undefined) enhancedPayload.swap = updates.swap;
 
-    const { data: updatedTrade, error } = await this.client
+    let updatedTrade: any = null;
+    const { data: res1, error: err1 } = await this.client
       .from('trades')
-      .update(payload)
+      .update(enhancedPayload)
       .eq('id', id)
       .eq('user_id', userId)
       .select()
       .single();
 
-    if (error || !updatedTrade) {
-      throw new Error(`خطا در بروزرسانی معامله: ${error?.message}`);
+    if (!err1 && res1) {
+      updatedTrade = res1;
+    } else {
+      // Fallback if net_pnl/commission/swap columns not available yet
+      const { data: res2, error: err2 } = await this.client
+        .from('trades')
+        .update(payload)
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select()
+        .single();
+
+      if (err2 || !res2) {
+        throw new Error(`خطا در بروزرسانی معامله: ${err2?.message || err1?.message}`);
+      }
+      updatedTrade = res2;
     }
 
-    const netPnl = updatedTrade.net_pnl_usd !== null && updatedTrade.net_pnl_usd !== undefined
-      ? Number(updatedTrade.net_pnl_usd)
-      : calculateTradeNetPnl(
-          updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
-          Number(updatedTrade.entry_price),
-          updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined,
-          Number(updatedTrade.quantity)
-        );
+    const netPnl = updatedTrade.net_pnl !== null && updatedTrade.net_pnl !== undefined
+      ? Number(updatedTrade.net_pnl)
+      : (updatedTrade.net_pnl_usd !== null && updatedTrade.net_pnl_usd !== undefined
+        ? Number(updatedTrade.net_pnl_usd)
+        : (updates.netPnl !== undefined ? updates.netPnl : calculateTradeNetPnl(
+            updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
+            Number(updatedTrade.entry_price),
+            updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined,
+            Number(updatedTrade.quantity)
+          )));
+
+    const commission = Number(updatedTrade.commission ?? updates.commission ?? 0);
+    const swap = Number(updatedTrade.swap ?? updates.swap ?? 0);
 
     return {
       id: updatedTrade.id,
@@ -501,9 +557,9 @@ export class SupabaseTradeRepository implements ITradeRepository {
       volume: Number(updatedTrade.quantity),
       stopLoss: updatedTrade.stop_loss ? Number(updatedTrade.stop_loss) : undefined,
       takeProfit: updatedTrade.take_profit ? Number(updatedTrade.take_profit) : undefined,
-      commission: 0,
-      swap: 0,
-      grossPnl: netPnl,
+      commission,
+      swap,
+      grossPnl: netPnl + commission + swap,
       netPnl,
       source: 'MANUAL',
       events: [],

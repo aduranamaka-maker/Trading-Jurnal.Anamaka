@@ -10,13 +10,13 @@ interface JournalFormModalProps {
   editingJournal?: Journal | null;
 }
 
-const COLOR_OPTIONS = [
-  { label: 'Blue', hex: '#3B82F6' },
-  { label: 'Emerald', hex: '#10B981' },
-  { label: 'Purple', hex: '#8B5CF6' },
-  { label: 'Amber', hex: '#F59E0B' },
-  { label: 'Rose', hex: '#F43F5E' },
-  { label: 'Cyan', hex: '#06B6D4' },
+const COLOR_OPTIONS: { key: 'blue' | 'emerald' | 'purple' | 'amber' | 'rose' | 'cyan'; hex: string }[] = [
+  { key: 'blue', hex: '#3B82F6' },
+  { key: 'emerald', hex: '#10B981' },
+  { key: 'purple', hex: '#8B5CF6' },
+  { key: 'amber', hex: '#F59E0B' },
+  { key: 'rose', hex: '#F43F5E' },
+  { key: 'cyan', hex: '#06B6D4' },
 ];
 
 export const JournalFormModal: React.FC<JournalFormModalProps> = ({
@@ -233,7 +233,8 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
                     colorTag === c.hex ? 'ring-2 ring-white ring-offset-2 ring-offset-slate-900 scale-110' : 'opacity-70 hover:opacity-100'
                   }`}
                   style={{ backgroundColor: c.hex }}
-                  title={c.label}
+                  title={t(`colors.${c.key}`)}
+                  aria-label={t(`colors.${c.key}`)}
                 />
               ))}
             </div>

@@ -456,7 +456,9 @@ export function calculateDailyPerformanceMap(trades: Trade[]): Map<string, { net
   trades.forEach((trade) => {
     const dateStr = (trade.exitTime || trade.entryTime).split('T')[0];
     const existing = map.get(dateStr) || { netPnl: 0, count: 0, trades: [] };
-    existing.netPnl += trade.netPnl;
+    if (trade.status === 'CLOSED') {
+      existing.netPnl += trade.netPnl || 0;
+    }
     existing.count++;
     existing.trades.push(trade);
     map.set(dateStr, existing);
@@ -542,13 +544,44 @@ export function formatPercent(value: number, decimals: number = 1): string {
 }
 
 export function formatPrice(price: number, symbol?: string): string {
-  if (symbol && (symbol.includes('JPY') || symbol.includes('30') || symbol.includes('100') || symbol.includes('BTC'))) {
-    if (symbol.includes('JPY')) return price.toFixed(3);
-    return price.toFixed(1);
+  if (price === undefined || price === null || isNaN(price)) return '—';
+  const sym = (symbol || '').toUpperCase().trim();
+
+  // JPY crosses (USDJPY, EURJPY, GBPJPY, etc.) - standard 3 decimal pipettes
+  if (sym.includes('JPY')) {
+    return price.toFixed(3);
   }
+
+  // Gold & Precious metals (XAUUSD, XAUEUR, GOLD) - 2 decimals
+  if (sym.includes('XAU') || sym.includes('GOLD') || sym.includes('XAG') || sym.includes('SILVER')) {
+    return price.toFixed(2);
+  }
+
+  // Crypto assets (BTCUSD, BTC, ETHUSD, ETH, SOL) - 2 decimals
+  if (sym.includes('BTC') || sym.includes('ETH') || sym.includes('SOL') || sym.includes('CRYPTO')) {
+    return price.toFixed(2);
+  }
+
+  // Major Indices (US30, NAS100, US100, US500, SPX, GER40, DAX) - 2 decimals
+  if (
+    sym.includes('30') ||
+    sym.includes('100') ||
+    sym.includes('500') ||
+    sym.includes('NAS') ||
+    sym.includes('DOW') ||
+    sym.includes('SPX') ||
+    sym.includes('DAX') ||
+    sym.includes('GER')
+  ) {
+    return price.toFixed(2);
+  }
+
+  // Standard Forex pairs (EURUSD, GBPUSD, AUDUSD, etc. price < 10) - 5 decimal pipettes
   if (price < 10) {
     return price.toFixed(5);
   }
+
+  // Default fallback
   return price.toFixed(2);
 }
 

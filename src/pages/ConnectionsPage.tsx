@@ -230,7 +230,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               <span>{t('connections.downloadEa')}</span>
             </a>
             <span className="text-[11px] font-mono text-slate-400">
-              Source file: <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.40 · ~30 KB)
+              {t('connections.sourceFile')} <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.40 · ~30 KB)
             </span>
           </div>
         </div>
@@ -238,23 +238,23 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         {/* Cloud Ingestion Environment Diagnostics */}
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80 font-mono text-xs">
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Ingestion Target</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.ingestionTarget')}</span>
             <span className="text-slate-300 font-semibold truncate block">
               {configuredBaseUrl.replace('https://', '')}
             </span>
           </div>
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Environment State</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.environmentState')}</span>
             <span className={isConfigured ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
               {isConfigured ? 'Supabase Project Active' : 'Local Demo Fallback'}
             </span>
           </div>
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Active Terminals</span>
-            <span className="text-slate-200 font-semibold">{connections.length} registered</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.activeTerminalsCount')}</span>
+            <span className="text-slate-200 font-semibold">{t('connections.registeredCount', { count: connections.length })}</span>
           </div>
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">Account Session</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.accountSession')}</span>
             <span className="text-slate-300 truncate block">
               {currentUser ? currentUser.email : 'Local Demo Session'}
             </span>
@@ -267,14 +267,14 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <Terminal className="h-4 w-4 text-cyan-400" />
-            MetaTrader 5 WebRequest Permission URL
+            {t('connections.webrequestUrlTitle')}
           </h3>
           <span className="text-[11px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-            Required for HTTPS HTTP WebRequest
+            {t('connections.webrequestRequiredBadge')}
           </span>
         </div>
         <p className="text-xs text-slate-400 leading-relaxed">
-          MT5 requires you to whitelist the exact HTTPS endpoint before any EA can make external HTTP requests. In MetaTrader 5, open <strong className="text-slate-200">Tools → Options → Expert Advisors</strong>, check <strong className="text-slate-200">"Allow WebRequest for listed URL"</strong>, and add this exact URL:
+          {t('connections.webrequestInstructions')}
         </p>
 
         <div className="flex items-center gap-2">
@@ -379,7 +379,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             <FileCode className="h-4 w-4 text-purple-400" />
             {t('connections.eaGuideTitle')}
           </h3>
-          <span className="text-[10px] font-mono text-slate-400">MetaEditor Compiler Required</span>
+          <span className="text-[10px] font-mono text-slate-400">{t('connections.metaEditorRequired')}</span>
         </div>
         <p className="text-xs text-slate-400">
           {t('connections.desc')}

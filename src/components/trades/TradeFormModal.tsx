@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import { Journal, Trade, TradeDirection, TradeStatus } from '../../types';
 import { useTranslation } from '../../i18n';
+import { toDateTimeLocalString, fromDateTimeLocalString } from '../../utils/dateUtils';
 
 interface TradeFormModalProps {
   isOpen: boolean;
@@ -10,6 +11,8 @@ interface TradeFormModalProps {
   journals: Journal[];
   editingTrade?: Trade | null;
   strategies: string[];
+  favoriteSymbols?: string[];
+  existingSymbols?: string[];
 }
 
 export const TradeFormModal: React.FC<TradeFormModalProps> = ({
@@ -19,25 +22,35 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   journals,
   editingTrade,
   strategies,
+  favoriteSymbols = [],
+  existingSymbols = [],
 }) => {
   const { t } = useTranslation();
   const [journalId, setJournalId] = useState<string>(journals[0]?.id || '');
-  const [symbol, setSymbol] = useState('EURUSD');
+  const [symbol, setSymbol] = useState('');
   const [direction, setDirection] = useState<TradeDirection>('LONG');
   const [status, setStatus] = useState<TradeStatus>('CLOSED');
   const [entryTime, setEntryTime] = useState<string>('');
   const [exitTime, setExitTime] = useState<string>('');
-  const [entryPrice, setEntryPrice] = useState<string>('1.08500');
-  const [exitPrice, setExitPrice] = useState<string>('1.09000');
+  const [entryPrice, setEntryPrice] = useState<string>('');
+  const [exitPrice, setExitPrice] = useState<string>('');
   const [volume, setVolume] = useState<string>('1.0');
-  const [stopLoss, setStopLoss] = useState<string>('1.08200');
-  const [takeProfit, setTakeProfit] = useState<string>('1.09100');
-  const [commission, setCommission] = useState<string>('7.0');
-  const [swap, setSwap] = useState<string>('0.0');
-  const [netPnl, setNetPnl] = useState<string>('500.0');
-  const [strategy, setStrategy] = useState<string>(strategies[0] || 'ICT Fair Value Gap (FVG)');
+  const [stopLoss, setStopLoss] = useState<string>('');
+  const [takeProfit, setTakeProfit] = useState<string>('');
+  const [commission, setCommission] = useState<string>('0');
+  const [swap, setSwap] = useState<string>('0');
+  const [pnlType, setPnlType] = useState<'PROFIT' | 'LOSS'>('PROFIT');
+  const [pnlAmount, setPnlAmount] = useState<string>('');
+  const [strategy, setStrategy] = useState<string>(strategies[0] || '');
   const [entryRationale, setEntryRationale] = useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const availableSymbols = React.useMemo(() => {
+    const set = new Set<string>();
+    (favoriteSymbols || []).forEach((s) => s && set.add(s.toUpperCase().trim()));
+    (existingSymbols || []).forEach((s) => s && set.add(s.toUpperCase().trim()));
+    return Array.from(set).sort();
+  }, [favoriteSymbols, existingSymbols]);
 
   useEffect(() => {
     if (editingTrade) {
@@ -45,8 +58,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setSymbol(editingTrade.symbol);
       setDirection(editingTrade.direction);
       setStatus(editingTrade.status);
-      setEntryTime(editingTrade.entryTime ? editingTrade.entryTime.slice(0, 16) : '');
-      setExitTime(editingTrade.exitTime ? editingTrade.exitTime.slice(0, 16) : '');
+      setEntryTime(editingTrade.entryTime ? toDateTimeLocalString(editingTrade.entryTime) : '');
+      setExitTime(editingTrade.exitTime ? toDateTimeLocalString(editingTrade.exitTime) : '');
       setEntryPrice(editingTrade.entryPrice?.toString() || '');
       setExitPrice(editingTrade.exitPrice?.toString() || '');
       setVolume(editingTrade.volume?.toString() || '1.0');
@@ -54,37 +67,40 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setTakeProfit(editingTrade.takeProfit?.toString() || '');
       setCommission(editingTrade.commission?.toString() || '0');
       setSwap(editingTrade.swap?.toString() || '0');
-      setNetPnl(editingTrade.netPnl?.toString() || '0');
+      const rawPnl = editingTrade.netPnl ?? 0;
+      if (rawPnl >= 0) {
+        setPnlType('PROFIT');
+        setPnlAmount(rawPnl !== 0 ? Math.abs(rawPnl).toString() : '0');
+      } else {
+        setPnlType('LOSS');
+        setPnlAmount(Math.abs(rawPnl).toString());
+      }
       setStrategy(editingTrade.review?.strategy || strategies[0] || '');
       setEntryRationale(editingTrade.review?.entryRationale || '');
     } else {
-      // Default to current local time
+      // Default to current local time without offset drift
       const now = new Date();
-      const isoLocal = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
-        .toISOString()
-        .slice(0, 16);
-      const oneHourLater = new Date(now.getTime() - now.getTimezoneOffset() * 60000 + 3600000)
-        .toISOString()
-        .slice(0, 16);
-      setEntryTime(isoLocal);
-      setExitTime(oneHourLater);
+      setEntryTime(toDateTimeLocalString(now));
+      setExitTime(toDateTimeLocalString(new Date(now.getTime() + 3600000)));
       setJournalId(journals[0]?.id || '');
-      setSymbol('EURUSD');
+      const defaultSym = favoriteSymbols?.[0] || existingSymbols?.[0] || '';
+      setSymbol(defaultSym);
       setDirection('LONG');
       setStatus('CLOSED');
-      setEntryPrice('1.08500');
-      setExitPrice('1.08950');
+      setEntryPrice('');
+      setExitPrice('');
       setVolume('1.0');
-      setStopLoss('1.08250');
-      setTakeProfit('1.09100');
-      setCommission('7.0');
-      setSwap('0.0');
-      setNetPnl('443.0');
-      setStrategy(strategies[0] || 'ICT Fair Value Gap (FVG)');
+      setStopLoss('');
+      setTakeProfit('');
+      setCommission('0');
+      setSwap('0');
+      setPnlType('PROFIT');
+      setPnlAmount('');
+      setStrategy(strategies[0] || '');
       setEntryRationale('');
     }
     setErrors({});
-  }, [editingTrade, isOpen, journals, strategies]);
+  }, [editingTrade, isOpen, journals, strategies, favoriteSymbols, existingSymbols]);
 
   if (!isOpen) return null;
 
@@ -102,8 +118,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       const numExit = parseFloat(exitPrice);
       if (isNaN(numExit) || numExit <= 0) errs.exitPrice = t('trades.exitPriceRequired');
       if (!exitTime) errs.exitTime = t('trades.exitTimeRequired');
-      const numPnl = parseFloat(netPnl);
-      if (isNaN(numPnl)) errs.netPnl = t('trades.netPnlRequired');
+      const numPnl = parseFloat(pnlAmount);
+      if (isNaN(numPnl) || numPnl < 0) errs.netPnl = t('trades.netPnlRequired');
     }
 
     setErrors(errs);
@@ -121,7 +137,10 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
     const numTp = takeProfit ? parseFloat(takeProfit) : undefined;
     const numComm = parseFloat(commission) || 0;
     const numSwap = parseFloat(swap) || 0;
-    const numNet = status === 'CLOSED' ? parseFloat(netPnl) || 0 : 0;
+    const absPnl = parseFloat(pnlAmount) || 0;
+    const numNet = status === 'CLOSED'
+      ? (pnlType === 'PROFIT' ? Math.abs(absPnl) : -Math.abs(absPnl))
+      : 0;
 
     // Calculate approximate R-Multiple if SL exists
     let rMultiple: number | undefined = undefined;
@@ -138,8 +157,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       symbol: symbol.toUpperCase().trim(),
       direction,
       status,
-      entryTime: new Date(entryTime).toISOString(),
-      exitTime: status === 'CLOSED' && exitTime ? new Date(exitTime).toISOString() : undefined,
+      entryTime: fromDateTimeLocalString(entryTime),
+      exitTime: status === 'CLOSED' && exitTime ? fromDateTimeLocalString(exitTime) : undefined,
       entryPrice: numEntry,
       exitPrice: numExit,
       volume: numVol,
@@ -154,7 +173,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       events: editingTrade?.events || [
         {
           id: `ev-${Date.now()}-1`,
-          timestamp: new Date(entryTime).toISOString(),
+          timestamp: fromDateTimeLocalString(entryTime),
           type: 'ORDER_OPEN',
           price: numEntry,
           volume: numVol,
@@ -166,7 +185,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           ? [
               {
                 id: `ev-${Date.now()}-2`,
-                timestamp: new Date(exitTime).toISOString(),
+                timestamp: fromDateTimeLocalString(exitTime),
                 type: 'POSITION_CLOSED' as const,
                 price: numExit,
                 realizedPnl: numNet,
@@ -248,11 +267,36 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               </label>
               <input
                 type="text"
+                list="symbol-combobox-options"
                 value={symbol}
-                onChange={(e) => setSymbol(e.target.value)}
-                placeholder="e.g. EURUSD, XAUUSD"
+                onChange={(e) => setSymbol(e.target.value.toUpperCase())}
+                placeholder={t('trades.selectSymbolOrType')}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 uppercase focus:border-emerald-500 focus:outline-none"
               />
+              <datalist id="symbol-combobox-options">
+                {availableSymbols.map((sym) => (
+                  <option key={sym} value={sym} />
+                ))}
+              </datalist>
+              {favoriteSymbols && favoriteSymbols.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                  <span className="text-[10px] text-slate-500">{t('trades.favoriteSymbols')}:</span>
+                  {favoriteSymbols.slice(0, 5).map((fav) => (
+                    <button
+                      key={fav}
+                      type="button"
+                      onClick={() => setSymbol(fav.toUpperCase().trim())}
+                      className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors ${
+                        symbol === fav.toUpperCase().trim()
+                          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold'
+                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {fav}
+                    </button>
+                  ))}
+                </div>
+              )}
               {errors.symbol && (
                 <p className="text-[11px] text-rose-400 mt-1">{errors.symbol}</p>
               )}
@@ -382,7 +426,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 disabled={status === 'OPEN'}
                 value={exitPrice}
                 onChange={(e) => setExitPrice(e.target.value)}
-                placeholder={status === 'OPEN' ? t('trades.holdingOpenPlaceholder') : '1.08950'}
+                placeholder={status === 'OPEN' ? t('trades.holdingOpenPlaceholder') : '0.00'}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 disabled:opacity-40 focus:border-emerald-500 focus:outline-none"
               />
               {errors.exitPrice && (
@@ -410,15 +454,44 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               <label className="block text-xs font-medium text-slate-300 mb-1">
                 {t('trades.pnl')} ($) {status === 'CLOSED' && <span className="text-rose-400">*</span>}
               </label>
-              <input
-                type="number"
-                step="0.01"
-                disabled={status === 'OPEN'}
-                value={netPnl}
-                onChange={(e) => setNetPnl(e.target.value)}
-                placeholder="450.00"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 disabled:opacity-40 focus:border-emerald-500 focus:outline-none"
-              />
+              <div className="flex items-center gap-1.5">
+                <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-slate-950 p-0.5 border border-slate-700 shrink-0">
+                  <button
+                    type="button"
+                    disabled={status === 'OPEN'}
+                    onClick={() => setPnlType('PROFIT')}
+                    className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
+                      pnlType === 'PROFIT'
+                        ? 'bg-emerald-600 text-white font-semibold'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {t('trades.profit')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={status === 'OPEN'}
+                    onClick={() => setPnlType('LOSS')}
+                    className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
+                      pnlType === 'LOSS'
+                        ? 'bg-rose-600 text-white font-semibold'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {t('trades.loss')}
+                  </button>
+                </div>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  disabled={status === 'OPEN'}
+                  value={pnlAmount}
+                  onChange={(e) => setPnlAmount(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 disabled:opacity-40 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
               {errors.netPnl && (
                 <p className="text-[11px] text-rose-400 mt-1">{errors.netPnl}</p>
               )}

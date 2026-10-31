@@ -578,6 +578,8 @@ export default function App() {
           journals={journals}
           editingTrade={editingTrade}
           strategies={settings.strategies}
+          favoriteSymbols={settings.favoriteSymbols}
+          existingSymbols={Array.from(new Set(trades.map((t) => t.symbol))).filter(Boolean)}
         />
 
         {/* Journal Modal (Create) */}

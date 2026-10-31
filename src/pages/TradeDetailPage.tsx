@@ -34,6 +34,7 @@ interface TradeDetailPageProps {
   onBack: () => void;
   onSaveReview: (tradeId: string, updatedTrade: Partial<Trade>) => void;
   onOpenReplay: (trade: Trade) => void;
+  timeZone?: string;
 }
 
 const ALL_EMOTIONAL_TAGS: EmotionalTag[] = [
@@ -69,6 +70,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   onBack,
   onSaveReview,
   onOpenReplay,
+  timeZone,
 }) => {
   const { t, isRtl, language } = useTranslation();
   const [strategy, setStrategy] = useState(trade.review?.strategy || '');
@@ -100,6 +102,42 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
       setEmotionalState(emotionalState.filter((t) => t !== tag));
     } else {
       setEmotionalState([...emotionalState, tag]);
+    }
+  };
+
+  const getMarketConditionLabel = (cond: MarketCondition) => {
+    switch (cond) {
+      case 'Trending Bullish': return t('marketConditions.trendingBullish');
+      case 'Trending Bearish': return t('marketConditions.trendingBearish');
+      case 'Range-Bound': return t('marketConditions.rangeBound');
+      case 'High Volatility': return t('marketConditions.highVolatility');
+      case 'Consolidation': return t('marketConditions.consolidation');
+      case 'News Release': return t('marketConditions.newsRelease');
+      default: return cond;
+    }
+  };
+
+  const getEmotionalTagLabel = (tag: EmotionalTag) => {
+    switch (tag) {
+      case 'Disciplined': return t('emotionalTags.disciplined');
+      case 'Confidence': return t('emotionalTags.confidence');
+      case 'Patient': return t('emotionalTags.patient');
+      case 'FOMO': return t('emotionalTags.fomo');
+      case 'Greed': return t('emotionalTags.greed');
+      case 'Fear': return t('emotionalTags.fear');
+      case 'Hesitation': return t('emotionalTags.hesitation');
+      case 'Revenge': return t('emotionalTags.revenge');
+      case 'Overtrading': return t('emotionalTags.overtrading');
+      default: return tag;
+    }
+  };
+
+  const getRuleAdherenceLabel = (rule: RuleAdherence) => {
+    switch (rule) {
+      case 'Strictly Followed': return t('ruleAdherence.strictlyFollowed');
+      case 'Minor Slip': return t('ruleAdherence.minorSlip');
+      case 'Plan Broken': return t('ruleAdherence.planBroken');
+      default: return rule;
     }
   };
 
@@ -196,11 +234,11 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 <span className="text-xs text-slate-400">· {journalName}</span>
               </div>
               <div className="mt-1 flex items-center gap-3 text-xs text-slate-400 font-mono">
-                <span>{t('tradeDetail.entryTime')}: {new Date(trade.entryTime).toLocaleString(dateLocale)}</span>
+                <span>{t('tradeDetail.entryTime')}: {new Date(trade.entryTime).toLocaleString(dateLocale, { timeZone: timeZone || undefined })}</span>
                 {trade.exitTime && (
                   <>
                     <span>·</span>
-                    <span>{t('tradeDetail.exitTime')}: {new Date(trade.exitTime).toLocaleString(dateLocale)}</span>
+                    <span>{t('tradeDetail.exitTime')}: {new Date(trade.exitTime).toLocaleString(dateLocale, { timeZone: timeZone || undefined })}</span>
                     <span>·</span>
                     <span>{t('tradeDetail.duration')}: {formatDuration(durationMin)}</span>
                   </>
@@ -209,25 +247,38 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             </div>
           </div>
 
-          {/* Realized Financial Result */}
-          <div className="text-right">
-            <div
-              className={`font-mono text-3xl font-bold tracking-tight tabular-nums ${
-                isWin ? 'text-emerald-400' : isLoss ? 'text-rose-400' : 'text-slate-300'
-              }`}
-            >
-              {trade.netPnl >= 0 ? '+' : ''}
-              {formatCurrency(trade.netPnl)}
-            </div>
-            <div className="mt-1 flex items-center justify-end gap-2 text-xs font-mono text-slate-400">
-              <span>{formatRMultiple(trade.rMultiple)}</span>
-              {trade.pips !== undefined && (
-                <>
-                  <span>·</span>
-                  <span>{trade.pips > 0 ? `+${trade.pips}` : trade.pips} pips</span>
-                </>
-              )}
-            </div>
+          {/* Realized Financial Result / Open Trade State */}
+          <div className="text-end">
+            {trade.status === 'OPEN' ? (
+              <div>
+                <span className="font-mono text-xl font-bold tracking-tight text-cyan-400 bg-cyan-500/10 px-3 py-1 rounded-lg border border-cyan-500/20">
+                  {t('trades.holdingOpenPlaceholder')}
+                </span>
+                <div className="mt-1 text-xs font-mono text-slate-400">
+                  {t('common.open')} · {t('tradeDetail.executionDetails')}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div
+                  className={`font-mono text-3xl font-bold tracking-tight tabular-nums ${
+                    isWin ? 'text-emerald-400' : isLoss ? 'text-rose-400' : 'text-slate-300'
+                  }`}
+                >
+                  {trade.netPnl >= 0 ? '+' : ''}
+                  {formatCurrency(trade.netPnl)}
+                </div>
+                <div className="mt-1 flex items-center justify-end gap-2 text-xs font-mono text-slate-400">
+                  <span>{formatRMultiple(trade.rMultiple)}</span>
+                  {trade.pips !== undefined && (
+                    <>
+                      <span>·</span>
+                      <span>{trade.pips > 0 ? `+${trade.pips}` : trade.pips} pips</span>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -461,10 +512,10 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
               <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center">
                 <Camera className="h-6 w-6 text-slate-600 mx-auto mb-2" />
                 <p className="text-xs text-slate-400">
-                  No chart screenshots attached yet.
+                  {t('tradeDetail.noScreenshots')}
                 </p>
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Click "+ Upload" above to attach a screenshot, or use the MT5 EA to snapshot charts automatically.
+                  {t('tradeDetail.noScreenshotsHelp')}
                 </p>
               </div>
             )}
@@ -505,7 +556,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                   type="text"
                   value={strategy}
                   onChange={(e) => setStrategy(e.target.value)}
-                  placeholder="e.g. ICT Fair Value Gap (FVG), London Session Liquidity Sweep"
+                  placeholder={t('tradeDetail.strategyPlaceholder')}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
@@ -518,7 +569,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                   rows={3}
                   value={entryRationale}
                   onChange={(e) => setEntryRationale(e.target.value)}
-                  placeholder="What specifically caused you to pull the trigger? What liquidity pool was swept?"
+                  placeholder={t('tradeDetail.entryRationalePlaceholder')}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none leading-relaxed"
                 />
               </div>
@@ -541,7 +592,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                         : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    {cond}
+                    {getMarketConditionLabel(cond)}
                   </button>
                 ))}
               </div>
@@ -571,7 +622,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                           : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      {tag}
+                      {getEmotionalTagLabel(tag)}
                     </button>
                   );
                 })}
@@ -599,7 +650,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                         : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
                     }`}
                   >
-                    {rule}
+                    {getRuleAdherenceLabel(rule)}
                   </button>
                 ))}
               </div>
@@ -615,7 +666,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                   rows={3}
                   value={mistakes}
                   onChange={(e) => setMistakes(e.target.value)}
-                  placeholder="Early exit, wide stop, chasing price, sizing too heavy..."
+                  placeholder={t('tradeDetail.mistakesPlaceholder')}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none"
                 />
               </div>
@@ -628,7 +679,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                   rows={3}
                   value={lessonsLearned}
                   onChange={(e) => setLessonsLearned(e.target.value)}
-                  placeholder="What would you do differently next time this setup forms?"
+                  placeholder={t('tradeDetail.lessonsLearnedPlaceholder')}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none"
                 />
               </div>
@@ -644,7 +695,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                   type="text"
                   value={followUpNotes}
                   onChange={(e) => setFollowUpNotes(e.target.value)}
-                  placeholder="Action items for weekend review or upcoming session"
+                  placeholder={t('tradeDetail.followUpNotesPlaceholder')}
                   className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
