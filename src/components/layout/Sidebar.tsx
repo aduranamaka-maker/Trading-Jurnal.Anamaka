@@ -44,7 +44,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const navItems: { id: NavPage; label: string; icon: React.ReactNode; isSpecial?: boolean }[] = [
     { id: 'overview', label: t('nav.overview'), icon: <LayoutDashboard className="h-4 w-4" /> },
-    { id: 'journals', label: t('nav.journals'), icon: <BookOpen className="h-4 w-4" /> },
     { id: 'trades', label: t('nav.trades'), icon: <ArrowLeftRight className="h-4 w-4" /> },
     { id: 'analytics', label: t('nav.analytics'), icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'calendar', label: t('nav.calendar'), icon: <Calendar className="h-4 w-4" /> },

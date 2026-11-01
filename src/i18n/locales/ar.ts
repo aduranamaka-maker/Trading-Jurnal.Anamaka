@@ -500,6 +500,7 @@ export const ar: TranslationKeys = {
     pendingReview: 'في انتظار مراجعة الإدارة',
     approved: 'تمت الموافقة',
     rejected: 'مرفوض',
+    cancelOrder: 'إلغاء الدفع',
     uniqueOrderId: 'رقم الطلب الفريد',
     orderStatus: 'حالة الطلب',
     planDetails: 'تفاصيل الخطة المختارة',

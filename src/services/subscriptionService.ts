@@ -347,6 +347,28 @@ class SubscriptionService {
   }
 
   /**
+   * Cancels/deletes a pending order so the user is not stuck on awaiting payment.
+   */
+  async cancelOrder(orderId: string, userId: string): Promise<boolean> {
+    if (isSupabaseConfigured() && supabase) {
+      try {
+        await supabase
+          .from('subscription_orders')
+          .delete()
+          .eq('id', orderId)
+          .eq('user_id', userId);
+      } catch (err) {
+        console.warn('Error deleting order from Supabase:', err);
+      }
+    }
+
+    const fallbackList = this.getFallbackOrders();
+    const updated = fallbackList.filter((o) => !(o.id === orderId && o.userId === userId));
+    this.saveFallbackOrders(updated);
+    return true;
+  }
+
+  /**
    * Retrieves orders for the current user.
    */
   async getUserOrders(userId: string): Promise<SubscriptionOrder[]> {

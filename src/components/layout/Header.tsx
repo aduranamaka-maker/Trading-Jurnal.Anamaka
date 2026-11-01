@@ -26,6 +26,7 @@ interface HeaderProps {
   isCloudConfigured?: boolean;
   onOpenAuthModal?: () => void;
   onSignOut?: () => void;
+  onNavigateToProfile?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -41,6 +42,7 @@ export const Header: React.FC<HeaderProps> = ({
   isCloudConfigured = false,
   onOpenAuthModal,
   onSignOut,
+  onNavigateToProfile,
 }) => {
   const { t, language, setLanguage, isRTL } = useTranslation();
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
@@ -96,22 +98,6 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right / End: Language + Theme + Quick Actions */}
       <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0">
-
-        {/* Active Journal Filter Selector */}
-        <div className="hidden md:flex items-center gap-2">
-          <select
-            value={selectedJournalId}
-            onChange={(e) => onSelectJournal(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
-          >
-            <option value="all">{t('header.allJournals')} ({journals.length})</option>
-            {journals.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.name}
-              </option>
-            ))}
-          </select>
-        </div>
 
         {/* Quick Log Trade Button */}
         <button
@@ -196,12 +182,12 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </button>
 
-        {/* User profile avatar badge or Sign In / Out */}
+        {/* User profile avatar badge -> Navigates to Settings */}
         <div className="flex items-center gap-2 ltr:pl-1 ltr:border-l rtl:pr-1 rtl:border-r border-slate-800">
           <button
-            onClick={currentUser ? onSignOut : onOpenAuthModal}
-            title={currentUser ? `Signed in as ${currentUser.email}. Click to Sign Out.` : t('header.cloudLogin')}
-            aria-label={currentUser ? 'Sign out' : 'Sign in to cloud'}
+            onClick={currentUser ? onNavigateToProfile : onOpenAuthModal}
+            title={currentUser ? `${currentUser.email} • ${t('nav.settings')}` : t('header.cloudLogin')}
+            aria-label={currentUser ? t('nav.settings') : 'Sign in to cloud'}
             className="flex items-center gap-2 text-start group cursor-pointer"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-slate-300 font-mono text-xs border border-slate-700 group-hover:border-emerald-500 transition-colors">
@@ -212,7 +198,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {currentUser?.email?.split('@')[0] || settings.traderName.split(' ')[0]}
               </span>
               <span className="text-[10px] text-slate-500 group-hover:text-emerald-400 transition-colors">
-                {currentUser ? t('header.signOut') : t('header.cloudLogin')}
+                {currentUser ? t('nav.settings') : t('header.cloudLogin')}
               </span>
             </div>
           </button>

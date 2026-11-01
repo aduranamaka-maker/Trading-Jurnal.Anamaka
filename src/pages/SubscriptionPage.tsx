@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Info,
   Copy,
+  Trash2,
 } from 'lucide-react';
 import { subscriptionService, CANONICAL_PLANS } from '../services/subscriptionService';
 import { SubscriptionPlan, SubscriptionPlanId, SubscriptionOrder, OrderStatus } from '../types';
@@ -148,6 +149,23 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
     }
   };
 
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+
+  const handleCancelOrder = async () => {
+    if (!activeOrder || !currentUser?.id) return;
+    setCancellingOrder(true);
+    try {
+      await subscriptionService.cancelOrder(activeOrder.id, currentUser.id);
+      setActiveOrder(null);
+      const orders = await subscriptionService.getUserOrders(currentUser.id);
+      setUserOrders(orders);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Error cancelling order');
+    } finally {
+      setCancellingOrder(false);
+    }
+  };
+
   const handleCopyWallet = (addr: string) => {
     try {
       navigator.clipboard.writeText(addr);
@@ -275,7 +293,7 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
           <div className="lg:col-span-7 space-y-6">
             {/* Order Summary Card */}
             <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
                 <div>
                   <span className="text-[11px] font-mono text-slate-500 uppercase tracking-wider">
                     {t('subscription.uniqueOrderId')}
@@ -284,7 +302,18 @@ export const SubscriptionPage: React.FC<SubscriptionPageProps> = ({
                     {activeOrder.id}
                   </div>
                 </div>
-                <div>{getStatusBadge(activeOrder.status)}</div>
+                <div className="flex items-center gap-2">
+                  {getStatusBadge(activeOrder.status)}
+                  <button
+                    type="button"
+                    disabled={cancellingOrder}
+                    onClick={handleCancelOrder}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{cancellingOrder ? t('common.loading') : (t('subscription.cancelOrder') || 'لغو پرداخت')}</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">

@@ -31,7 +31,7 @@ import { TradeFormModal } from './components/trades/TradeFormModal';
 import { JournalFormModal } from './components/journals/JournalFormModal';
 import { ReplayModal } from './components/replay/ReplayModal';
 import { SEED_USER_SETTINGS } from './services/seedData';
-import { applyTheme, getInitialTheme } from './utils/theme';
+import { applyTheme, getInitialTheme, isDarkTheme } from './utils/theme';
 import { LanguageProvider, applyLanguage, getInitialLanguage, Language } from './i18n';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
@@ -56,6 +56,7 @@ export default function App() {
   const [isTradeModalOpen, setIsTradeModalOpen] = useState(false);
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
   const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
+  const [editingJournal, setEditingJournal] = useState<Journal | null>(null);
 
   // Setup repository based on active authentication
   const setupRepositoryForUser = useCallback((user: any | null) => {
@@ -160,8 +161,10 @@ export default function App() {
 
   // Theme toggle
   const handleToggleTheme = async () => {
-    const newTheme = settings.theme === 'dark' ? 'light' : 'dark';
+    const currentTheme = isDarkTheme() ? 'dark' : 'light';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
     applyTheme(newTheme);
+    setSettings((prev) => ({ ...prev, theme: newTheme }));
     try {
       const updated = await tradeRepository.updateUserSettings({ theme: newTheme });
       setSettings(updated);
@@ -404,6 +407,8 @@ export default function App() {
           onCreateAccount={handleCreateInitialAccount}
           onSignOut={handleSignOut}
           userEmail={currentUser.email}
+          currentTheme={settings.theme}
+          onToggleTheme={handleToggleTheme}
         />
       </LanguageProvider>
     );
@@ -444,6 +449,10 @@ export default function App() {
             isCloudConfigured={isCloudConfigured}
             onOpenAuthModal={() => {}}
             onSignOut={handleSignOut}
+            onNavigateToProfile={() => {
+              setCurrentPage('settings');
+              setInspectingTrade(null);
+            }}
           />
 
           {/* Error Banner when database query fails */}
@@ -569,6 +578,19 @@ export default function App() {
                 currentUser={currentUser}
                 isCloudConfigured={isCloudConfigured}
                 onImportLocalToCloud={handleImportLocalToCloud}
+                journals={journals}
+                selectedJournalId={selectedJournalId}
+                onSelectJournal={setSelectedJournalId}
+                onOpenNewJournal={() => {
+                  setEditingJournal(null);
+                  setIsJournalModalOpen(true);
+                }}
+                onEditJournal={(j) => {
+                  setEditingJournal(j);
+                  setIsJournalModalOpen(true);
+                }}
+                onDeleteJournal={handleDeleteJournal}
+                onSignOut={handleSignOut}
               />
             )}
           </main>
@@ -589,11 +611,23 @@ export default function App() {
           existingSymbols={Array.from(new Set(trades.map((t) => t.symbol))).filter(Boolean)}
         />
 
-        {/* Journal Modal (Create) */}
+        {/* Journal Modal (Create / Edit) */}
         <JournalFormModal
           isOpen={isJournalModalOpen}
-          onClose={() => setIsJournalModalOpen(false)}
-          onSave={handleCreateJournal}
+          onClose={() => {
+            setIsJournalModalOpen(false);
+            setEditingJournal(null);
+          }}
+          editingJournal={editingJournal}
+          onSave={async (data) => {
+            if (editingJournal) {
+              await handleUpdateJournal(editingJournal.id, data);
+            } else {
+              await handleCreateJournal(data);
+            }
+            setIsJournalModalOpen(false);
+            setEditingJournal(null);
+          }}
         />
 
         {/* Interactive Candle Replay Engine Modal */}

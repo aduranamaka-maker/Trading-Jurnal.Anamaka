@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, ShieldCheck } from 'lucide-react';
+import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, ShieldCheck, Sun, Moon } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { AccountType } from '../types';
 
@@ -13,12 +13,16 @@ interface OnboardingAccountPageProps {
   }) => Promise<void>;
   onSignOut: () => void;
   userEmail?: string;
+  currentTheme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
 }
 
 export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
   onCreateAccount,
   onSignOut,
   userEmail,
+  currentTheme = 'dark',
+  onToggleTheme,
 }) => {
   const { t, isRTL } = useTranslation();
 
@@ -80,12 +84,25 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={onSignOut}
-          className="text-xs text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 transition-colors cursor-pointer"
-        >
-          {t('header.signOut')}
-        </button>
+        <div className="flex items-center gap-2">
+          {onToggleTheme && (
+            <button
+              onClick={onToggleTheme}
+              title={currentTheme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
+              aria-label="Toggle Theme"
+              className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800/80 border border-slate-800 transition-colors cursor-pointer"
+            >
+              {currentTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          )}
+
+          <button
+            onClick={onSignOut}
+            className="text-xs text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-lg border border-slate-800 hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            {t('header.signOut')}
+          </button>
+        </div>
       </header>
 
       {/* Main Form */}

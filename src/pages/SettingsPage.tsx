@@ -13,11 +13,19 @@ import {
   FileSpreadsheet,
   FileJson,
   Globe,
+  BookOpen,
+  Plus,
+  Edit2,
+  LogOut,
+  Check,
+  CheckSquare,
+  Square,
 } from 'lucide-react';
-import { UserSettings } from '../types';
+import { Journal, UserSettings } from '../types';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { applyTheme } from '../utils/theme';
 import { useTranslation, Language, SUPPORTED_LANGUAGES } from '../i18n';
+import { formatCurrency } from '../utils/calculations';
 
 interface SettingsPageProps {
   settings: UserSettings;
@@ -29,6 +37,13 @@ interface SettingsPageProps {
   currentUser?: any | null;
   isCloudConfigured?: boolean;
   onImportLocalToCloud?: () => Promise<{ importedJournals: number; importedTrades: number }>;
+  journals?: Journal[];
+  selectedJournalId?: string;
+  onSelectJournal?: (id: string) => void;
+  onOpenNewJournal?: () => void;
+  onEditJournal?: (journal: Journal) => void;
+  onDeleteJournal?: (id: string) => void;
+  onSignOut?: () => void;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -41,12 +56,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   currentUser,
   isCloudConfigured = false,
   onImportLocalToCloud,
+  journals = [],
+  selectedJournalId = 'all',
+  onSelectJournal,
+  onOpenNewJournal,
+  onEditJournal,
+  onDeleteJournal,
+  onSignOut,
 }) => {
   const { t, language, setLanguage } = useTranslation();
 
-  const [traderName, setTraderName] = useState(settings.traderName);
-  const [email, setEmail] = useState(settings.email);
-  const [tradingBio, setTradingBio] = useState(settings.tradingBio);
+  const [traderName, setTraderName] = useState(
+    settings.traderName || (currentUser?.email ? currentUser.email.split('@')[0] : 'Trader')
+  );
+  // Real registered user email (no mock/fake default email)
+  const [email, setEmail] = useState(currentUser?.email || settings.email || '');
+  // Empty bio by default (no prefilled mock ICT goals)
+  const [tradingBio, setTradingBio] = useState(settings.tradingBio || '');
   const [experienceLevel, setExperienceLevel] = useState(settings.experienceLevel);
   const [currency, setCurrency] = useState(settings.currency);
   const [timeZone, setTimeZone] = useState(settings.timeZone);
@@ -59,11 +85,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const [isImportConfirmOpen, setIsImportConfirmOpen] = useState(false);
+  const [deletingJournalId, setDeletingJournalId] = useState<string | null>(null);
+  const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
 
-  // Sync state if settings prop changes from outside (e.g. header theme or language toggle)
+  // Sync state if settings prop or currentUser changes
   useEffect(() => {
     setTheme(settings.theme);
   }, [settings.theme]);
+
+  useEffect(() => {
+    if (currentUser?.email) {
+      setEmail(currentUser.email);
+    }
+  }, [currentUser?.email]);
 
   const handleSavePreferences = (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +127,156 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </div>
       )}
 
-      {/* Section 1: Trader Profile */}
+      {/* ========================================================================= */}
+      {/* SECTION 1: JOURNAL MANAGEMENT & ACTIVE SELECTION (Item 1)                 */}
+      {/* ========================================================================= */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <BookOpen className="h-4 w-4 text-emerald-400" />
+            <div>
+              <h2 className="text-sm font-semibold text-slate-100">
+                {language === 'fa' ? 'انتخاب ژورنال فعال و مدیریت حساب‌ها' : 'Active Journal & Account Management'}
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                {language === 'fa'
+                  ? 'تمام محاسبات، تحلیل‌ها و معاملات نرم‌افزار بر اساس ژورنال فعال انتخابی زیر انجام می‌شود.'
+                  : 'All dashboard calculations and trade records operate based on your selected active journal.'}
+              </p>
+            </div>
+          </div>
+
+          {onOpenNewJournal && (
+            <button
+              type="button"
+              onClick={onOpenNewJournal}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer shadow-xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{language === 'fa' ? 'ایجاد ژورنال جدید' : 'New Journal'}</span>
+            </button>
+          )}
+        </div>
+
+        {/* Journals List with Radio/Active Selector */}
+        <div className="space-y-2 pt-1">
+          {/* Option: All Journals */}
+          <div
+            onClick={() => onSelectJournal && onSelectJournal('all')}
+            className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+              selectedJournalId === 'all'
+                ? 'border-emerald-500/60 bg-emerald-500/10'
+                : 'border-slate-800/80 bg-slate-950/60 hover:border-slate-700'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                  selectedJournalId === 'all'
+                    ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                    : 'border-slate-600 bg-slate-900'
+                }`}
+              >
+                {selectedJournalId === 'all' && <Check className="h-3 w-3 stroke-[3]" />}
+              </div>
+              <div>
+                <span className="font-semibold text-xs text-slate-100 block">
+                  {t('header.allJournals')}
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  {language === 'fa'
+                    ? `ترکیب کل حساب‌های معاملاتی (${journals.length} حساب)`
+                    : `Consolidated view across all (${journals.length}) trading accounts`}
+                </span>
+              </div>
+            </div>
+
+            {selectedJournalId === 'all' && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                {language === 'fa' ? 'انتخاب فعلی' : 'Active'}
+              </span>
+            )}
+          </div>
+
+          {/* Individual User Journals */}
+          {journals.map((j) => {
+            const isSelected = selectedJournalId === j.id;
+            return (
+              <div
+                key={j.id}
+                onClick={() => onSelectJournal && onSelectJournal(j.id)}
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                  isSelected
+                    ? 'border-emerald-500/60 bg-emerald-500/10'
+                    : 'border-slate-800/80 bg-slate-950/60 hover:border-slate-700'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`flex h-5 w-5 items-center justify-center rounded-full border shrink-0 ${
+                      isSelected
+                        ? 'border-emerald-400 bg-emerald-500 text-slate-950'
+                        : 'border-slate-600 bg-slate-900'
+                    }`}
+                  >
+                    {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                  </div>
+
+                  <div className="min-w-0 truncate">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-xs text-slate-100 truncate">
+                        {j.name}
+                      </span>
+                      {j.accountLabel && (
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 font-mono">
+                          {j.accountLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-400 flex items-center gap-3 mt-0.5 font-mono">
+                      <span>{language === 'fa' ? 'موجودی' : 'Balance'}: {formatCurrency(j.currentBalance, j.currency)}</span>
+                      <span>•</span>
+                      <span>{language === 'fa' ? 'سرمایه اولیه' : 'Initial'}: {formatCurrency(j.initialBalance, j.currency)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  {isSelected && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      {language === 'fa' ? 'ژورنال فعال' : 'Active'}
+                    </span>
+                  )}
+                  {onEditJournal && (
+                    <button
+                      type="button"
+                      onClick={() => onEditJournal(j)}
+                      title={language === 'fa' ? 'ویرایش ژورنال' : 'Edit Journal'}
+                      className="p-1.5 text-slate-400 hover:text-emerald-400 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {onDeleteJournal && (
+                    <button
+                      type="button"
+                      onClick={() => setDeletingJournalId(j.id)}
+                      title={language === 'fa' ? 'حذف ژورنال' : 'Delete Journal'}
+                      className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ========================================================================= */}
+      {/* SECTION 2: TRADER PROFILE (Item 4: Real Email & No Fake Bio)              */}
+      {/* ========================================================================= */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
         <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
           <User className="h-4 w-4 text-emerald-400" />
@@ -112,6 +295,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 type="text"
                 value={traderName}
                 onChange={(e) => setTraderName(e.target.value)}
+                placeholder="Trader"
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -122,9 +306,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <input
                 type="email"
                 value={email}
+                readOnly={!!currentUser?.email}
                 onChange={(e) => setEmail(e.target.value)}
                 dir="ltr"
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+                placeholder="user@example.com"
+                className={`w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 font-mono focus:border-emerald-500 focus:outline-none ${
+                  currentUser?.email ? 'opacity-85' : ''
+                }`}
               />
             </div>
           </div>
@@ -137,6 +325,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               rows={2}
               value={tradingBio}
               onChange={(e) => setTradingBio(e.target.value)}
+              placeholder={language === 'fa' ? 'اهداف، پلن و سبک معاملاتی خود را بنویسید (اختیاری)...' : 'Write your trading goals and edge (optional)...'}
               className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none resize-none leading-relaxed"
             />
           </div>
@@ -149,7 +338,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               <select
                 value={experienceLevel}
                 onChange={(e) => setExperienceLevel(e.target.value as any)}
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
               >
                 <option value="Beginner">{t('settings.experienceBeginner')}</option>
                 <option value="Intermediate">{t('settings.experienceIntermediate')}</option>
@@ -159,233 +348,218 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
             <div>
               <label className="block text-slate-300 mb-1 font-medium">
-                {t('settings.defaultRisk')}
+                {t('settings.defaultRisk')} (%)
               </label>
               <input
                 type="number"
-                step="0.25"
+                step="0.1"
                 min="0.1"
                 max="10"
                 value={defaultRiskPercent}
                 onChange={(e) => setDefaultRiskPercent(parseFloat(e.target.value) || 1)}
-                dir="ltr"
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none font-mono"
               />
+            </div>
+          </div>
+
+          {/* Section: Localization & Theme */}
+          <div className="pt-3 border-t border-slate-800/80">
+            <h3 className="text-xs font-semibold text-slate-200 mb-3 flex items-center gap-2">
+              <Globe className="h-3.5 w-3.5 text-emerald-400" />
+              <span>{t('settings.localization')}</span>
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-slate-300 mb-1 font-medium">
+                  {t('settings.theme')}
+                </label>
+                <select
+                  value={theme}
+                  onChange={(e) => {
+                    const next = e.target.value as 'dark' | 'light';
+                    setTheme(next);
+                    applyTheme(next);
+                  }}
+                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="dark">{t('settings.themeDark')}</option>
+                  <option value="light">{t('settings.themeLight')}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 mb-1 font-medium">
+                  {t('settings.currency')}
+                </label>
+                <input
+                  type="text"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 font-mono focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 mb-1 font-medium">
+                  {t('settings.timeZone')}
+                </label>
+                <select
+                  value={timeZone}
+                  onChange={(e) => setTimeZone(e.target.value)}
+                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 font-mono text-[11px] focus:border-emerald-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="UTC">UTC (Coordinated Universal Time)</option>
+                  <option value="Asia/Tehran">Asia/Tehran (Iran Standard Time)</option>
+                  <option value="Asia/Dubai">Asia/Dubai (GST +4)</option>
+                  <option value="Europe/London">Europe/London (GMT/BST)</option>
+                  <option value="America/New_York">America/New_York (EST/EDT)</option>
+                  <option value="Asia/Tokyo">Asia/Tokyo (JST +9)</option>
+                </select>
+              </div>
             </div>
           </div>
 
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer shadow-xs"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>{t('settings.saveChanges')}</span>
+              <span>{t('settings.savePreferences')}</span>
             </button>
           </div>
         </form>
       </div>
 
-      {/* Section 2: Display & Regional Preferences */}
+      {/* ========================================================================= */}
+      {/* SECTION 3: ACCOUNT SESSION & SIGN OUT (Item 2)                            */}
+      {/* ========================================================================= */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
-          <Sliders className="h-4 w-4 text-emerald-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
-            {t('settings.displayPreferences')}
-          </h2>
+        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <Shield className="h-4 w-4 text-purple-400" />
+            <h2 className="text-sm font-semibold text-slate-100">
+              {language === 'fa' ? 'حساب کاربری و وضعیت ورود' : 'Account & Session'}
+            </h2>
+          </div>
+
+          {currentUser && (
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              {language === 'fa' ? 'متصل به حساب ابری' : 'Cloud Active'}
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-          {/* Base Currency */}
+        <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
           <div>
-            <label className="block text-slate-300 mb-1 font-medium">
-              {t('settings.baseCurrency')}
-            </label>
-            <select
-              value={currency}
-              onChange={(e) => {
-                setCurrency(e.target.value);
-                onUpdateSettings({ currency: e.target.value });
-              }}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="USD">USD ($) - US Dollar</option>
-              <option value="EUR">EUR (€) - Euro</option>
-              <option value="GBP">GBP (£) - British Pound</option>
-              <option value="JPY">JPY (¥) - Japanese Yen</option>
-              <option value="AUD">AUD ($) - Australian Dollar</option>
-              <option value="CAD">CAD ($) - Canadian Dollar</option>
-            </select>
+            <span className="text-slate-400 block mb-0.5">
+              {language === 'fa' ? 'ایمیل ثبت‌نام‌شده:' : 'Registered Email:'}
+            </span>
+            <span className="font-mono text-slate-100 font-semibold text-sm">
+              {currentUser?.email || (language === 'fa' ? 'حساب دمو محلی' : 'Local Demo Session')}
+            </span>
           </div>
 
-          {/* Timezone */}
-          <div>
-            <label className="block text-slate-300 mb-1 font-medium">
-              {t('settings.timeZone')}
-            </label>
-            <select
-              value={timeZone}
-              onChange={(e) => {
-                setTimeZone(e.target.value);
-                onUpdateSettings({ timeZone: e.target.value });
-              }}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+          {onSignOut && currentUser && (
+            <button
+              type="button"
+              onClick={() => setIsSignOutConfirmOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-xl transition-colors cursor-pointer"
             >
-              <option value="America/New_York">New York (EST/EDT)</option>
-              <option value="Europe/London">London (GMT/BST)</option>
-              <option value="Europe/Frankfurt">Frankfurt / Paris (CET)</option>
-              <option value="Asia/Tehran">Tehran (IRST/IRDT)</option>
-              <option value="Asia/Tokyo">Tokyo (JST)</option>
-              <option value="Asia/Singapore">Singapore (SGT)</option>
-              <option value="UTC">UTC (Universal)</option>
-            </select>
-          </div>
-
-          {/* Theme Selector */}
-          <div>
-            <label className="block text-slate-300 mb-1 font-medium">
-              {t('settings.theme')}
-            </label>
-            <select
-              value={theme}
-              onChange={(e) => {
-                const val = e.target.value as 'dark' | 'light';
-                setTheme(val);
-                applyTheme(val);
-                onUpdateSettings({ theme: val });
-              }}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
-            >
-              <option value="dark">{t('settings.darkTheme')}</option>
-              <option value="light">{t('settings.lightTheme')}</option>
-            </select>
-          </div>
-
-          {/* Language Selector */}
-          <div>
-            <label className="block text-slate-300 mb-1 font-medium flex items-center gap-1">
-              <Globe className="h-3.5 w-3.5 text-emerald-400" />
-              <span>{t('settings.language')}</span>
-            </label>
-            <select
-              value={language}
-              onChange={(e) => {
-                const val = e.target.value as Language;
-                setLanguage(val);
-                onUpdateSettings({ language: val });
-              }}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none font-medium cursor-pointer"
-            >
-              {SUPPORTED_LANGUAGES.map((langItem) => (
-                <option key={langItem.code} value={langItem.code}>
-                  {langItem.flag} {langItem.nativeName} ({langItem.label})
-                </option>
-              ))}
-            </select>
-          </div>
+              <LogOut className="h-3.5 w-3.5" />
+              <span>{language === 'fa' ? 'خروج از حساب کاربری' : 'Sign Out'}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Section 3: Data Management & Backup */}
+      {/* ========================================================================= */}
+      {/* SECTION 4: DATA EXPORT & HOUSEKEEPING                                     */}
+      {/* ========================================================================= */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
         <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
-          <Download className="h-4 w-4 text-emerald-400" />
+          <Download className="h-4 w-4 text-blue-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            {t('settings.dataManagement')}
+            {t('settings.exportTitle')}
           </h2>
         </div>
 
-        <p className="text-xs text-slate-400 leading-relaxed">
-          {t('settings.exportDescription')}
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          <button
-            onClick={onExportCSV}
-            className="flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
-            <span>{t('settings.exportCsv')}</span>
-          </button>
-
-          <button
-            onClick={onExportJSON}
-            className="flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-800 bg-slate-950/80 hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
-          >
-            <FileJson className="h-4 w-4 text-cyan-400" />
-            <span>{t('settings.exportJson')}</span>
-          </button>
-        </div>
-
-        {/* Prototype Reset Controls */}
-        <div className="mt-4 pt-4 border-t border-slate-800 space-y-3">
-          <h3 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-            Prototype Data Controls
-          </h3>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              onClick={() => setIsResetConfirmOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-amber-400 hover:text-amber-300 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 transition-colors"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>{t('settings.resetData')}</span>
-            </button>
-
-            <button
-              onClick={() => setIsClearConfirmOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-rose-400 hover:text-rose-300 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 transition-colors"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>{t('settings.clearAll')}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Explicit Cloud Transition: Local Data to Cloud Account */}
-        {currentUser && onImportLocalToCloud && (
-          <div className="mt-4 pt-4 border-t border-slate-800 space-y-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-xs font-semibold text-slate-200">
-                  Import Local Demo Data to Cloud Account
-                </h4>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Explicitly migrate your local browser demo journals and trades to your authenticated Supabase PostgreSQL account ({currentUser.email}).
-                </p>
-              </div>
-              <button
-                onClick={() => setIsImportConfirmOpen(true)}
-                className="px-3 py-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg transition-colors shrink-0"
-              >
-                Import Local Data
-              </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-800 bg-slate-950">
+            <div>
+              <span className="text-xs font-semibold text-slate-200 block">
+                {t('settings.exportCSV')}
+              </span>
+              <span className="text-[11px] text-slate-500">
+                {t('settings.exportCSVDesc')}
+              </span>
             </div>
-            {importNotice && (
-              <p className="text-xs font-mono text-emerald-400">{importNotice}</p>
-            )}
+            <button
+              type="button"
+              onClick={onExportCSV}
+              className="p-2 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+            </button>
           </div>
-        )}
-      </div>
 
-      {/* Section 4: Security & Cloud Integration Status */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-3">
-        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
-          <Shield className="h-4 w-4 text-purple-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
-            Account Authentication & Cloud Security Status
-          </h2>
+          <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-800 bg-slate-950">
+            <div>
+              <span className="text-xs font-semibold text-slate-200 block">
+                {t('settings.exportJSON')}
+              </span>
+              <span className="text-[11px] text-slate-500">
+                {t('settings.exportJSONDesc')}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onExportJSON}
+              className="p-2 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <FileJson className="h-4 w-4 text-blue-400" />
+            </button>
+          </div>
         </div>
-        <p className="text-xs text-slate-400 leading-relaxed">
-          {currentUser
-            ? `Signed in as ${currentUser.email}. All data modifications are committed directly to your private Supabase PostgreSQL tables protected by Row Level Security (RLS).`
-            : isCloudConfigured
-            ? 'Supabase client is configured in your environment. Click "Cloud Login" in the header to access your private PostgreSQL database.'
-            : 'Currently running in Local Demo Mode. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in your environment to activate authenticated cloud storage.'}
-        </p>
       </div>
 
       {/* Confirmation Modals */}
+      <ConfirmationModal
+        isOpen={!!deletingJournalId}
+        title={language === 'fa' ? 'حذف ژورنال معاملاتی' : 'Delete Journal'}
+        message={
+          language === 'fa'
+            ? 'آیا از حذف این ژورنال و تمام سوابق معاملاتی مربوط به آن اطمینان دارید؟'
+            : 'Are you sure you want to permanently delete this journal and its trades?'
+        }
+        confirmLabel={language === 'fa' ? 'حذف دائمی' : 'Delete Permanently'}
+        isDestructive={true}
+        onConfirm={() => {
+          if (deletingJournalId && onDeleteJournal) {
+            onDeleteJournal(deletingJournalId);
+            setDeletingJournalId(null);
+          }
+        }}
+        onCancel={() => setDeletingJournalId(null)}
+      />
+
+      <ConfirmationModal
+        isOpen={isSignOutConfirmOpen}
+        title={language === 'fa' ? 'خروج از حساب کاربری' : 'Sign Out Confirmation'}
+        message={
+          language === 'fa'
+            ? 'آیا از خروج از حساب کاربری اطمینان دارید؟'
+            : 'Are you sure you want to sign out of your account?'
+        }
+        confirmLabel={language === 'fa' ? 'خروج از حساب' : 'Sign Out'}
+        isDestructive={true}
+        onConfirm={() => {
+          setIsSignOutConfirmOpen(false);
+          if (onSignOut) onSignOut();
+        }}
+        onCancel={() => setIsSignOutConfirmOpen(false)}
+      />
+
       <ConfirmationModal
         isOpen={isResetConfirmOpen}
         title={t('settings.resetConfirmTitle')}
@@ -410,26 +584,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           setIsClearConfirmOpen(false);
         }}
         onCancel={() => setIsClearConfirmOpen(false)}
-      />
-
-      <ConfirmationModal
-        isOpen={isImportConfirmOpen}
-        title="Migrate Local Demo Records to Cloud"
-        message={`Are you sure you want to copy your local demo journals and trades into your cloud account (${currentUser?.email})? This will create cloud records without modifying your local copy.`}
-        confirmLabel="Proceed with Cloud Import"
-        isDestructive={false}
-        onConfirm={async () => {
-          if (onImportLocalToCloud) {
-            try {
-              const res = await onImportLocalToCloud();
-              setImportNotice(`Import complete: ${res.importedJournals} journals, ${res.importedTrades} trades copied to cloud.`);
-            } catch (err: any) {
-              setImportNotice(`Import failed: ${err?.message}`);
-            }
-          }
-          setIsImportConfirmOpen(false);
-        }}
-        onCancel={() => setIsImportConfirmOpen(false)}
       />
     </div>
   );

@@ -500,6 +500,7 @@ export const fr: TranslationKeys = {
     pendingReview: 'En attente de vérification',
     approved: 'Approuvé',
     rejected: 'Rejeté',
+    cancelOrder: 'Annuler le Paiement',
     uniqueOrderId: 'Identifiant Unique de Commande',
     orderStatus: 'Statut de la Commande',
     planDetails: 'Détails de la Formule',

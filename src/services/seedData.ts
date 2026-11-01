@@ -43,10 +43,10 @@ export const SEED_JOURNALS: Journal[] = [
 ];
 
 export const SEED_USER_SETTINGS: UserSettings = {
-  traderName: 'Alex Vance',
-  email: 'alex.vance.trader@gmail.com',
-  tradingBio: 'Systematic discretionary trader focusing on ICT Fair Value Gaps, London liquidity sweeps, and NY morning index breakouts.',
-  experienceLevel: 'Advanced',
+  traderName: 'Trader',
+  email: '',
+  tradingBio: '',
+  experienceLevel: 'Intermediate',
   theme: 'dark',
   language: 'en',
   currency: 'USD',

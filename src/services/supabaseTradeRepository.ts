@@ -633,43 +633,81 @@ export class SupabaseTradeRepository implements ITradeRepository {
   // --- USER SETTINGS & PROFILES ---
 
   async getUserSettings(): Promise<UserSettings> {
-    const userId = await this.getUserId();
-    const { data, error } = await this.client
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
-
-    if (error || !data) {
-      return {
-        ...SEED_USER_SETTINGS,
-        traderName: 'Trader',
-        timeZone: 'UTC',
-      };
+    let localSaved: Partial<UserSettings> = {};
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const raw = localStorage.getItem('tradejournal_settings_v1');
+        if (raw) localSaved = JSON.parse(raw);
+      } catch {}
     }
 
-    return {
-      ...SEED_USER_SETTINGS,
-      traderName: data.display_name || 'Trader',
-      timeZone: data.timezone || 'UTC',
-    };
+    const savedTheme = (typeof window !== 'undefined' && window.localStorage
+      ? (localStorage.getItem('tradejournal_theme') as 'dark' | 'light')
+      : null) || localSaved.theme || 'dark';
+
+    try {
+      const userId = await this.getUserId();
+      const { data, error } = await this.client
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (error || !data) {
+        return {
+          ...SEED_USER_SETTINGS,
+          ...localSaved,
+          theme: savedTheme,
+          traderName: localSaved.traderName || 'Trader',
+          timeZone: localSaved.timeZone || 'UTC',
+        };
+      }
+
+      return {
+        ...SEED_USER_SETTINGS,
+        ...localSaved,
+        theme: savedTheme,
+        traderName: data.display_name || localSaved.traderName || 'Trader',
+        timeZone: data.timezone || localSaved.timeZone || 'UTC',
+      };
+    } catch {
+      return {
+        ...SEED_USER_SETTINGS,
+        ...localSaved,
+        theme: savedTheme,
+      };
+    }
   }
 
   async updateUserSettings(updates: Partial<UserSettings>): Promise<UserSettings> {
-    const userId = await this.getUserId();
-    const payload: any = {
-      updated_at: new Date().toISOString(),
-    };
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const raw = localStorage.getItem('tradejournal_settings_v1');
+        const current = raw ? JSON.parse(raw) : {};
+        const updated = { ...current, ...updates };
+        localStorage.setItem('tradejournal_settings_v1', JSON.stringify(updated));
+        if (updates.theme) {
+          localStorage.setItem('tradejournal_theme', updates.theme);
+        }
+      } catch {}
+    }
 
-    if (updates.traderName) payload.display_name = updates.traderName;
-    if (updates.timeZone) payload.timezone = updates.timeZone;
+    try {
+      const userId = await this.getUserId();
+      const payload: any = {
+        updated_at: new Date().toISOString(),
+      };
 
-    await this.client
-      .from('profiles')
-      .upsert({
-        id: userId,
-        ...payload,
-      });
+      if (updates.traderName) payload.display_name = updates.traderName;
+      if (updates.timeZone) payload.timezone = updates.timeZone;
+
+      await this.client
+        .from('profiles')
+        .upsert({
+          id: userId,
+          ...payload,
+        });
+    } catch {}
 
     return this.getUserSettings();
   }

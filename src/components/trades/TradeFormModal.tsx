@@ -1,6 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { X, AlertCircle } from 'lucide-react';
-import { Journal, Trade, TradeDirection, TradeStatus } from '../../types';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  X,
+  AlertCircle,
+  Star,
+  Plus,
+  Check,
+  ChevronDown,
+  Award,
+  Smile,
+  LogOut,
+  Tag,
+  Search,
+} from 'lucide-react';
+import { Journal, Trade, TradeDirection, TradeStatus, EmotionalTag } from '../../types';
 import { useTranslation } from '../../i18n';
 import { toDateTimeLocalString, fromDateTimeLocalString } from '../../utils/dateUtils';
 
@@ -15,6 +27,76 @@ interface TradeFormModalProps {
   existingSymbols?: string[];
 }
 
+// Comprehensive catalog of standard symbols across Forex, Commodities, Indices, Crypto
+const DEFAULT_SYMBOLS_CATALOG = [
+  // Forex Majors & Minors
+  'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'USDCAD', 'AUDUSD', 'NZDUSD',
+  'EURGBP', 'EURJPY', 'GBPJPY', 'AUDJPY', 'EURAUD', 'EURCAD', 'GBPCHF',
+  'CADJPY', 'NZDJPY', 'GBPAUD', 'GBPCAD', 'AUDCAD', 'AUDNZD', 'USDTRY', 'USDCNH',
+  // Commodities
+  'XAUUSD', 'XAGUSD', 'USOIL', 'UKOIL', 'NATGAS', 'COPPER',
+  // Indices
+  'NAS100', 'US30', 'SPX500', 'GER40', 'UK100', 'JPN225', 'FRA40', 'EUSTX50',
+  // Crypto
+  'BTCUSD', 'ETHUSD', 'SOLUSD', 'XRPUSD', 'BNBUSD',
+];
+
+const DEFAULT_STRATEGIES_CATALOG = [
+  'ICT Fair Value Gap (FVG)',
+  'Liquidity Sweep & MSS',
+  'Order Block (OB) Retest',
+  'Break & Retest',
+  'Trend Continuation',
+  'NY Open Momentum Breakout',
+  'London Killzone Sweep',
+  'Range-Bound Mean Reversion',
+  'Supply & Demand Zone',
+  'Fibonacci Golden Pocket',
+];
+
+const DEFAULT_RATIONALES_CATALOG = [
+  'جمع‌آوری نقدینگی سقف سشن آسیا',
+  'تأیید FVG پنج دقیقه‌ای با کندل مومنتوم',
+  'برخورد به اوردر بلاک H4 در جهت روند',
+  'شکست ساختار بازار (MSS) با بدنه قوی',
+  'واگرایی مثبت RSI در کف دوگانه',
+  'برخورد به لول ۰.۶۱۸ فیبوناچی گلدن پاکت',
+  'ری‌تست حمایت شکسته شده به مقاومت',
+  'ورود بعد از انتشار خبر اقتصادی در جهت روند',
+  'جریان سفارشات صعودی (Order Flow Confirmation)',
+];
+
+const DEFAULT_EXIT_REASONS = [
+  'حد سود کامل فعال شد (TP Hit)',
+  'حد ضرر فعال شد (SL Hit)',
+  'تریلینگ استاپ به نقطه سر‌به‌سر (Trailing / Breakeven)',
+  'خروج دستی پیش از موعد (Manual Early Exit)',
+  'پایان سشن معاملاتی / پایان روز (Session / Weekend Close)',
+  'باطل شدن ستاپ معاملاتی (Setup Invalidated)',
+  'نوسان شدید و غیرمنتظره خبر (News Volatility)',
+  'سیو سود پله‌ای (Partial Take Profit)',
+];
+
+const EMOTIONAL_TAGS_CONFIG: { id: EmotionalTag; labelFa: string; labelEn: string }[] = [
+  { id: 'Disciplined', labelFa: 'انضباط', labelEn: 'Disciplined' },
+  { id: 'Confidence', labelFa: 'اعتماد‌به‌نفس', labelEn: 'Confidence' },
+  { id: 'Patient', labelFa: 'صبور', labelEn: 'Patient' },
+  { id: 'FOMO', labelFa: 'فومو (ترس جا ماندن)', labelEn: 'FOMO' },
+  { id: 'Greed', labelFa: 'طمع', labelEn: 'Greed' },
+  { id: 'Fear', labelFa: 'ترس', labelEn: 'Fear' },
+  { id: 'Hesitation', labelFa: 'تردید', labelEn: 'Hesitation' },
+  { id: 'Revenge', labelFa: 'انتقامی', labelEn: 'Revenge' },
+  { id: 'Overtrading', labelFa: 'اورترید', labelEn: 'Overtrading' },
+];
+
+const SETUP_GRADES: { grade: 'A+' | 'A' | 'B' | 'C' | 'D'; label: string; score: number }[] = [
+  { grade: 'A+', label: 'A+', score: 5 },
+  { grade: 'A', label: 'A', score: 4 },
+  { grade: 'B', label: 'B', score: 3 },
+  { grade: 'C', label: 'C', score: 2 },
+  { grade: 'D', label: 'D', score: 1 },
+];
+
 export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   isOpen,
   onClose,
@@ -25,7 +107,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   favoriteSymbols = [],
   existingSymbols = [],
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isFa = language === 'fa';
+
   const [journalId, setJournalId] = useState<string>(journals[0]?.id || '');
   const [symbol, setSymbol] = useState('');
   const [direction, setDirection] = useState<TradeDirection>('LONG');
@@ -37,21 +121,93 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   const [volume, setVolume] = useState<string>('1.0');
   const [stopLoss, setStopLoss] = useState<string>('');
   const [takeProfit, setTakeProfit] = useState<string>('');
-  const [commission, setCommission] = useState<string>('0');
-  const [swap, setSwap] = useState<string>('0');
   const [pnlType, setPnlType] = useState<'PROFIT' | 'LOSS'>('PROFIT');
   const [pnlAmount, setPnlAmount] = useState<string>('');
-  const [strategy, setStrategy] = useState<string>(strategies[0] || '');
-  const [entryRationale, setEntryRationale] = useState<string>('');
+  const [strategy, setStrategy] = useState<string>('');
+  const [selectedRationales, setSelectedRationales] = useState<string[]>([]);
+  const [setupGrade, setSetupGrade] = useState<'A+' | 'A' | 'B' | 'C' | 'D'>('A');
+  const [emotionalState, setEmotionalState] = useState<EmotionalTag[]>(['Disciplined']);
+  const [exitReason, setExitReason] = useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const availableSymbols = React.useMemo(() => {
-    const set = new Set<string>();
-    (favoriteSymbols || []).forEach((s) => s && set.add(s.toUpperCase().trim()));
-    (existingSymbols || []).forEach((s) => s && set.add(s.toUpperCase().trim()));
-    return Array.from(set).sort();
-  }, [favoriteSymbols, existingSymbols]);
+  // --- STARRED & CUSTOM SYMBOLS (Item 7) ---
+  const [starredSymbols, setStarredSymbols] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('tradejournal_starred_symbols');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return ['EURUSD', 'GBPUSD', 'XAUUSD', 'NAS100', 'USDJPY', 'US30'];
+  });
+  const [isSymbolDropdownOpen, setIsSymbolDropdownOpen] = useState(false);
+  const [symbolSearchQuery, setSymbolSearchQuery] = useState('');
+  const symbolDropdownRef = useRef<HTMLDivElement>(null);
 
+  // --- STARRED & CUSTOM STRATEGIES (Item 8) ---
+  const [savedStrategies, setSavedStrategies] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('tradejournal_custom_strategies');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        const combined = Array.from(new Set([...strategies, ...parsed, ...DEFAULT_STRATEGIES_CATALOG]));
+        return combined;
+      }
+    } catch {}
+    return Array.from(new Set([...strategies, ...DEFAULT_STRATEGIES_CATALOG]));
+  });
+  const [starredStrategies, setStarredStrategies] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('tradejournal_starred_strategies');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return ['ICT Fair Value Gap (FVG)', 'Liquidity Sweep & MSS'];
+  });
+  const [isStrategyDropdownOpen, setIsStrategyDropdownOpen] = useState(false);
+  const [newStrategyInput, setNewStrategyInput] = useState('');
+  const [showNewStrategyBox, setShowNewStrategyBox] = useState(false);
+  const strategyDropdownRef = useRef<HTMLDivElement>(null);
+
+  // --- STARRED & CUSTOM RATIONALES (Item 9) ---
+  const [savedRationales, setSavedRationales] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('tradejournal_custom_rationales');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return Array.from(new Set([...parsed, ...DEFAULT_RATIONALES_CATALOG]));
+      }
+    } catch {}
+    return DEFAULT_RATIONALES_CATALOG;
+  });
+  const [starredRationales, setStarredRationales] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('tradejournal_starred_rationales');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return ['جمع‌آوری نقدینگی سقف سشن آسیا', 'تأیید FVG پنج دقیقه‌ای با کندل مومنتوم'];
+  });
+  const [isRationaleDropdownOpen, setIsRationaleDropdownOpen] = useState(false);
+  const [newRationaleInput, setNewRationaleInput] = useState('');
+  const [showNewRationaleBox, setShowNewRationaleBox] = useState(false);
+  const rationaleDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Click outside listener for all custom combobox dropdowns
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (symbolDropdownRef.current && !symbolDropdownRef.current.contains(target)) {
+        setIsSymbolDropdownOpen(false);
+      }
+      if (strategyDropdownRef.current && !strategyDropdownRef.current.contains(target)) {
+        setIsStrategyDropdownOpen(false);
+      }
+      if (rationaleDropdownRef.current && !rationaleDropdownRef.current.contains(target)) {
+        setIsRationaleDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  // Sync state on trade edit or open
   useEffect(() => {
     if (editingTrade) {
       setJournalId(editingTrade.journalId);
@@ -65,8 +221,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setVolume(editingTrade.volume?.toString() || '1.0');
       setStopLoss(editingTrade.stopLoss?.toString() || '');
       setTakeProfit(editingTrade.takeProfit?.toString() || '');
-      setCommission(editingTrade.commission?.toString() || '0');
-      setSwap(editingTrade.swap?.toString() || '0');
       const rawPnl = editingTrade.netPnl ?? 0;
       if (rawPnl >= 0) {
         setPnlType('PROFIT');
@@ -75,15 +229,24 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
         setPnlType('LOSS');
         setPnlAmount(Math.abs(rawPnl).toString());
       }
-      setStrategy(editingTrade.review?.strategy || strategies[0] || '');
-      setEntryRationale(editingTrade.review?.entryRationale || '');
+      setStrategy(editingTrade.review?.strategy || savedStrategies[0] || '');
+      // Parse rationales
+      const existingRationale = editingTrade.review?.entryRationale || '';
+      if (existingRationale) {
+        const parts = existingRationale.split(' • ').map((s) => s.trim()).filter(Boolean);
+        setSelectedRationales(parts.length > 0 ? parts : [existingRationale]);
+      } else {
+        setSelectedRationales([]);
+      }
+      setSetupGrade(editingTrade.review?.setupGrade || 'A');
+      setEmotionalState(editingTrade.review?.emotionalState || ['Disciplined']);
+      setExitReason(editingTrade.review?.exitReason || DEFAULT_EXIT_REASONS[0]);
     } else {
-      // Default to current local time without offset drift
       const now = new Date();
       setEntryTime(toDateTimeLocalString(now));
       setExitTime(toDateTimeLocalString(new Date(now.getTime() + 3600000)));
       setJournalId(journals[0]?.id || '');
-      const defaultSym = favoriteSymbols?.[0] || existingSymbols?.[0] || '';
+      const defaultSym = starredSymbols[0] || DEFAULT_SYMBOLS_CATALOG[0];
       setSymbol(defaultSym);
       setDirection('LONG');
       setStatus('CLOSED');
@@ -92,15 +255,154 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setVolume('1.0');
       setStopLoss('');
       setTakeProfit('');
-      setCommission('0');
-      setSwap('0');
       setPnlType('PROFIT');
       setPnlAmount('');
-      setStrategy(strategies[0] || '');
-      setEntryRationale('');
+      setStrategy(starredStrategies[0] || savedStrategies[0] || '');
+      setSelectedRationales(starredRationales[0] ? [starredRationales[0]] : []);
+      setSetupGrade('A');
+      setEmotionalState(['Disciplined']);
+      setExitReason(DEFAULT_EXIT_REASONS[0]);
     }
     setErrors({});
-  }, [editingTrade, isOpen, journals, strategies, favoriteSymbols, existingSymbols]);
+  }, [editingTrade, isOpen, journals]);
+
+  // Toggle star for symbol
+  const handleToggleStarSymbol = (sym: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const upper = sym.toUpperCase().trim();
+    let updated: string[];
+    if (starredSymbols.includes(upper)) {
+      updated = starredSymbols.filter((s) => s !== upper);
+    } else {
+      updated = [upper, ...starredSymbols];
+    }
+    setStarredSymbols(updated);
+    try {
+      localStorage.setItem('tradejournal_starred_symbols', JSON.stringify(updated));
+    } catch {}
+  };
+
+  // Toggle star for strategy
+  const handleToggleStarStrategy = (strat: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    let updated: string[];
+    if (starredStrategies.includes(strat)) {
+      updated = starredStrategies.filter((s) => s !== strat);
+    } else {
+      updated = [strat, ...starredStrategies];
+    }
+    setStarredStrategies(updated);
+    try {
+      localStorage.setItem('tradejournal_starred_strategies', JSON.stringify(updated));
+    } catch {}
+  };
+
+  // Add new custom strategy (Item 8)
+  const handleAddNewStrategy = () => {
+    const trimmed = newStrategyInput.trim();
+    if (!trimmed) return;
+    if (!savedStrategies.includes(trimmed)) {
+      const updated = [trimmed, ...savedStrategies];
+      setSavedStrategies(updated);
+      try {
+        localStorage.setItem('tradejournal_custom_strategies', JSON.stringify(updated));
+      } catch {}
+    }
+    setStrategy(trimmed);
+    setNewStrategyInput('');
+    setShowNewStrategyBox(false);
+  };
+
+  // Toggle star for rationale
+  const handleToggleStarRationale = (rat: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    let updated: string[];
+    if (starredRationales.includes(rat)) {
+      updated = starredRationales.filter((r) => r !== rat);
+    } else {
+      updated = [rat, ...starredRationales];
+    }
+    setStarredRationales(updated);
+    try {
+      localStorage.setItem('tradejournal_starred_rationales', JSON.stringify(updated));
+    } catch {}
+  };
+
+  // Add new custom rationale (Item 9)
+  const handleAddNewRationale = () => {
+    const trimmed = newRationaleInput.trim();
+    if (!trimmed) return;
+    if (!savedRationales.includes(trimmed)) {
+      const updated = [trimmed, ...savedRationales];
+      setSavedRationales(updated);
+      try {
+        localStorage.setItem('tradejournal_custom_rationales', JSON.stringify(updated));
+      } catch {}
+    }
+    if (!selectedRationales.includes(trimmed)) {
+      setSelectedRationales([...selectedRationales, trimmed]);
+    }
+    setNewRationaleInput('');
+    setShowNewRationaleBox(false);
+  };
+
+  // Multi-select toggle for rationale
+  const handleToggleRationaleSelection = (rat: string) => {
+    if (selectedRationales.includes(rat)) {
+      setSelectedRationales(selectedRationales.filter((r) => r !== rat));
+    } else {
+      setSelectedRationales([...selectedRationales, rat]);
+    }
+  };
+
+  // Toggle emotional tags (Item 11)
+  const handleToggleEmotion = (tag: EmotionalTag) => {
+    if (emotionalState.includes(tag)) {
+      if (emotionalState.length > 1) {
+        setEmotionalState(emotionalState.filter((t) => t !== tag));
+      }
+    } else {
+      setEmotionalState([...emotionalState, tag]);
+    }
+  };
+
+  // Computed all symbols list ordered by starred first, then filtered
+  const sortedSymbols = useMemo(() => {
+    const pool = Array.from(
+      new Set([
+        ...starredSymbols,
+        ...favoriteSymbols.map((s) => s.toUpperCase()),
+        ...existingSymbols.map((s) => s.toUpperCase()),
+        ...DEFAULT_SYMBOLS_CATALOG,
+      ])
+    ).filter(Boolean);
+
+    const q = symbolSearchQuery.toUpperCase().trim();
+    const filtered = q ? pool.filter((s) => s.includes(q)) : pool;
+
+    const starredPart = filtered.filter((s) => starredSymbols.includes(s));
+    const nonStarredPart = filtered.filter((s) => !starredSymbols.includes(s));
+
+    return {
+      starred: starredPart,
+      others: nonStarredPart,
+      isCustomQuery: q.length >= 2 && !pool.includes(q),
+    };
+  }, [starredSymbols, favoriteSymbols, existingSymbols, symbolSearchQuery]);
+
+  // Computed strategies ordered by starred first
+  const sortedStrategies = useMemo(() => {
+    const starred = savedStrategies.filter((s) => starredStrategies.includes(s));
+    const others = savedStrategies.filter((s) => !starredStrategies.includes(s));
+    return [...starred, ...others];
+  }, [savedStrategies, starredStrategies]);
+
+  // Computed rationales ordered by starred first
+  const sortedRationales = useMemo(() => {
+    const starred = savedRationales.filter((r) => starredRationales.includes(r));
+    const others = savedRationales.filter((r) => !starredRationales.includes(r));
+    return [...starred, ...others];
+  }, [savedRationales, starredRationales]);
 
   if (!isOpen) return null;
 
@@ -135,8 +437,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
     const numVol = parseFloat(volume);
     const numSl = stopLoss ? parseFloat(stopLoss) : undefined;
     const numTp = takeProfit ? parseFloat(takeProfit) : undefined;
-    const numComm = parseFloat(commission) || 0;
-    const numSwap = parseFloat(swap) || 0;
+    // Commission and swap are removed from form per Item 10; set to 0
+    const numComm = 0;
+    const numSwap = 0;
     const absPnl = parseFloat(pnlAmount) || 0;
     const numNet = status === 'CLOSED'
       ? (pnlType === 'PROFIT' ? Math.abs(absPnl) : -Math.abs(absPnl))
@@ -152,6 +455,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       }
     }
 
+    const ratingScore = SETUP_GRADES.find((g) => g.grade === setupGrade)?.score || 4;
+    const joinedRationale = selectedRationales.join(' • ');
+
     const tradeData: Partial<Trade> = {
       journalId,
       symbol: symbol.toUpperCase().trim(),
@@ -166,7 +472,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       takeProfit: numTp,
       commission: numComm,
       swap: numSwap,
-      grossPnl: numNet + numComm + numSwap,
+      grossPnl: numNet,
       netPnl: numNet,
       rMultiple,
       source: 'MANUAL',
@@ -198,14 +504,16 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       review: {
         isComplete: editingTrade?.review?.isComplete || false,
         strategy,
-        entryRationale,
+        entryRationale: joinedRationale,
+        setupGrade,
+        exitReason: status === 'CLOSED' ? exitReason : undefined,
         marketConditions: editingTrade?.review?.marketConditions || 'Trending Bullish',
-        emotionalState: editingTrade?.review?.emotionalState || ['Disciplined'],
+        emotionalState,
         ruleAdherence: editingTrade?.review?.ruleAdherence || 'Strictly Followed',
         mistakes: editingTrade?.review?.mistakes || '',
         lessonsLearned: editingTrade?.review?.lessonsLearned || '',
         followUpNotes: editingTrade?.review?.followUpNotes || '',
-        rating: editingTrade?.review?.rating || 4,
+        rating: ratingScore,
       },
     };
 
@@ -214,8 +522,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#0F172A] shadow-2xl overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
+      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#0F172A] shadow-2xl overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150 text-slate-100">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60">
           <div>
@@ -228,14 +536,14 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors"
+            className="p-1 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[78vh] overflow-y-auto">
           {/* Target Journal */}
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">
@@ -244,7 +552,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             <select
               value={journalId}
               onChange={(e) => setJournalId(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
             >
               {journals.map((j) => (
                 <option key={j.id} value={j.id}>
@@ -259,49 +567,156 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             )}
           </div>
 
-          {/* Symbol, Direction, Status */}
+          {/* Symbol, Direction, Status (Item 7) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
+            {/* Symbol Combobox with Star button & Free Typing */}
+            <div className="relative" ref={symbolDropdownRef}>
               <label className="block text-xs font-medium text-slate-300 mb-1">
                 {t('trades.symbol')} <span className="text-rose-400">*</span>
               </label>
-              <input
-                type="text"
-                list="symbol-combobox-options"
-                value={symbol}
-                onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-                placeholder={t('trades.selectSymbolOrType')}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 uppercase focus:border-emerald-500 focus:outline-none"
-              />
-              <datalist id="symbol-combobox-options">
-                {availableSymbols.map((sym) => (
-                  <option key={sym} value={sym} />
-                ))}
-              </datalist>
-              {favoriteSymbols && favoriteSymbols.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1 mt-1.5">
-                  <span className="text-[10px] text-slate-500">{t('trades.favoriteSymbols')}:</span>
-                  {favoriteSymbols.slice(0, 5).map((fav) => (
-                    <button
-                      key={fav}
-                      type="button"
-                      onClick={() => setSymbol(fav.toUpperCase().trim())}
-                      className={`px-1.5 py-0.5 text-[10px] font-mono rounded border transition-colors ${
-                        symbol === fav.toUpperCase().trim()
-                          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300 font-semibold'
-                          : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+
+              <div className="relative">
+                <input
+                  type="text"
+                  value={symbol}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase();
+                    setSymbol(val);
+                    setSymbolSearchQuery(val);
+                    setIsSymbolDropdownOpen(true);
+                  }}
+                  onFocus={() => {
+                    setSymbolSearchQuery(symbol);
+                    setIsSymbolDropdownOpen(true);
+                  }}
+                  placeholder={t('trades.selectSymbolOrType')}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 ps-3 pe-8 py-2 font-mono text-xs text-slate-200 uppercase focus:border-emerald-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setIsSymbolDropdownOpen(!isSymbolDropdownOpen)}
+                  className="absolute end-2 top-2.5 text-slate-400 hover:text-slate-200 cursor-pointer"
+                >
+                  <ChevronDown className={`h-4 w-4 transition-transform ${isSymbolDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+              </div>
+
+              {/* Star / Favorite quick toggle for currently active symbol */}
+              {symbol && (
+                <div className="flex items-center justify-between mt-1 px-1 text-[11px] text-slate-400">
+                  <span className="font-mono text-[10px] text-slate-500 truncate">{symbol}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleStarSymbol(symbol, e)}
+                    className="flex items-center gap-1 text-[10px] hover:text-amber-400 transition-colors cursor-pointer"
+                  >
+                    <Star
+                      className={`h-3 w-3 ${
+                        starredSymbols.includes(symbol)
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-slate-500'
                       }`}
-                    >
-                      {fav}
-                    </button>
-                  ))}
+                    />
+                    <span>{starredSymbols.includes(symbol) ? (isFa ? 'ستاره‌دار' : 'Starred') : (isFa ? 'افزودن به ستاره‌ها' : 'Star')}</span>
+                  </button>
                 </div>
               )}
+
+              {/* Symbol Dropdown List */}
+              {isSymbolDropdownOpen && (
+                <div className="absolute top-full start-0 mt-1 w-full sm:w-72 max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl z-50 p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-100">
+                  {/* Custom symbol option if typed unknown */}
+                  {sortedSymbols.isCustomQuery && (
+                    <div
+                      onClick={() => {
+                        const custom = symbolSearchQuery.toUpperCase().trim();
+                        setSymbol(custom);
+                        setIsSymbolDropdownOpen(false);
+                      }}
+                      className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold cursor-pointer hover:bg-emerald-500/25 flex items-center justify-between"
+                    >
+                      <span>{isFa ? `انتخاب "${symbolSearchQuery.toUpperCase()}" (نماد جدید)` : `Select "${symbolSearchQuery.toUpperCase()}" (Custom)`}</span>
+                      <Plus className="h-3.5 w-3.5" />
+                    </div>
+                  )}
+
+                  {/* Starred symbols section (At the top per Item 7) */}
+                  {sortedSymbols.starred.length > 0 && (
+                    <div>
+                      <div className="px-2 py-1 text-[10px] font-mono uppercase font-bold text-amber-400 flex items-center gap-1">
+                        <Star className="h-3 w-3 fill-amber-400" />
+                        <span>{isFa ? 'نمادهای برگزیده (ستاره‌دار)' : 'Starred Symbols'}</span>
+                      </div>
+                      <div className="space-y-0.5">
+                        {sortedSymbols.starred.map((sym) => (
+                          <div
+                            key={sym}
+                            onClick={() => {
+                              setSymbol(sym);
+                              setIsSymbolDropdownOpen(false);
+                            }}
+                            className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition-colors ${
+                              symbol === sym
+                                ? 'bg-slate-800 text-emerald-400 font-bold'
+                                : 'text-slate-200 hover:bg-slate-800/60'
+                            }`}
+                          >
+                            <span>{sym}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleStarSymbol(sym, e)}
+                              className="p-1 text-amber-400 hover:scale-110 transition-transform cursor-pointer"
+                            >
+                              <Star className="h-3.5 w-3.5 fill-amber-400" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Other symbols catalog */}
+                  {sortedSymbols.others.length > 0 && (
+                    <div>
+                      <div className="px-2 py-1 text-[10px] font-mono uppercase font-bold text-slate-500 border-t border-slate-800/80 mt-1 pt-1.5">
+                        {isFa ? 'سایر نمادها' : 'All Symbols'}
+                      </div>
+                      <div className="space-y-0.5">
+                        {sortedSymbols.others.map((sym) => (
+                          <div
+                            key={sym}
+                            onClick={() => {
+                              setSymbol(sym);
+                              setIsSymbolDropdownOpen(false);
+                            }}
+                            className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition-colors ${
+                              symbol === sym
+                                ? 'bg-slate-800 text-emerald-400 font-bold'
+                                : 'text-slate-300 hover:bg-slate-800/60'
+                            }`}
+                          >
+                            <span>{sym}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleStarSymbol(sym, e)}
+                              className="p-1 text-slate-600 hover:text-amber-400 transition-colors cursor-pointer"
+                            >
+                              <Star className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {errors.symbol && (
                 <p className="text-[11px] text-rose-400 mt-1">{errors.symbol}</p>
               )}
             </div>
 
+            {/* Direction */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
                 {t('trades.direction')}
@@ -310,7 +725,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDirection('LONG')}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors ${
+                  className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     direction === 'LONG'
                       ? 'bg-emerald-600 text-white font-semibold'
                       : 'text-slate-400 hover:text-slate-200'
@@ -321,7 +736,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDirection('SHORT')}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors ${
+                  className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     direction === 'SHORT'
                       ? 'bg-rose-600 text-white font-semibold'
                       : 'text-slate-400 hover:text-slate-200'
@@ -332,6 +747,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               </div>
             </div>
 
+            {/* Status */}
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
                 {t('trades.filterByStatus')}
@@ -340,7 +756,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setStatus('CLOSED')}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors ${
+                  className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     status === 'CLOSED'
                       ? 'bg-slate-800 text-slate-100 font-semibold'
                       : 'text-slate-400 hover:text-slate-200'
@@ -351,7 +767,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setStatus('OPEN')}
-                  className={`py-1 text-xs font-medium rounded-md transition-colors ${
+                  className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     status === 'OPEN'
                       ? 'bg-slate-800 text-cyan-400 font-semibold'
                       : 'text-slate-400 hover:text-slate-200'
@@ -398,7 +814,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             )}
           </div>
 
-          {/* Execution Prices & Volume */}
+          {/* Execution Prices, Volume & Net P&L (Commission & Swap REMOVED per Item 10) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
@@ -409,6 +825,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 step="any"
                 value={entryPrice}
                 onChange={(e) => setEntryPrice(e.target.value)}
+                placeholder="1.0850"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
               {errors.entryPrice && (
@@ -426,7 +843,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 disabled={status === 'OPEN'}
                 value={exitPrice}
                 onChange={(e) => setExitPrice(e.target.value)}
-                placeholder={status === 'OPEN' ? t('trades.holdingOpenPlaceholder') : '0.00'}
+                placeholder={status === 'OPEN' ? t('trades.holdingOpenPlaceholder') : '1.0920'}
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 disabled:opacity-40 focus:border-emerald-500 focus:outline-none"
               />
               {errors.exitPrice && (
@@ -443,6 +860,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 step="0.01"
                 value={volume}
                 onChange={(e) => setVolume(e.target.value)}
+                placeholder="1.0"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
               {errors.volume && (
@@ -460,7 +878,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     type="button"
                     disabled={status === 'OPEN'}
                     onClick={() => setPnlType('PROFIT')}
-                    className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
+                    className={`px-2 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer ${
                       pnlType === 'PROFIT'
                         ? 'bg-emerald-600 text-white font-semibold'
                         : 'text-slate-400 hover:text-slate-200'
@@ -472,7 +890,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     type="button"
                     disabled={status === 'OPEN'}
                     onClick={() => setPnlType('LOSS')}
-                    className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
+                    className={`px-2 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer ${
                       pnlType === 'LOSS'
                         ? 'bg-rose-600 text-white font-semibold'
                         : 'text-slate-400 hover:text-slate-200'
@@ -498,88 +916,347 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             </div>
           </div>
 
-          {/* SL & TP & Costs */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {/* SL & TP */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.stopLoss')}
+                {t('trades.stopLoss')} (SL)
               </label>
               <input
                 type="number"
                 step="any"
                 value={stopLoss}
                 onChange={(e) => setStopLoss(e.target.value)}
+                placeholder="Optional"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.takeProfit')}
+                {t('trades.takeProfit')} (TP)
               </label>
               <input
                 type="number"
                 step="any"
                 value={takeProfit}
                 onChange={(e) => setTakeProfit(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('tradeDetail.commission')} ($)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={commission}
-                onChange={(e) => setCommission(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('tradeDetail.swap')} ($)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={swap}
-                onChange={(e) => setSwap(e.target.value)}
+                placeholder="Optional"
                 className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Strategy & Notes */}
+          {/* ========================================================================= */}
+          {/* STRATEGY & ENTRY RATIONALE (Items 8 & 9)                                   */}
+          {/* ========================================================================= */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.strategyLabel')}
-              </label>
-              <select
-                value={strategy}
-                onChange={(e) => setStrategy(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            {/* Strategy Combobox with + Button and Star on each strategy (Item 8) */}
+            <div className="relative" ref={strategyDropdownRef}>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-slate-300">
+                  {t('trades.strategyLabel')}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowNewStrategyBox(!showNewStrategyBox)}
+                  className="flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer font-medium"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>{isFa ? 'افزودن استراتژی' : 'New Strategy'}</span>
+                </button>
+              </div>
+
+              {/* Inline Add Strategy Box */}
+              {showNewStrategyBox && (
+                <div className="mb-2 p-2 rounded-xl bg-slate-900 border border-slate-700 flex items-center gap-1.5 animate-in fade-in duration-150">
+                  <input
+                    type="text"
+                    value={newStrategyInput}
+                    onChange={(e) => setNewStrategyInput(e.target.value)}
+                    placeholder={isFa ? 'نام استراتژی جدید...' : 'Strategy name...'}
+                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddNewStrategy}
+                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {isFa ? 'ذخیره' : 'Save'}
+                  </button>
+                </div>
+              )}
+
+              {/* Trigger Input */}
+              <div
+                onClick={() => setIsStrategyDropdownOpen(!isStrategyDropdownOpen)}
+                className="w-full flex items-center justify-between rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 cursor-pointer"
               >
-                {strategies.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                <span className="truncate">{strategy || (isFa ? 'انتخاب استراتژی...' : 'Select Strategy...')}</span>
+                <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isStrategyDropdownOpen ? 'rotate-180' : ''}`} />
+              </div>
+
+              {/* Strategy Dropdown List */}
+              {isStrategyDropdownOpen && (
+                <div className="absolute top-full start-0 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                  {/* Top + row in dropdown per Item 8 */}
+                  <div
+                    onClick={() => {
+                      setShowNewStrategyBox(true);
+                      setIsStrategyDropdownOpen(false);
+                    }}
+                    className="flex items-center gap-1.5 p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer mb-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{isFa ? '+ افزودن و ذخیره استراتژی دلخواه' : '+ Add Custom Strategy'}</span>
+                  </div>
+
+                  {sortedStrategies.map((stratItem) => {
+                    const isStarred = starredStrategies.includes(stratItem);
+                    const isSelected = strategy === stratItem;
+                    return (
+                      <div
+                        key={stratItem}
+                        onClick={() => {
+                          setStrategy(stratItem);
+                          setIsStrategyDropdownOpen(false);
+                        }}
+                        className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-slate-800 text-emerald-300 font-semibold'
+                            : 'text-slate-200 hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <span className="truncate">{stratItem}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleStarStrategy(stratItem, e)}
+                          title={isStarred ? 'Unstar' : 'Star'}
+                          className="p-1 hover:scale-110 transition-transform cursor-pointer shrink-0"
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              isStarred
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-600 hover:text-slate-400'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
+
+            {/* Entry Rationale Multi-select with + Button & Stars (Item 9) */}
+            <div className="relative" ref={rationaleDropdownRef}>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-slate-300">
+                  {t('trades.entryRationaleLabel')}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowNewRationaleBox(!showNewRationaleBox)}
+                  className="flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer font-medium"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>{isFa ? 'افزودن دلیل' : 'New Rationale'}</span>
+                </button>
+              </div>
+
+              {/* Inline Add Rationale Box */}
+              {showNewRationaleBox && (
+                <div className="mb-2 p-2 rounded-xl bg-slate-900 border border-slate-700 flex items-center gap-1.5 animate-in fade-in duration-150">
+                  <input
+                    type="text"
+                    value={newRationaleInput}
+                    onChange={(e) => setNewRationaleInput(e.target.value)}
+                    placeholder={isFa ? 'دلیل ورود جدید...' : 'New rationale...'}
+                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddNewRationale}
+                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer"
+                  >
+                    {isFa ? 'ذخیره' : 'Save'}
+                  </button>
+                </div>
+              )}
+
+              {/* Trigger Input with selected tags chips */}
+              <div
+                onClick={() => setIsRationaleDropdownOpen(!isRationaleDropdownOpen)}
+                className="w-full min-h-[38px] flex flex-wrap items-center justify-between gap-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 cursor-pointer"
+              >
+                <div className="flex flex-wrap items-center gap-1 flex-1">
+                  {selectedRationales.length === 0 ? (
+                    <span className="text-slate-500">
+                      {isFa ? 'انتخاب دلایل ورود (امکان انتخاب چندگانه)...' : 'Select rationales (multi-select)...'}
+                    </span>
+                  ) : (
+                    selectedRationales.map((item) => (
+                      <span
+                        key={item}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium"
+                      >
+                        <span className="max-w-[140px] truncate">{item}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleRationaleSelection(item);
+                          }}
+                          className="hover:text-rose-400 cursor-pointer"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      </span>
+                    ))
+                  )}
+                </div>
+                <ChevronDown className={`h-4 w-4 text-slate-400 shrink-0 transition-transform ${isRationaleDropdownOpen ? 'rotate-180' : ''}`} />
+              </div>
+
+              {/* Rationale Multi-Select Dropdown List */}
+              {isRationaleDropdownOpen && (
+                <div className="absolute top-full start-0 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                  {/* Top + row in dropdown per Item 9 */}
+                  <div
+                    onClick={() => {
+                      setShowNewRationaleBox(true);
+                      setIsRationaleDropdownOpen(false);
+                    }}
+                    className="flex items-center gap-1.5 p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer mb-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{isFa ? '+ افزودن و ذخیره دلیل ورود دلخواه' : '+ Add Custom Rationale'}</span>
+                  </div>
+
+                  {sortedRationales.map((ratItem) => {
+                    const isStarred = starredRationales.includes(ratItem);
+                    const isSelected = selectedRationales.includes(ratItem);
+                    return (
+                      <div
+                        key={ratItem}
+                        onClick={() => handleToggleRationaleSelection(ratItem)}
+                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-emerald-500/15 text-emerald-300 font-semibold'
+                            : 'text-slate-200 hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
+                          <div
+                            className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${
+                              isSelected
+                                ? 'border-emerald-500 bg-emerald-500 text-slate-950'
+                                : 'border-slate-600 bg-slate-900'
+                            }`}
+                          >
+                            {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                          </div>
+                          <span className="truncate">{ratItem}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleToggleStarRationale(ratItem, e)}
+                          title={isStarred ? 'Unstar' : 'Star'}
+                          className="p-1 hover:scale-110 transition-transform cursor-pointer shrink-0"
+                        >
+                          <Star
+                            className={`h-3.5 w-3.5 ${
+                              isStarred
+                                ? 'fill-amber-400 text-amber-400'
+                                : 'text-slate-600 hover:text-slate-400'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ========================================================================= */}
+          {/* GRADE, EMOTION, EXIT REASON (Item 11)                                     */}
+          {/* ========================================================================= */}
+          <div className="pt-3 border-t border-slate-800/80 space-y-3.5">
+            {/* Setup Grade: A+, A, B, C, D */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.entryRationaleLabel')}
+              <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Award className="h-3.5 w-3.5 text-amber-400" />
+                <span>{isFa ? 'امتیاز و رتبه معامله (Setup Grade)' : 'Trade Setup Grade'}</span>
               </label>
-              <input
-                type="text"
-                value={entryRationale}
-                onChange={(e) => setEntryRationale(e.target.value)}
-                placeholder={t('trades.entryRationalePlaceholder')}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-              />
+              <div className="grid grid-cols-5 gap-2">
+                {SETUP_GRADES.map((g) => (
+                  <button
+                    key={g.grade}
+                    type="button"
+                    onClick={() => setSetupGrade(g.grade)}
+                    className={`py-1.5 px-2 rounded-xl text-xs font-mono font-bold border transition-all cursor-pointer ${
+                      setupGrade === g.grade
+                        ? 'border-emerald-500 bg-emerald-500 text-slate-950 shadow-xs'
+                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {/* Emotional State during trade */}
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Smile className="h-3.5 w-3.5 text-indigo-400" />
+                <span>{isFa ? 'احساس موقع معامله (روانشناسی معامله‌گر)' : 'Emotional State During Trade'}</span>
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {EMOTIONAL_TAGS_CONFIG.map((tagItem) => {
+                  const isSelected = emotionalState.includes(tagItem.id);
+                  return (
+                    <button
+                      key={tagItem.id}
+                      type="button"
+                      onClick={() => handleToggleEmotion(tagItem.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-300 font-semibold'
+                          : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-300'
+                      }`}
+                    >
+                      {isFa ? tagItem.labelFa : tagItem.labelEn}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Exit Reason (Only when CLOSED) */}
+            {status === 'CLOSED' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1 flex items-center gap-1.5">
+                  <LogOut className="h-3.5 w-3.5 text-rose-400" />
+                  <span>{isFa ? 'دلیل خروج از معامله' : 'Exit Reason'}</span>
+                </label>
+                <div className="space-y-2">
+                  <select
+                    value={exitReason}
+                    onChange={(e) => setExitReason(e.target.value)}
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
+                  >
+                    {DEFAULT_EXIT_REASONS.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {reason}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer actions */}
@@ -587,13 +1264,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors"
+              className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors cursor-pointer"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+              className="px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm cursor-pointer font-semibold"
             >
               {editingTrade ? t('trades.saveChangesBtn') : t('trades.recordTradeBtn')}
             </button>

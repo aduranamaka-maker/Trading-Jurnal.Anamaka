@@ -500,6 +500,7 @@ export const zhCN: TranslationKeys = {
     pendingReview: '等待人工审核',
     approved: '已通过审核',
     rejected: '已拒绝',
+    cancelOrder: '取消支付',
     uniqueOrderId: '唯一订单编号',
     orderStatus: '订单状态',
     planDetails: '计划详细说明',

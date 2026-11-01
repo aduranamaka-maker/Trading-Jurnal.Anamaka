@@ -498,6 +498,7 @@ export const en = {
     pendingReview: 'Pending Review',
     approved: 'Approved',
     rejected: 'Rejected',
+    cancelOrder: 'Cancel Payment',
     uniqueOrderId: 'Unique Order ID',
     orderStatus: 'Order Status',
     planDetails: 'Plan Details',

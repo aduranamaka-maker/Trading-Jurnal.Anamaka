@@ -70,6 +70,8 @@ export interface TradeReview {
   lessonsLearned: string;
   followUpNotes: string;
   rating?: number; // 1 to 5
+  setupGrade?: 'A+' | 'A' | 'B' | 'C' | 'D';
+  exitReason?: string;
 }
 
 export interface Trade {

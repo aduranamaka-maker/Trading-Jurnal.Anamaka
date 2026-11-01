@@ -500,6 +500,7 @@ export const fa: TranslationKeys = {
     pendingReview: 'در انتظار بررسی مدیر',
     approved: 'تأیید شده',
     rejected: 'رد شده',
+    cancelOrder: 'لغو پرداخت',
     uniqueOrderId: 'شناسه یکتای سفارش',
     orderStatus: 'وضعیت سفارش',
     planDetails: 'مشخصات پلن انتخابی',
