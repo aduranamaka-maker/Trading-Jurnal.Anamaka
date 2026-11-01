@@ -216,7 +216,10 @@ export default function App() {
     setFetchError(null);
     try {
       if (editingTrade) {
-        await tradeRepository.updateTrade(editingTrade.id, tradeData);
+        const updated = await tradeRepository.updateTrade(editingTrade.id, tradeData);
+        if (inspectingTrade?.id === editingTrade.id) {
+          setInspectingTrade(updated);
+        }
         setEditingTrade(null);
       } else {
         await tradeRepository.createTrade(
@@ -469,6 +472,10 @@ export default function App() {
                 onBack={() => setInspectingTrade(null)}
                 onSaveReview={handleSaveReview}
                 onOpenReplay={() => setReplayTrade(inspectingTrade)}
+                onEditTrade={(t) => {
+                  setEditingTrade(t);
+                  setIsTradeModalOpen(true);
+                }}
               />
             ) : currentPage === 'overview' ? (
               <OverviewPage

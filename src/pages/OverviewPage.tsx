@@ -1,20 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   TrendingUp,
-  ArrowUpRight,
-  ArrowDownRight,
-  DollarSign,
-  Percent,
   Activity,
-  Layers,
-  Clock,
-  BookOpen,
   Plus,
-  CheckCircle2,
-  Calendar,
-  Filter,
 } from 'lucide-react';
-import { Journal, Trade, DateRangePreset } from '../types';
+import { Journal, Trade } from '../types';
 import {
   calculateMetrics,
   calculateEquityCurve,
@@ -52,48 +42,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   onNavigateToTrades,
 }) => {
   const { t, language } = useTranslation();
-  const [dateRange, setDateRange] = useState<DateRangePreset>('all');
-
-  // Filter trades based on active journal and date range
+  // Filter trades based on active journal
   const filteredTrades = useMemo(() => {
     return trades.filter((trade) => {
-      // Journal filter
       if (selectedJournalId !== 'all' && trade.journalId !== selectedJournalId) {
         return false;
       }
-
-      // Date filter
-      if (dateRange === 'all') return true;
-
-      const tradeDate = new Date(trade.exitTime || trade.entryTime);
-      const now = new Date();
-
-      if (dateRange === 'today') {
-        return tradeDate.toDateString() === now.toDateString();
-      }
-
-      if (dateRange === 'this_week') {
-        const startOfWeek = new Date(now);
-        startOfWeek.setDate(now.getDate() - now.getDay());
-        startOfWeek.setHours(0, 0, 0, 0);
-        return tradeDate >= startOfWeek;
-      }
-
-      if (dateRange === 'this_month') {
-        return (
-          tradeDate.getMonth() === now.getMonth() &&
-          tradeDate.getFullYear() === now.getFullYear()
-        );
-      }
-
-      if (dateRange === 'last_30_days') {
-        const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        return tradeDate >= thirtyDaysAgo;
-      }
-
       return true;
     });
-  }, [trades, selectedJournalId, dateRange]);
+  }, [trades, selectedJournalId]);
 
   // Multi-journal baseline balance calculation (sum of active journals when All selected)
   const initialBalance = useMemo(() => {
@@ -141,13 +98,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     return filteredTrades.filter((t) => !t.review?.isComplete).length;
   }, [filteredTrades]);
 
-  const datePresets = [
-    { id: 'all', label: t('overview.filterAll') },
-    { id: 'today', label: t('overview.filterToday') },
-    { id: 'this_week', label: t('overview.filterThisWeek') },
-    { id: 'this_month', label: t('overview.filterThisMonth') },
-    { id: 'last_30_days', label: t('overview.filter30D') },
-  ] as const;
+  // Current live account balance (large and prominent)
+  const currentBalance = useMemo(() => {
+    if (selectedJournalId !== 'all') {
+      const activeJournal = journals.find((j) => j.id === selectedJournalId);
+      return activeJournal ? activeJournal.currentBalance : initialBalance + metrics.totalNetPnl;
+    }
+    const sumBal = journals.reduce((acc, j) => acc + (j.currentBalance || 0), 0);
+    return sumBal > 0 ? sumBal : initialBalance + metrics.totalNetPnl;
+  }, [journals, selectedJournalId, initialBalance, metrics.totalNetPnl]);
 
   const formatDate = (isoString: string) => {
     try {
@@ -169,48 +128,47 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150 min-w-0">
-      {/* Top Filter and Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-slate-900/40 p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
-            <Filter className="h-3.5 w-3.5 text-slate-500" /> {t('common.filter')}:
-          </span>
-          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 flex-wrap">
-            {datePresets.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setDateRange(item.id as DateRangePreset)}
-                className={`px-2.5 sm:px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                  dateRange === item.id
-                    ? 'bg-slate-800 text-emerald-400 shadow-xs'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+      {/* 1. Main Hero Account Balance Card - Prominently Large */}
+      <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900/90 via-[#0B132B]/80 to-slate-900/90 p-6 sm:p-8 shadow-xl">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-400">
+                {selectedJournalId !== 'all'
+                  ? (journals.find((j) => j.id === selectedJournalId)?.name || t('journals.accountBalance'))
+                  : t('journals.accountBalance')}
+              </span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                LIVE
+              </span>
+            </div>
+            <div className="mt-2 text-4xl sm:text-6xl font-black font-mono tracking-tight text-white flex items-baseline gap-3">
+              <span>{formatCurrency(currentBalance)}</span>
+            </div>
+            <div className="mt-2 flex items-center gap-2 text-xs font-mono text-slate-400">
+              <span>{t('overview.startingBalance')}: {formatCurrency(initialBalance)}</span>
+              <span>·</span>
+              <span className={metrics.totalNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                {metrics.totalNetPnl >= 0 ? '+' : ''}{formatCurrency(metrics.totalNetPnl)} ({metrics.totalNetPnl >= 0 ? '+' : ''}{((metrics.totalNetPnl / (initialBalance || 1)) * 100).toFixed(2)}%)
+              </span>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400">{t('trades.filterByJournal')}:</span>
-          <select
-            value={selectedJournalId}
-            onChange={(e) => onSelectJournal(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
-          >
-            <option value="all">{t('header.allJournals')} ({journals.length})</option>
-            {journals.map((j) => (
-              <option key={j.id} value={j.id}>
-                {j.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onOpenNewTrade}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg hover:shadow-emerald-900/30 transition-all cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{t('header.logTrade')}</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* KPI Metrics Strip - Responsive grid that prevents number overflow */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 min-w-0">
+      {/* 2. Key 4 Metrics: Net P&L, Win Rate, Total Trades, R/R */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 min-w-0">
+        {/* Net Profit / Loss */}
         <MetricCard
           title={t('overview.netPnl')}
           value={`${metrics.totalNetPnl >= 0 ? '+' : ''}${formatCurrency(metrics.totalNetPnl)}`}
@@ -218,34 +176,29 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           subtitle={`${metrics.closedTrades} ${t('overview.closedTrades')}`}
           highlight={true}
         />
+
+        {/* Win Rate */}
         <MetricCard
           title={t('overview.winRate')}
           value={formatPercent(metrics.winRate)}
           trend={metrics.winRate >= 50 ? 'positive' : 'neutral'}
           subtitle={`${metrics.winningTrades}W / ${metrics.losingTrades}L`}
         />
+
+        {/* Total Trades */}
         <MetricCard
-          title={t('overview.profitFactor')}
-          value={metrics.profitFactor > 99 ? '99.9+' : metrics.profitFactor.toFixed(2)}
-          trend={metrics.profitFactor >= 1.5 ? 'positive' : metrics.profitFactor >= 1 ? 'neutral' : 'negative'}
-          subtitle={`W/L: ${metrics.winLossRatio.toFixed(2)}`}
+          title={t('overview.totalTrades')}
+          value={String(filteredTrades.length)}
+          trend="neutral"
+          subtitle={`${metrics.closedTrades} ${t('trades.closed')} · ${metrics.openTrades} ${t('trades.open')}`}
         />
+
+        {/* R/R (Risk to Reward / Avg R-Multiple) */}
         <MetricCard
-          title={t('overview.avgWinLoss')}
-          value={`${formatCurrency(metrics.avgWin).replace(/\.00$/, '')} / -${formatCurrency(metrics.avgLoss).replace(/\.00$/, '')}`}
-          subtitle={`${t('overview.ratio')}: ${(metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2)}`}
-        />
-        <MetricCard
-          title={t('overview.maxDrawdown')}
-          value={`-${formatPercent(metrics.maxDrawdownPercent)}`}
-          trend={metrics.maxDrawdownPercent > 10 ? 'negative' : 'neutral'}
-          subtitle={`-${formatCurrency(metrics.maxDrawdownAmount).replace(/\.00$/, '')}`}
-        />
-        <MetricCard
-          title={t('overview.expectancy')}
-          value={`${metrics.expectancy >= 0 ? '+' : ''}${formatCurrency(metrics.expectancy)}`}
-          trend={metrics.expectancy >= 0 ? 'positive' : 'negative'}
-          subtitle={t('overview.perTrade')}
+          title="R/R"
+          value={formatRMultiple(metrics.avgRMultiple)}
+          trend={metrics.avgRMultiple >= 1.5 ? 'positive' : metrics.avgRMultiple >= 1 ? 'neutral' : 'negative'}
+          subtitle={t('overview.avgRMultiple')}
         />
       </div>
 

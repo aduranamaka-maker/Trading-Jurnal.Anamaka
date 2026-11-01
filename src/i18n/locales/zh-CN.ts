@@ -205,6 +205,8 @@ export const zhCN: TranslationKeys = {
     showingCount: '显示第 {current} 笔，共 {total} 笔交易',
     clickRowHint: '点击任意行以打开完整的交易复盘与图表分析',
     resetFilters: '重置筛选条件或记录新的交易。',
+    galleryView: '画廊视图',
+    tableView: '表格视图',
     exportCsv: '导出CSV文件',
     exportJson: '导出JSON数据',
     logTrade: '记录交易',

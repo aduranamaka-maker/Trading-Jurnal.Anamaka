@@ -14,8 +14,8 @@ export const fa: TranslationKeys = {
     journals: 'ژورنال‌ها',
     trades: 'معاملات',
     analytics: 'تحلیل و آمار',
-    calendar: 'تقویم معاملاتی',
-    connections: 'اتصالات MT5',
+    calendar: 'تقویم عملکرد',
+    connections: 'اتصال اکسپرت',
     settings: 'تنظیمات',
     subscription: 'خرید اشتراک',
     admin_orders: 'بررسی پرداخت‌ها',
@@ -44,7 +44,7 @@ export const fa: TranslationKeys = {
       subtitle: 'دسته‌بندی معاملات بین حساب‌های واقعی، چالش‌های پراپ و استراتژی‌ها',
     },
     trades: {
-      title: 'دفتر ثبت معاملات',
+      title: 'معاملات',
       subtitle: 'فیلتر، بازبینی و بررسی تحلیلی تک‌تک پوزیشن‌های اجرا شده',
     },
     analytics: {
@@ -52,11 +52,11 @@ export const fa: TranslationKeys = {
       subtitle: 'بررسی دقیق عملکرد بر اساس جفت‌ارز، استراتژی، روزهای هفته و توزیع سود',
     },
     calendar: {
-      title: 'تقویم معاملاتی',
+      title: 'تقویم عملکرد',
       subtitle: 'ماتریس سود و زیان روزانه، تحلیل تکرار و مرور نشست‌های معاملاتی',
     },
     connections: {
-      title: 'اتصالات ترمینال MT5',
+      title: 'اتصال اکسپرت',
       subtitle: 'راه‌اندازی اکسپرت متاتریدر ۵ و پروتکل ارسال خودکار داده‌ها',
     },
     settings: {
@@ -205,6 +205,8 @@ export const fa: TranslationKeys = {
     showingCount: 'نمایش {current} از {total} معامله',
     clickRowHint: 'روی هر ردیف کلیک کنید تا صفحه بازبینی کامل معامله باز شود',
     resetFilters: 'فیلترها را بازنشانی کرده یا معامله جدیدی ثبت کنید.',
+    galleryView: 'نمای گالری',
+    tableView: 'نمای جدول',
     exportCsv: 'خروجی CSV',
     exportJson: 'خروجی JSON',
     logTrade: 'ثبت معامله',

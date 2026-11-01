@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import {
   Search,
-  Filter,
   ArrowUpDown,
   Plus,
   Camera,
@@ -12,10 +11,11 @@ import {
   Trash2,
   TrendingUp,
   TrendingDown,
-  Clock,
-  Layers,
+  LayoutGrid,
+  List,
+  Eye,
 } from 'lucide-react';
-import { Journal, Trade, TradeDirection, TradeStatus } from '../types';
+import { Journal, Trade } from '../types';
 import {
   formatCurrency,
   formatPrice,
@@ -40,6 +40,117 @@ interface TradesPageProps {
 type SortField = 'date' | 'pnl' | 'rMultiple' | 'symbol' | 'volume';
 type SortOrder = 'asc' | 'desc';
 
+/**
+ * Procedural SVG chart preview for trades without uploaded screenshots.
+ * Generates an authentic candlestick chart snapshot.
+ */
+const ChartPreviewFallback: React.FC<{
+  symbol: string;
+  direction: 'LONG' | 'SHORT';
+  isWin: boolean;
+  isOpen: boolean;
+}> = ({ symbol, direction, isWin, isOpen }) => {
+  // Generate deterministic candle sequence based on direction and win/loss
+  const candles = useMemo(() => {
+    // 8 candles to fit nicely
+    const count = 8;
+    const items = [];
+    let price = 50;
+    const trend = isOpen ? (direction === 'LONG' ? 1.5 : -1.5) : (isWin ? (direction === 'LONG' ? 3.5 : -3.5) : (direction === 'LONG' ? -3.5 : 3.5));
+
+    for (let i = 0; i < count; i++) {
+      const delta = (Math.sin(i * 1.7) * 4) + (trend * (i / count) * 4);
+      const open = price;
+      const close = Math.max(15, Math.min(85, open + delta + (i % 2 === 0 ? 3 : -2)));
+      const high = Math.max(open, close) + Math.abs(Math.cos(i) * 6) + 2;
+      const low = Math.min(open, close) - Math.abs(Math.sin(i) * 5) - 2;
+      const isGreen = close >= open;
+      items.push({ open, close, high, low, isGreen });
+      price = close;
+    }
+    return items;
+  }, [symbol, direction, isWin, isOpen]);
+
+  return (
+    <div className="relative w-full h-full bg-[#0a0f1d] overflow-hidden flex items-center justify-center select-none">
+      {/* Background Grid */}
+      <svg className="absolute inset-0 w-full h-full opacity-25" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id={`grid-${symbol}`} width="28" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 28 0 L 0 0 0 20" fill="none" stroke="#334155" strokeWidth="0.5" />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#grid-${symbol})`} />
+      </svg>
+
+      {/* Symbol Watermark */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <span className="font-mono text-2xl sm:text-3xl font-black text-slate-800/40 tracking-wider uppercase">
+          {symbol}
+        </span>
+      </div>
+
+      {/* SVG Candlestick Graphic */}
+      <svg
+        viewBox="0 0 280 140"
+        className="w-full h-full px-4 py-3 relative z-10"
+        preserveAspectRatio="none"
+      >
+        {/* Horizontal reference dotted line (Entry Level) */}
+        <line
+          x1="0"
+          y1="75"
+          x2="280"
+          y2="75"
+          stroke={direction === 'LONG' ? '#10b981' : '#f43f5e'}
+          strokeWidth="1"
+          strokeDasharray="3 3"
+          strokeOpacity="0.5"
+        />
+
+        {/* Candles */}
+        {candles.map((c, idx) => {
+          const x = 20 + idx * 32;
+          const candleW = 14;
+          const yTop = Math.min(c.open, c.close);
+          const yHeight = Math.max(3, Math.abs(c.close - c.open));
+          const color = c.isGreen ? '#10b981' : '#f43f5e';
+
+          return (
+            <g key={idx}>
+              {/* Wick */}
+              <line
+                x1={x + candleW / 2}
+                y1={140 - c.high}
+                x2={x + candleW / 2}
+                y2={140 - c.low}
+                stroke={color}
+                strokeWidth="1.2"
+                strokeOpacity="0.8"
+              />
+              {/* Body */}
+              <rect
+                x={x}
+                y={140 - yTop - yHeight}
+                width={candleW}
+                height={yHeight}
+                fill={color}
+                fillOpacity={c.isGreen ? '0.85' : '0.85'}
+                rx="1"
+              />
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* Chart snapshot watermark footer */}
+      <div className="absolute bottom-1.5 end-2 px-1.5 py-0.5 rounded bg-slate-900/80 backdrop-blur-xs border border-slate-800 text-[9px] font-mono text-slate-400">
+        Chart Snapshot
+      </div>
+    </div>
+  );
+};
+
 export const TradesPage: React.FC<TradesPageProps> = ({
   trades,
   journals,
@@ -53,6 +164,9 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   timeZone,
 }) => {
   const { t, language } = useTranslation();
+
+  // View mode: default to 'gallery' as requested by user
+  const [viewMode, setViewMode] = useState<'gallery' | 'table'>('gallery');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [symbolFilter, setSymbolFilter] = useState('ALL');
@@ -203,8 +317,38 @@ export const TradesPage: React.FC<TradesPageProps> = ({
             />
           </div>
 
-          {/* Quick buttons */}
+          {/* Quick buttons & View switcher */}
           <div className="flex items-center gap-2">
+            {/* View Mode Toggle: Gallery vs Table */}
+            <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('gallery')}
+                title={t('trades.galleryView')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                  viewMode === 'gallery'
+                    ? 'bg-slate-800 text-emerald-400 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t('trades.galleryView')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                title={t('trades.tableView')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-slate-800 text-emerald-400 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t('trades.tableView')}</span>
+              </button>
+            </div>
+
             <button
               onClick={onOpenNewTrade}
               className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-xs cursor-pointer"
@@ -322,27 +466,224 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         </div>
       </div>
 
-      {/* Trades Table Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 bg-slate-950/60 text-xs">
-          <span className="font-mono text-slate-400">
-            {t('trades.showingCount', { current: sortedTrades.length, total: trades.length })}
-          </span>
-          <span className="text-slate-500 text-[11px] hidden sm:inline">
-            {t('trades.clickRowHint')}
-          </span>
+      {/* Main Content Area */}
+      {sortedTrades.length === 0 ? (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-slate-500 space-y-2">
+          <p className="text-sm font-semibold text-slate-300">
+            {t('trades.noTradesFound')}
+          </p>
+          <p className="text-xs text-slate-500">
+            {t('trades.resetFilters')}
+          </p>
         </div>
-
-        {sortedTrades.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 space-y-2">
-            <p className="text-sm font-semibold text-slate-300">
-              {t('trades.noTradesFound')}
-            </p>
-            <p className="text-xs text-slate-500">
-              {t('trades.resetFilters')}
-            </p>
+      ) : viewMode === 'gallery' ? (
+        /* ========================================================================= */
+        /* GALLERY / PHOTO CARD VIEW (ITEM 5)                                        */
+        /* Each trade is a visual card like a screenshot gallery.                   */
+        /* Clicking the image/card enters details.                                  */
+        /* Below the image: Symbol + Net P&L with appropriate coloring.              */
+        /* Edit capability included directly on each trade (Item 4).                */
+        /* ========================================================================= */
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-1 text-xs text-slate-400 font-mono">
+            <span>
+              {t('trades.showingCount', { current: sortedTrades.length, total: trades.length })}
+            </span>
+            <span className="text-slate-500 text-[11px]">
+              {t('trades.clickRowHint')}
+            </span>
           </div>
-        ) : (
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+            {sortedTrades.map((tItem) => {
+              const isPositive = tItem.netPnl > 0.001;
+              const isNegative = tItem.netPnl < -0.001;
+              const hasScreenshot = tItem.screenshots && tItem.screenshots.length > 0;
+              const screenshotUrl = hasScreenshot ? tItem.screenshots[0].url : null;
+
+              return (
+                <div
+                  key={tItem.id}
+                  className="group relative flex flex-col rounded-2xl border border-slate-800 bg-slate-900/70 hover:border-slate-700 hover:bg-slate-900 transition-all duration-200 overflow-hidden shadow-md hover:shadow-xl hover:shadow-black/40"
+                >
+                  {/* Image / Chart Area (Click to open Trade Details) */}
+                  <div
+                    onClick={() => onOpenTrade(tItem)}
+                    className="relative aspect-video w-full overflow-hidden bg-slate-950 border-b border-slate-800/80 cursor-pointer"
+                  >
+                    {screenshotUrl ? (
+                      <img
+                        src={screenshotUrl}
+                        alt={tItem.symbol}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <ChartPreviewFallback
+                        symbol={tItem.symbol}
+                        direction={tItem.direction}
+                        isWin={isPositive}
+                        isOpen={tItem.status === 'OPEN'}
+                      />
+                    )}
+
+                    {/* Direction Badge */}
+                    <div className="absolute top-2.5 start-2.5 z-20 flex items-center gap-1.5">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold tracking-wider uppercase shadow-xs flex items-center gap-1 ${
+                          tItem.direction === 'LONG'
+                            ? 'bg-emerald-500/90 text-white'
+                            : 'bg-rose-500/90 text-white'
+                        }`}
+                      >
+                        {tItem.direction === 'LONG' ? (
+                          <TrendingUp className="h-3 w-3 stroke-[2.5]" />
+                        ) : (
+                          <TrendingDown className="h-3 w-3 stroke-[2.5]" />
+                        )}
+                        <span>{tItem.direction === 'LONG' ? t('common.long') : t('common.short')}</span>
+                      </span>
+
+                      {tItem.status === 'OPEN' && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/90 text-slate-950 shadow-xs">
+                          {t('common.open')}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Top Right Badges: R-Multiple & Screenshot Count */}
+                    <div className="absolute top-2.5 end-2.5 z-20 flex items-center gap-1.5">
+                      {tItem.rMultiple !== undefined && tItem.rMultiple !== null && (
+                        <span className="px-1.5 py-0.5 rounded bg-slate-900/85 backdrop-blur-xs border border-slate-700/80 text-[10px] font-mono font-semibold text-slate-200 shadow-xs">
+                          {formatRMultiple(tItem.rMultiple)}
+                        </span>
+                      )}
+                      {hasScreenshot && (
+                        <span
+                          title={`${tItem.screenshots.length} screenshot(s)`}
+                          className="px-1.5 py-0.5 rounded bg-indigo-950/80 backdrop-blur-xs border border-indigo-700/60 text-[10px] font-mono text-indigo-300 flex items-center gap-1 shadow-xs"
+                        >
+                          <Camera className="h-3 w-3" />
+                          <span>{tItem.screenshots.length}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Subtle hover overlay to cue clicking */}
+                    <div className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/30 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none z-10">
+                      <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 text-xs font-medium text-slate-100 shadow-lg backdrop-blur-xs">
+                        <Eye className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>{t('tradeDetail.tradeOverview')}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Body Beneath the Image (User requirement 5): Symbol and P&L with color */}
+                  <div className="p-4 flex flex-col flex-1 justify-between gap-3">
+                    {/* Primary Row: Symbol & Net P&L */}
+                    <div
+                      onClick={() => onOpenTrade(tItem)}
+                      className="cursor-pointer space-y-1"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        {/* Symbol */}
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="font-mono text-lg font-black tracking-tight text-slate-100 group-hover:text-emerald-400 transition-colors">
+                            {tItem.symbol}
+                          </h3>
+                        </div>
+
+                        {/* Net Profit / Loss with vibrant appropriate color */}
+                        <div className="text-end">
+                          {tItem.status === 'OPEN' ? (
+                            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                              {t('trades.holdingOpenPlaceholder')}
+                            </span>
+                          ) : (
+                            <span
+                              className={`font-mono text-base font-bold tracking-tight tabular-nums ${
+                                isPositive
+                                  ? 'text-emerald-400'
+                                  : isNegative
+                                  ? 'text-rose-400'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              {isPositive ? '+' : ''}
+                              {formatCurrency(tItem.netPnl)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Secondary Meta: Volume, Entry Price, Date */}
+                      <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
+                        <span>
+                          {tItem.volume.toFixed(2)} {t('trades.volume')} · @{formatPrice(tItem.entryPrice, tItem.symbol)}
+                        </span>
+                        <span className="text-slate-500">
+                          {formatDate(tItem.entryTime)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bottom strip: Journal name + Action buttons (Edit, Replay, Delete) */}
+                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                      <span className="text-[11px] text-slate-500 truncate max-w-[120px]">
+                        {getJournalName(tItem.journalId)}
+                      </span>
+
+                      {/* Action buttons (Item 4: Edit trade button) */}
+                      <div
+                        className="flex items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onOpenReplay(tItem)}
+                          title={t('trades.replay')}
+                          className="p-1.5 text-slate-400 hover:text-indigo-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <Play className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditTrade(tItem)}
+                          title={t('trades.edit')}
+                          className="p-1.5 text-slate-400 hover:text-emerald-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingTradeId(tItem.id)}
+                          title={t('trades.delete')}
+                          className="p-1.5 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        /* ========================================================================= */
+        /* TRADES TABLE VIEW                                                         */
+        /* ========================================================================= */
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-xs">
+          <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 bg-slate-950/60 text-xs">
+            <span className="font-mono text-slate-400">
+              {t('trades.showingCount', { current: sortedTrades.length, total: trades.length })}
+            </span>
+            <span className="text-slate-500 text-[11px] hidden sm:inline">
+              {t('trades.clickRowHint')}
+            </span>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">
               <thead className="bg-slate-950/80 border-b border-slate-800 font-mono text-[11px] text-slate-400 select-none">
@@ -552,6 +893,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
+                            type="button"
                             onClick={() => onOpenReplay(tItem)}
                             title={t('trades.replay')}
                             className="p-1 text-slate-400 hover:text-indigo-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
@@ -559,6 +901,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                             <Play className="h-3.5 w-3.5" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => onEditTrade(tItem)}
                             title={t('trades.edit')}
                             className="p-1 text-slate-400 hover:text-slate-100 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
@@ -566,6 +909,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                             <Edit2 className="h-3.5 w-3.5" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => setDeletingTradeId(tItem.id)}
                             title={t('trades.delete')}
                             className="p-1 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
@@ -580,8 +924,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       <ConfirmationModal

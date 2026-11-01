@@ -205,6 +205,8 @@ export const ar: TranslationKeys = {
     showingCount: 'عرض {current} من أصل {total} صفقة',
     clickRowHint: 'انقر على أي صف لفتح المراجعة الكاملة والتحليل التفصيلي',
     resetFilters: 'أعد ضبط عوامل التصفية أو سجّل صفقة جديدة.',
+    galleryView: 'عرض المعرض',
+    tableView: 'عرض الجدول',
     exportCsv: 'تصدير ملف CSV',
     exportJson: 'تصدير نسخة JSON',
     logTrade: 'تسجيل صفقة',

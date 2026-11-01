@@ -3,8 +3,6 @@ import {
   Menu,
   Sun,
   Moon,
-  Database,
-  Unplug,
   User,
   Plus,
   Globe,
@@ -96,47 +94,8 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Right / End: Status Indicators + Language + Theme + Quick Actions */}
+      {/* Right / End: Language + Theme + Quick Actions */}
       <div className="flex items-center gap-2 sm:gap-3 md:gap-4 shrink-0">
-        {/* MT5 Status Indicator */}
-        <div
-          title="MetaTrader 5 terminal connector is not connected in this prototype stage."
-          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 text-[11px] text-slate-400"
-        >
-          <Unplug className="h-3.5 w-3.5 text-amber-500" />
-          <span className="font-medium text-slate-300">{t('header.mt5Status')}</span>
-          <span className="text-amber-400 font-mono text-[10px]">{t('header.notConnected')}</span>
-        </div>
-
-        {/* Cloud Persistence / Demo Indicator */}
-        {currentUser ? (
-          <div
-            title={`Connected to Supabase PostgreSQL as ${currentUser.email}`}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] text-emerald-400"
-          >
-            <Database className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="font-mono hidden sm:inline">{t('header.cloudSynced')}</span>
-            <span className="font-mono sm:hidden">Cloud</span>
-          </div>
-        ) : (
-          <button
-            onClick={onOpenAuthModal}
-            title={
-              isCloudConfigured
-                ? 'Click to sign in to your Supabase cloud account'
-                : 'Running in local prototype mode with browser storage. Click to view cloud configuration.'
-            }
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 hover:border-slate-700 text-[11px] text-slate-400 transition-colors cursor-pointer"
-          >
-            <Database className="h-3.5 w-3.5 text-cyan-400" />
-            <span className="text-cyan-300 font-mono">{t('header.demoMode')}</span>
-            {isCloudConfigured && (
-              <span className="text-[10px] text-emerald-400 font-medium underline ms-1">
-                ({t('header.signIn')})
-              </span>
-            )}
-          </button>
-        )}
 
         {/* Active Journal Filter Selector */}
         <div className="hidden md:flex items-center gap-2">

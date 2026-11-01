@@ -205,6 +205,8 @@ export const fr: TranslationKeys = {
     showingCount: 'Affichage de {current} sur {total} transactions',
     clickRowHint: 'Cliquez sur une ligne pour ouvrir l’analyse complète du trade',
     resetFilters: 'Réinitialisez les filtres ou enregistrez un nouveau trade.',
+    galleryView: 'Vue Galerie',
+    tableView: 'Vue Tableau',
     exportCsv: 'Exporter CSV',
     exportJson: 'Exporter JSON',
     logTrade: 'Enregistrer Trade',

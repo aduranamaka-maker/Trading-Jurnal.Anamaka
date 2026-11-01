@@ -114,7 +114,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const configState = getSupabaseConfigState();
   const isConfigured = configState.status === 'ready';
 
-  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [traderName, setTraderName] = useState('');
@@ -154,7 +154,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return;
     }
 
-    if (mode !== 'reset' && (!password || password.length < 6)) {
+    if (!password || password.length < 6) {
       setErrorMsg(t('auth.errors.weakPassword'));
       return;
     }
@@ -214,13 +214,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             onAuthSuccess();
           }, 400);
         }
-      } else if (mode === 'reset') {
-        const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
-        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-          redirectTo: redirectUrl,
-        });
-        if (error) throw error;
-        setSuccessMsg(t('auth.resetPasswordSuccess'));
       }
     } catch (err: any) {
       setErrorMsg(formatAuthError(err, t));
@@ -332,25 +325,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <ShieldCheck className="h-6 w-6" />
             </div>
             <h2 className="text-xl font-bold text-slate-100 tracking-tight">
-              {mode === 'signin'
-                ? t('auth.signInTitle')
-                : mode === 'signup'
-                ? t('auth.signUpTitle')
-                : t('auth.resetTitle')}
+              {mode === 'signin' ? t('auth.signInTitle') : t('auth.signUpTitle')}
             </h2>
-            <div className="flex items-center justify-center gap-1.5 mt-1.5 text-xs">
-              {isConfigured ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>zodviluhritleedbqmmw · Cloud</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  <span>Configuration Error</span>
-                </span>
-              )}
-            </div>
           </div>
 
           {/* Unconfigured Alert Banner */}
@@ -399,21 +375,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               }`}
             >
               {t('auth.signUpButton')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode('reset');
-                setErrorMsg(null);
-                setSuccessMsg(null);
-              }}
-              className={`flex-1 py-1.5 rounded-lg transition-colors text-center cursor-pointer ${
-                mode === 'reset'
-                  ? 'bg-emerald-600 text-white shadow-xs font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              {t('auth.forgotPassword')}
             </button>
           </div>
 
@@ -472,26 +433,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
             </div>
 
-            {mode !== 'reset' && (
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('auth.passwordLabel')}
-                </label>
-                <div className="relative">
-                  <Lock className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    dir="ltr"
-                    className="w-full ps-9 pe-3 py-2 text-xs font-mono rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
-                  />
-                </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                {t('auth.passwordLabel')}
+              </label>
+              <div className="relative">
+                <Lock className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  dir="ltr"
+                  className="w-full ps-9 pe-3 py-2 text-xs font-mono rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
+                />
               </div>
-            )}
+            </div>
 
             <button
               type="submit"
@@ -503,26 +462,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               ) : (
                 <>
                   <span>
-                    {mode === 'signin'
-                      ? t('auth.signInButton')
-                      : mode === 'signup'
-                      ? t('auth.signUpButton')
-                      : t('auth.resetPasswordButton')}
+                    {mode === 'signin' ? t('auth.signInButton') : t('auth.signUpButton')}
                   </span>
                   <ArrowRight className={`h-4 w-4 ${isRTL ? 'rotate-180' : ''}`} />
                 </>
               )}
             </button>
           </form>
-
-          {/* Footer Info */}
-          <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
-            <span className="flex items-center gap-1.5">
-              <Database className="h-3 w-3 text-emerald-400" />
-              <span>Supabase Cloud RLS</span>
-            </span>
-            <span>PostgreSQL</span>
-          </div>
         </div>
       </main>
 

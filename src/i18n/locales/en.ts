@@ -203,6 +203,8 @@ export const en = {
     showingCount: 'Showing {current} of {total} trades',
     clickRowHint: 'Click any row to open the complete trade review',
     resetFilters: 'Reset filters or log a new trade record.',
+    galleryView: 'Gallery View',
+    tableView: 'Table View',
     exportCsv: 'Export CSV',
     exportJson: 'Export JSON',
     logTrade: 'Log Trade',

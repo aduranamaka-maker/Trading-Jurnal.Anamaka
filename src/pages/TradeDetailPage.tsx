@@ -17,6 +17,7 @@ import {
   Maximize2,
   X,
   Plus,
+  Edit2,
 } from 'lucide-react';
 import { EmotionalTag, MarketCondition, RuleAdherence, ScreenshotMeta, Trade } from '../types';
 import {
@@ -34,6 +35,7 @@ interface TradeDetailPageProps {
   onBack: () => void;
   onSaveReview: (tradeId: string, updatedTrade: Partial<Trade>) => void;
   onOpenReplay: (trade: Trade) => void;
+  onEditTrade?: (trade: Trade) => void;
   timeZone?: string;
 }
 
@@ -70,6 +72,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   onBack,
   onSaveReview,
   onOpenReplay,
+  onEditTrade,
   timeZone,
 }) => {
   const { t, isRtl, language } = useTranslation();
@@ -177,6 +180,17 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
         </button>
 
         <div className="flex items-center gap-3">
+          {/* Edit Trade */}
+          {onEditTrade && (
+            <button
+              onClick={() => onEditTrade(trade)}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 rounded-lg transition-colors cursor-pointer"
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+              <span>{t('trades.edit')}</span>
+            </button>
+          )}
+
           {/* Replay Entry Point */}
           <button
             onClick={() => onOpenReplay(trade)}
