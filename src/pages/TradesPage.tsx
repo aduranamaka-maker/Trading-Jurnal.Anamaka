@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Search,
   ArrowUpDown,
@@ -14,6 +14,9 @@ import {
   LayoutGrid,
   List,
   Eye,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Journal, Trade } from '../types';
 import {
@@ -41,111 +44,19 @@ type SortField = 'date' | 'pnl' | 'rMultiple' | 'symbol' | 'volume';
 type SortOrder = 'asc' | 'desc';
 
 /**
- * Procedural SVG chart preview for trades without uploaded screenshots.
- * Generates an authentic candlestick chart snapshot.
+ * Clean neutral gray canvas fallback for manual trades with no uploaded screenshots.
+ * Replaces simulated chart graphics with a clean, calm blank gray slate.
  */
-const ChartPreviewFallback: React.FC<{
+const BlankGrayFallback: React.FC<{
   symbol: string;
-  direction: 'LONG' | 'SHORT';
-  isWin: boolean;
-  isOpen: boolean;
-}> = ({ symbol, direction, isWin, isOpen }) => {
-  // Generate deterministic candle sequence based on direction and win/loss
-  const candles = useMemo(() => {
-    // 8 candles to fit nicely
-    const count = 8;
-    const items = [];
-    let price = 50;
-    const trend = isOpen ? (direction === 'LONG' ? 1.5 : -1.5) : (isWin ? (direction === 'LONG' ? 3.5 : -3.5) : (direction === 'LONG' ? -3.5 : 3.5));
-
-    for (let i = 0; i < count; i++) {
-      const delta = (Math.sin(i * 1.7) * 4) + (trend * (i / count) * 4);
-      const open = price;
-      const close = Math.max(15, Math.min(85, open + delta + (i % 2 === 0 ? 3 : -2)));
-      const high = Math.max(open, close) + Math.abs(Math.cos(i) * 6) + 2;
-      const low = Math.min(open, close) - Math.abs(Math.sin(i) * 5) - 2;
-      const isGreen = close >= open;
-      items.push({ open, close, high, low, isGreen });
-      price = close;
-    }
-    return items;
-  }, [symbol, direction, isWin, isOpen]);
-
+}> = ({ symbol }) => {
   return (
-    <div className="relative w-full h-full bg-[#0a0f1d] overflow-hidden flex items-center justify-center select-none">
-      {/* Background Grid */}
-      <svg className="absolute inset-0 w-full h-full opacity-25" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <pattern id={`grid-${symbol}`} width="28" height="20" patternUnits="userSpaceOnUse">
-            <path d="M 28 0 L 0 0 0 20" fill="none" stroke="#334155" strokeWidth="0.5" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill={`url(#grid-${symbol})`} />
-      </svg>
-
-      {/* Symbol Watermark */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        <span className="font-mono text-2xl sm:text-3xl font-black text-slate-800/40 tracking-wider uppercase">
+    <div className="relative w-full h-full bg-slate-800/80 flex items-center justify-center select-none border-b border-slate-700/30">
+      <div className="flex flex-col items-center justify-center text-slate-500/70">
+        <ImageIcon className="h-6 w-6 opacity-30 mb-1" />
+        <span className="font-mono text-xs font-semibold tracking-widest uppercase text-slate-400/50">
           {symbol}
         </span>
-      </div>
-
-      {/* SVG Candlestick Graphic */}
-      <svg
-        viewBox="0 0 280 140"
-        className="w-full h-full px-4 py-3 relative z-10"
-        preserveAspectRatio="none"
-      >
-        {/* Horizontal reference dotted line (Entry Level) */}
-        <line
-          x1="0"
-          y1="75"
-          x2="280"
-          y2="75"
-          stroke={direction === 'LONG' ? '#10b981' : '#f43f5e'}
-          strokeWidth="1"
-          strokeDasharray="3 3"
-          strokeOpacity="0.5"
-        />
-
-        {/* Candles */}
-        {candles.map((c, idx) => {
-          const x = 20 + idx * 32;
-          const candleW = 14;
-          const yTop = Math.min(c.open, c.close);
-          const yHeight = Math.max(3, Math.abs(c.close - c.open));
-          const color = c.isGreen ? '#10b981' : '#f43f5e';
-
-          return (
-            <g key={idx}>
-              {/* Wick */}
-              <line
-                x1={x + candleW / 2}
-                y1={140 - c.high}
-                x2={x + candleW / 2}
-                y2={140 - c.low}
-                stroke={color}
-                strokeWidth="1.2"
-                strokeOpacity="0.8"
-              />
-              {/* Body */}
-              <rect
-                x={x}
-                y={140 - yTop - yHeight}
-                width={candleW}
-                height={yHeight}
-                fill={color}
-                fillOpacity={c.isGreen ? '0.85' : '0.85'}
-                rx="1"
-              />
-            </g>
-          );
-        })}
-      </svg>
-
-      {/* Chart snapshot watermark footer */}
-      <div className="absolute bottom-1.5 end-2 px-1.5 py-0.5 rounded bg-slate-900/80 backdrop-blur-xs border border-slate-800 text-[9px] font-mono text-slate-400">
-        Chart Snapshot
       </div>
     </div>
   );
@@ -164,6 +75,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   timeZone,
 }) => {
   const { t, language } = useTranslation();
+  const isFa = language === 'fa';
 
   // View mode: default to 'gallery' as requested by user
   const [viewMode, setViewMode] = useState<'gallery' | 'table'>('gallery');
@@ -178,6 +90,10 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
   const [deletingTradeId, setDeletingTradeId] = useState<string | null>(null);
+
+  // Items per page & Pagination (Item 5)
+  const [pageSize, setPageSize] = useState<number | 'ALL'>(12);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Collect distinct symbols
   const allSymbols = useMemo(() => {
@@ -267,6 +183,39 @@ export const TradesPage: React.FC<TradesPageProps> = ({
       return sortOrder === 'asc' ? comp : -comp;
     });
   }, [filteredTrades, sortField, sortOrder]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    searchQuery,
+    symbolFilter,
+    directionFilter,
+    statusFilter,
+    outcomeFilter,
+    reviewFilter,
+    selectedJournalId,
+    pageSize,
+  ]);
+
+  const totalItems = sortedTrades.length;
+  const totalPages = pageSize === 'ALL' ? 1 : Math.max(1, Math.ceil(totalItems / (pageSize as number)));
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+
+  const paginatedTrades = useMemo(() => {
+    if (pageSize === 'ALL') return sortedTrades;
+    const start = (safeCurrentPage - 1) * (pageSize as number);
+    return sortedTrades.slice(start, start + (pageSize as number));
+  }, [sortedTrades, safeCurrentPage, pageSize]);
+
+  const startItem =
+    totalItems === 0
+      ? 0
+      : pageSize === 'ALL'
+      ? 1
+      : (safeCurrentPage - 1) * (pageSize as number) + 1;
+  const endItem =
+    pageSize === 'ALL' ? totalItems : Math.min(safeCurrentPage * (pageSize as number), totalItems);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -484,18 +433,50 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         /* Below the image: Symbol + Net P&L with appropriate coloring.              */
         /* Edit capability included directly on each trade (Item 4).                */
         /* ========================================================================= */
-        <div className="space-y-3">
-          <div className="flex items-center justify-between px-1 text-xs text-slate-400 font-mono">
-            <span>
-              {t('trades.showingCount', { current: sortedTrades.length, total: trades.length })}
-            </span>
-            <span className="text-slate-500 text-[11px]">
-              {t('trades.clickRowHint')}
-            </span>
+        <div className="space-y-4">
+          {/* Gallery Toolbar: Count + Items Per Page Selector (Item 5) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-1 text-xs">
+            <div className="flex items-center gap-2 text-slate-400 font-mono text-xs">
+              <span className="font-semibold text-slate-300">
+                {isFa
+                  ? `نمایش ${startItem} تا ${endItem} از ${totalItems} معامله`
+                  : `Showing ${startItem}-${endItem} of ${totalItems} trades`}
+              </span>
+              <span className="text-slate-600 hidden sm:inline">|</span>
+              <span className="text-slate-500 text-[11px] hidden sm:inline">
+                {t('trades.clickRowHint')}
+              </span>
+            </div>
+
+            {/* Items Per Page Selector */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-400 font-medium">
+                {isFa ? 'تعداد در هر صفحه:' : 'Per page:'}
+              </span>
+              <div className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5">
+                {([8, 12, 16, 24, 48, 'ALL'] as const).map((size) => {
+                  const isActive = pageSize === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => setPageSize(size)}
+                      className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-500 text-slate-950 font-bold shadow-xs'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                      }`}
+                    >
+                      {size === 'ALL' ? (isFa ? 'همه' : 'All') : size}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
-            {sortedTrades.map((tItem) => {
+            {paginatedTrades.map((tItem) => {
               const isPositive = tItem.netPnl > 0.001;
               const isNegative = tItem.netPnl < -0.001;
               const hasScreenshot = tItem.screenshots && tItem.screenshots.length > 0;
@@ -519,12 +500,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                         loading="lazy"
                       />
                     ) : (
-                      <ChartPreviewFallback
-                        symbol={tItem.symbol}
-                        direction={tItem.direction}
-                        isWin={isPositive}
-                        isOpen={tItem.status === 'OPEN'}
-                      />
+                      <BlankGrayFallback symbol={tItem.symbol} />
                     )}
 
                     {/* Direction Badge */}
@@ -669,6 +645,68 @@ export const TradesPage: React.FC<TradesPageProps> = ({
               );
             })}
           </div>
+
+          {/* Pagination Controls (Item 5) */}
+          {pageSize !== 'ALL' && totalPages > 1 && (
+            <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="text-slate-400 font-mono text-xs">
+                {isFa ? `صفحه ${safeCurrentPage} از ${totalPages}` : `Page ${safeCurrentPage} of ${totalPages}`}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {/* Previous Button */}
+                <button
+                  type="button"
+                  disabled={safeCurrentPage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
+                >
+                  <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+                  <span>{isFa ? 'قبلی' : 'Previous'}</span>
+                </button>
+
+                {/* Page Number Buttons */}
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1)
+                    .filter((p) => {
+                      return p === 1 || p === totalPages || Math.abs(p - safeCurrentPage) <= 2;
+                    })
+                    .map((p, index, array) => {
+                      const prevPage = array[index - 1];
+                      const showEllipsis = prevPage && p - prevPage > 1;
+
+                      return (
+                        <React.Fragment key={p}>
+                          {showEllipsis && <span className="px-1 text-slate-600">...</span>}
+                          <button
+                            type="button"
+                            onClick={() => setCurrentPage(p)}
+                            className={`w-7 h-7 rounded-lg text-xs font-mono font-medium transition-colors cursor-pointer flex items-center justify-center ${
+                              safeCurrentPage === p
+                                ? 'bg-emerald-500 text-slate-950 font-bold'
+                                : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
+                </div>
+
+                {/* Next Button */}
+                <button
+                  type="button"
+                  disabled={safeCurrentPage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
+                >
+                  <span>{isFa ? 'بعدی' : 'Next'}</span>
+                  <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         /* ========================================================================= */

@@ -11,8 +11,11 @@ import {
   LogOut,
   Tag,
   Search,
+  Upload,
+  Trash2,
+  Image as ImageIcon,
 } from 'lucide-react';
-import { Journal, Trade, TradeDirection, TradeStatus, EmotionalTag } from '../../types';
+import { Journal, Trade, TradeDirection, TradeStatus, EmotionalTag, ScreenshotMeta } from '../../types';
 import { useTranslation } from '../../i18n';
 import { toDateTimeLocalString, fromDateTimeLocalString } from '../../utils/dateUtils';
 
@@ -55,26 +58,26 @@ const DEFAULT_STRATEGIES_CATALOG = [
 ];
 
 const DEFAULT_RATIONALES_CATALOG = [
-  'جمع‌آوری نقدینگی سقف سشن آسیا',
-  'تأیید FVG پنج دقیقه‌ای با کندل مومنتوم',
-  'برخورد به اوردر بلاک H4 در جهت روند',
-  'شکست ساختار بازار (MSS) با بدنه قوی',
-  'واگرایی مثبت RSI در کف دوگانه',
-  'برخورد به لول ۰.۶۱۸ فیبوناچی گلدن پاکت',
-  'ری‌تست حمایت شکسته شده به مقاومت',
-  'ورود بعد از انتشار خبر اقتصادی در جهت روند',
-  'جریان سفارشات صعودی (Order Flow Confirmation)',
+  'Asian Session Liquidity Sweep',
+  '5m FVG Confirmation with Momentum',
+  'H4 Order Block Retest in Trend Direction',
+  'Market Structure Shift (MSS) with Strong Body',
+  'Bullish/Bearish RSI Divergence',
+  'Fibonacci 0.618 Golden Pocket Retest',
+  'Support Turned Resistance Retest',
+  'Post-News Release Trend Continuation',
+  'Institutional Order Flow Confirmation',
 ];
 
 const DEFAULT_EXIT_REASONS = [
-  'حد سود کامل فعال شد (TP Hit)',
-  'حد ضرر فعال شد (SL Hit)',
-  'تریلینگ استاپ به نقطه سر‌به‌سر (Trailing / Breakeven)',
-  'خروج دستی پیش از موعد (Manual Early Exit)',
-  'پایان سشن معاملاتی / پایان روز (Session / Weekend Close)',
-  'باطل شدن ستاپ معاملاتی (Setup Invalidated)',
-  'نوسان شدید و غیرمنتظره خبر (News Volatility)',
-  'سیو سود پله‌ای (Partial Take Profit)',
+  'Take Profit Hit (TP)',
+  'Stop Loss Hit (SL)',
+  'Trailing Stop / Breakeven',
+  'Manual Early Exit',
+  'Session Close / End of Day',
+  'Setup Invalidated',
+  'News Volatility Exit',
+  'Partial Take Profit',
 ];
 
 const EMOTIONAL_TAGS_CONFIG: { id: EmotionalTag; labelFa: string; labelEn: string }[] = [
@@ -182,12 +185,56 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       const saved = localStorage.getItem('tradejournal_starred_rationales');
       if (saved) return JSON.parse(saved);
     } catch {}
-    return ['جمع‌آوری نقدینگی سقف سشن آسیا', 'تأیید FVG پنج دقیقه‌ای با کندل مومنتوم'];
+    return ['Asian Session Liquidity Sweep', '5m FVG Confirmation with Momentum'];
   });
   const [isRationaleDropdownOpen, setIsRationaleDropdownOpen] = useState(false);
   const [newRationaleInput, setNewRationaleInput] = useState('');
   const [showNewRationaleBox, setShowNewRationaleBox] = useState(false);
   const rationaleDropdownRef = useRef<HTMLDivElement>(null);
+
+  // --- SCREENSHOTS & IMAGE UPLOAD (Item 2) ---
+  const [screenshots, setScreenshots] = useState<ScreenshotMeta[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    Array.from(files).forEach((file) => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (uploadEvent) => {
+        const base64Url = uploadEvent.target?.result as string;
+        if (!base64Url) return;
+
+        const newShot: ScreenshotMeta = {
+          id: `shot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          type: 'ENTRY',
+          timeframe: 'M15',
+          timestamp: new Date().toISOString(),
+          caption: file.name.replace(/\.[^/.]+$/, ''),
+          url: base64Url,
+        };
+
+        setScreenshots((prev) => [...prev, newShot]);
+      };
+      reader.readAsDataURL(file);
+    });
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const handleRemoveScreenshot = (id: string) => {
+    setScreenshots((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  const handleUpdateScreenshotMeta = (id: string, updates: Partial<ScreenshotMeta>) => {
+    setScreenshots((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, ...updates } : s))
+    );
+  };
 
   // Click outside listener for all custom combobox dropdowns
   useEffect(() => {
@@ -241,6 +288,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setSetupGrade(editingTrade.review?.setupGrade || 'A');
       setEmotionalState(editingTrade.review?.emotionalState || ['Disciplined']);
       setExitReason(editingTrade.review?.exitReason || DEFAULT_EXIT_REASONS[0]);
+      setScreenshots(editingTrade.screenshots || []);
     } else {
       const now = new Date();
       setEntryTime(toDateTimeLocalString(now));
@@ -262,6 +310,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setSetupGrade('A');
       setEmotionalState(['Disciplined']);
       setExitReason(DEFAULT_EXIT_REASONS[0]);
+      setScreenshots([]);
     }
     setErrors({});
   }, [editingTrade, isOpen, journals]);
@@ -500,7 +549,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             ]
           : []),
       ],
-      screenshots: editingTrade?.screenshots || [],
+      screenshots: screenshots,
       review: {
         isComplete: editingTrade?.review?.isComplete || false,
         strategy,
@@ -575,9 +624,10 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 {t('trades.symbol')} <span className="text-rose-400">*</span>
               </label>
 
-              <div className="relative">
+              <div className="relative" dir="ltr">
                 <input
                   type="text"
+                  dir="ltr"
                   value={symbol}
                   onChange={(e) => {
                     const val = e.target.value.toUpperCase();
@@ -590,12 +640,12 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     setIsSymbolDropdownOpen(true);
                   }}
                   placeholder={t('trades.selectSymbolOrType')}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 ps-3 pe-8 py-2 font-mono text-xs text-slate-200 uppercase focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-3 pr-9 py-2 text-left font-mono text-xs text-slate-200 uppercase focus:border-emerald-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setIsSymbolDropdownOpen(!isSymbolDropdownOpen)}
-                  className="absolute end-2 top-2.5 text-slate-400 hover:text-slate-200 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer p-0.5"
                 >
                   <ChevronDown className={`h-4 w-4 transition-transform ${isSymbolDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -1255,6 +1305,113 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     ))}
                   </select>
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* ========================================================================= */}
+          {/* SCREENSHOT & CHART UPLOAD (Item 2)                                       */}
+          {/* ========================================================================= */}
+          <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                <ImageIcon className="h-3.5 w-3.5 text-sky-400" />
+                <span>{isFa ? 'تصویر و شات نمودار معامله' : 'Trade Screenshots & Charts'}</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 transition-colors cursor-pointer"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>{isFa ? 'افزودن تصویر' : 'Upload Image'}</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={handleFileUpload}
+              />
+            </div>
+
+            {/* Screenshots list / preview */}
+            {screenshots.length === 0 ? (
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-slate-800 hover:border-slate-700 rounded-xl p-4 text-center cursor-pointer transition-colors bg-slate-950/40 group"
+              >
+                <div className="flex flex-col items-center justify-center gap-1.5">
+                  <div className="w-8 h-8 rounded-lg bg-slate-800/80 flex items-center justify-center text-slate-400 group-hover:text-sky-400 transition-colors">
+                    <Upload className="h-4 w-4" />
+                  </div>
+                  <p className="text-xs text-slate-400 group-hover:text-slate-300">
+                    {isFa ? 'برای آپلود شات چارت یا نمودار کلیک کنید' : 'Click to upload chart screenshot (PNG, JPG, WebP)'}
+                  </p>
+                  <span className="text-[10px] text-slate-500">
+                    {isFa ? 'پشتیبانی از چند تصویر همزمان برای ورود، خروج و تحلیل' : 'Supports multiple images for entry, exit, analysis'}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {screenshots.map((shot, idx) => (
+                  <div
+                    key={shot.id}
+                    className="relative rounded-lg border border-slate-800 bg-slate-950 overflow-hidden group/shot"
+                  >
+                    <div className="aspect-video w-full overflow-hidden bg-slate-900">
+                      <img
+                        src={shot.url}
+                        alt={shot.caption || `Screenshot ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+
+                    <div className="p-1.5 flex items-center justify-between gap-1 text-[10px] bg-slate-900/90">
+                      <select
+                        value={shot.type}
+                        onChange={(e) =>
+                          handleUpdateScreenshotMeta(shot.id, {
+                            type: e.target.value as 'ENTRY' | 'EXIT' | 'ANALYSIS',
+                          })
+                        }
+                        className="bg-slate-950 border border-slate-800 rounded px-1 py-0.5 text-[10px] text-slate-300"
+                      >
+                        <option value="ENTRY">{isFa ? 'ورود' : 'ENTRY'}</option>
+                        <option value="EXIT">{isFa ? 'خروج' : 'EXIT'}</option>
+                        <option value="ANALYSIS">{isFa ? 'تحلیل' : 'ANALYSIS'}</option>
+                      </select>
+
+                      <select
+                        value={shot.timeframe}
+                        onChange={(e) =>
+                          handleUpdateScreenshotMeta(shot.id, {
+                            timeframe: e.target.value as any,
+                          })
+                        }
+                        className="bg-slate-950 border border-slate-800 rounded px-1 py-0.5 text-[10px] text-slate-300 font-mono"
+                      >
+                        <option value="M1">M1</option>
+                        <option value="M5">M5</option>
+                        <option value="M15">M15</option>
+                        <option value="H1">H1</option>
+                        <option value="H4">H4</option>
+                        <option value="D1">D1</option>
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveScreenshot(shot.id)}
+                        className="p-1 rounded text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                        title={isFa ? 'حذف تصویر' : 'Delete'}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
