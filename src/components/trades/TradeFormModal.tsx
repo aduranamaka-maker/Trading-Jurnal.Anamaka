@@ -131,7 +131,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   const [strategy, setStrategy] = useState<string>('');
   const [selectedRationales, setSelectedRationales] = useState<string[]>([]);
   const [notes, setNotes] = useState<string>('');
-  const [rating, setRating] = useState<number>(4);
   const [setupGrade, setSetupGrade] = useState<'A+' | 'A' | 'B' | 'C' | 'D'>('A');
   const [emotionalState, setEmotionalState] = useState<EmotionalTag[]>(['Disciplined']);
   const [exitReason, setExitReason] = useState<string>('');
@@ -290,7 +289,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       } else {
         setSelectedRationales([]);
       }
-      setRating(editingTrade.rating || editingTrade.review?.rating || 4);
       setSetupGrade(editingTrade.review?.setupGrade || 'A');
       setEmotionalState(editingTrade.review?.emotionalState || ['Disciplined']);
       setExitReason(editingTrade.review?.exitReason || DEFAULT_EXIT_REASONS[0]);
@@ -314,7 +312,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setStrategy(starredStrategies[0] || savedStrategies[0] || '');
       setNotes('');
       setSelectedRationales(starredRationales[0] ? [starredRationales[0]] : []);
-      setRating(4);
       setSetupGrade('A');
       setEmotionalState(['Disciplined']);
       setExitReason(DEFAULT_EXIT_REASONS[0]);
@@ -538,7 +535,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       rMultiple,
       notes: notes.trim() || undefined,
       emotion: emotionalState[0] || 'Disciplined',
-      rating: rating,
+      rating: ratingScore,
       reviewComplete: Boolean(strategy?.trim() || notes.trim() || joinedRationale.trim()),
       source: 'MANUAL',
       events: editingTrade?.events || [
@@ -578,7 +575,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
         mistakes: editingTrade?.review?.mistakes || '',
         lessonsLearned: editingTrade?.review?.lessonsLearned || '',
         followUpNotes: editingTrade?.review?.followUpNotes || '',
-        rating: rating,
+        rating: ratingScore,
       },
     };
 
@@ -1271,37 +1268,25 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           {/* GRADE, EMOTION, EXIT REASON (Item 11)                                     */}
           {/* ========================================================================= */}
           <div className="pt-3 border-t border-slate-800/80 space-y-3.5">
-            {/* Rating 1-5 (User request: rating 1-5) */}
+            {/* Setup Grade: A+, A, B, C, D */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
-                  <span>{isFa ? 'امتیاز اجرای معامله (۱ تا ۵)' : 'Execution Rating (1-5)'}</span>
-                </span>
-                <span className="font-mono text-xs font-bold text-amber-400">{rating} / 5</span>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Award className="h-3.5 w-3.5 text-amber-400" />
+                <span>{isFa ? 'امتیاز و رتبه معامله (Setup Grade)' : 'Trade Setup Grade'}</span>
               </label>
               <div className="grid grid-cols-5 gap-2">
-                {[1, 2, 3, 4, 5].map((starNum) => (
+                {SETUP_GRADES.map((g) => (
                   <button
-                    key={starNum}
+                    key={g.grade}
                     type="button"
-                    onClick={() => {
-                      setRating(starNum);
-                      const matched = SETUP_GRADES.find((g) => g.score === starNum);
-                      if (matched) setSetupGrade(matched.grade);
-                    }}
-                    className={`py-2 px-2 rounded-xl text-xs font-mono font-bold border transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                      rating === starNum
-                        ? 'border-amber-500 bg-amber-500/20 text-amber-300 shadow-xs ring-1 ring-amber-500/30'
+                    onClick={() => setSetupGrade(g.grade)}
+                    className={`py-1.5 px-2 rounded-xl text-xs font-mono font-bold border transition-all cursor-pointer ${
+                      setupGrade === g.grade
+                        ? 'border-emerald-500 bg-emerald-500 text-slate-950 shadow-xs'
                         : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                     }`}
                   >
-                    <span>{starNum}</span>
-                    <Star
-                      className={`h-3 w-3 ${
-                        rating >= starNum ? 'fill-amber-400 text-amber-400' : 'text-slate-600'
-                      }`}
-                    />
+                    {g.label}
                   </button>
                 ))}
               </div>

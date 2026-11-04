@@ -289,31 +289,16 @@ serve(async (req) => {
         if (strategyVal !== undefined) {
           updatePayload.setup = String(strategyVal).trim();
         }
-
-        // Support both entry_rationale and notes fields from EA v4.10
-        let notesVal = '';
-        if (payload.entry_rationale && payload.notes) {
-          const rat = String(payload.entry_rationale).trim();
-          const nts = String(payload.notes).trim();
-          notesVal = rat === nts ? rat : `${rat}\n\n${nts}`;
-        } else if (payload.notes) {
-          notesVal = String(payload.notes).trim();
-        } else if (payload.entry_rationale) {
-          notesVal = String(payload.entry_rationale).trim();
+        const notesVal = payload.notes || payload.entry_rationale;
+        if (notesVal !== undefined) {
+          updatePayload.notes = String(notesVal).trim();
         }
-
-        if (notesVal) {
-          updatePayload.notes = notesVal;
-        }
-
         if (payload.emotion !== undefined) {
           updatePayload.emotion = String(payload.emotion).trim();
         }
         if (payload.rating !== undefined) {
           const numRating = Number(payload.rating);
-          updatePayload.rating = !isNaN(numRating)
-            ? Math.max(1, Math.min(5, Math.round(numRating)))
-            : null;
+          updatePayload.rating = !isNaN(numRating) ? numRating : null;
         }
       }
 
