@@ -262,6 +262,179 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
   // --- TRADES ---
 
+  /**
+   * Loads screenshot records for given trade IDs and generates signed URLs
+   * from the private 'trade-screenshots' Supabase storage bucket (valid for 3600 seconds).
+   */
+  private async fetchScreenshotsForTrades(
+    userId: string,
+    tradeIds: string[]
+  ): Promise<Map<string, ScreenshotMeta[]>> {
+    const screenshotsByTradeId = new Map<string, ScreenshotMeta[]>();
+    if (!tradeIds || tradeIds.length === 0) {
+      return screenshotsByTradeId;
+    }
+
+    try {
+      const { data: rows, error: ssError } = await this.client
+        .from('trade_screenshots')
+        .select('id, user_id, trade_id, storage_path, screenshot_type, timeframe, caption, created_at')
+        .eq('user_id', userId)
+        .in('trade_id', tradeIds)
+        .order('created_at', { ascending: true });
+
+      if (ssError) {
+        console.warn('Could not query trade_screenshots from Supabase:', ssError.message);
+        return screenshotsByTradeId;
+      }
+
+      if (!rows || rows.length === 0) {
+        return screenshotsByTradeId;
+      }
+
+      const signedItems = await Promise.all(
+        rows.map(async (row: any) => {
+          try {
+            if (!row.storage_path) return null;
+
+            const { data: urlData, error: urlError } = await this.client.storage
+              .from('trade-screenshots')
+              .createSignedUrl(row.storage_path, 3600);
+
+            if (urlError || !urlData?.signedUrl) {
+              console.warn(
+                `Failed to create signed URL for screenshot ${row.id} (${row.storage_path}):`,
+                urlError?.message
+              );
+              return null;
+            }
+
+            const rawType = String(row.screenshot_type || 'ENTRY').toUpperCase();
+            const type: 'ENTRY' | 'EXIT' | 'ANALYSIS' =
+              rawType === 'EXIT' ? 'EXIT' : rawType === 'ANALYSIS' ? 'ANALYSIS' : 'ENTRY';
+
+            const rawTf = String(row.timeframe || 'M15').toUpperCase();
+            const validTfs = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'];
+            const timeframe = (validTfs.includes(rawTf) ? rawTf : 'M15') as ScreenshotMeta['timeframe'];
+
+            const meta: ScreenshotMeta = {
+              id: row.id,
+              type,
+              timeframe,
+              timestamp: row.created_at || new Date().toISOString(),
+              caption: row.caption || undefined,
+              url: urlData.signedUrl,
+            };
+
+            return { tradeId: row.trade_id, meta };
+          } catch (itemErr) {
+            console.warn(`Error generating signed URL for screenshot ${row.id}:`, itemErr);
+            return null;
+          }
+        })
+      );
+
+      for (const item of signedItems) {
+        if (!item) continue;
+        const existing = screenshotsByTradeId.get(item.tradeId) || [];
+        existing.push(item.meta);
+        screenshotsByTradeId.set(item.tradeId, existing);
+      }
+    } catch (err) {
+      console.warn('Unexpected error in fetchScreenshotsForTrades:', err);
+    }
+
+    return screenshotsByTradeId;
+  }
+
+  /**
+   * Maps a database trade record to the application's domain Trade model.
+   */
+  private mapTradeRecordToTrade(t: any, screenshots: ScreenshotMeta[] = []): Trade {
+    // Harmonize direction: DB is 'long' | 'short' -> UI expects 'LONG' | 'SHORT'
+    const rawDir = String(t.direction || 'long').toUpperCase();
+    const direction: 'LONG' | 'SHORT' = rawDir === 'SHORT' ? 'SHORT' : 'LONG';
+
+    // Harmonize status: DB is 'open' | 'closed' -> UI expects 'OPEN' | 'CLOSED'
+    const rawStatus = String(t.status || 'closed').toUpperCase();
+    const status: 'OPEN' | 'CLOSED' = rawStatus === 'OPEN' ? 'OPEN' : 'CLOSED';
+
+    // PnL: Prefer manual/stored net_pnl, then net_pnl_usd, else calculate theoretical value.
+    let netPnl = 0;
+    if (t.net_pnl !== null && t.net_pnl !== undefined) {
+      netPnl = Number(t.net_pnl);
+    } else if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
+      netPnl = Number(t.net_pnl_usd);
+    } else if (status === 'CLOSED' && t.exit_price) {
+      netPnl = calculateTradeNetPnl(direction, Number(t.entry_price), Number(t.exit_price), Number(t.quantity || 1));
+    }
+
+    const commission = Number(t.commission ?? t.fees_usd ?? 0);
+    const swap = Number(t.swap ?? t.swap_usd ?? 0);
+
+    const review: TradeReview = {
+      isComplete: Boolean(t.notes || t.setup),
+      strategy: t.setup || '',
+      entryRationale: t.notes || '',
+      marketConditions: 'Trending Bullish',
+      emotionalState: ['Disciplined'],
+      ruleAdherence: 'Strictly Followed',
+      mistakes: '',
+      lessonsLearned: '',
+      followUpNotes: '',
+      rating: 4,
+    };
+
+    const events: TradeEvent[] = [
+      {
+        id: `ev-open-${t.id}`,
+        timestamp: t.opened_at,
+        type: 'ORDER_OPEN',
+        price: Number(t.entry_price),
+        volume: Number(t.quantity),
+        sl: t.stop_loss ? Number(t.stop_loss) : undefined,
+        tp: t.take_profit ? Number(t.take_profit) : undefined,
+      },
+    ];
+
+    if (status === 'CLOSED' && t.closed_at) {
+      events.push({
+        id: `ev-close-${t.id}`,
+        timestamp: t.closed_at,
+        type: 'POSITION_CLOSED',
+        price: t.exit_price ? Number(t.exit_price) : undefined,
+        volume: Number(t.quantity),
+        realizedPnl: netPnl,
+      });
+    }
+
+    return {
+      id: t.id,
+      journalId: t.account_id,
+      symbol: t.instrument || 'EURUSD',
+      direction,
+      status,
+      entryTime: t.opened_at,
+      exitTime: t.closed_at || undefined,
+      entryPrice: Number(t.entry_price),
+      exitPrice: t.exit_price ? Number(t.exit_price) : undefined,
+      volume: Number(t.quantity || 1.0),
+      stopLoss: t.stop_loss ? Number(t.stop_loss) : undefined,
+      takeProfit: t.take_profit ? Number(t.take_profit) : undefined,
+      commission,
+      swap,
+      grossPnl: netPnl + commission + swap,
+      netPnl,
+      mt5Ticket: t.mt5_ticket ? String(t.mt5_ticket) : undefined,
+      source: (t.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
+      events,
+      screenshots,
+      review,
+      createdAt: t.created_at,
+      updatedAt: t.updated_at,
+    };
+  }
+
   async getTrades(): Promise<Trade[]> {
     const userId = await this.getUserId();
 
@@ -275,95 +448,33 @@ export class SupabaseTradeRepository implements ITradeRepository {
       throw new Error(`خطا در دریافت معاملات از Supabase: ${error.message}`);
     }
 
-    return (tradesData || []).map((t: any) => {
-      // Harmonize direction: DB is 'long' | 'short' -> UI expects 'LONG' | 'SHORT'
-      const rawDir = String(t.direction || 'long').toUpperCase();
-      const direction: 'LONG' | 'SHORT' = rawDir === 'SHORT' ? 'SHORT' : 'LONG';
+    const tradeList = tradesData || [];
+    const tradeIds = tradeList.map((t: any) => t.id).filter(Boolean);
+    const screenshotsByTradeId = await this.fetchScreenshotsForTrades(userId, tradeIds);
 
-      // Harmonize status: DB is 'open' | 'closed' -> UI expects 'OPEN' | 'CLOSED'
-      const rawStatus = String(t.status || 'closed').toUpperCase();
-      const status: 'OPEN' | 'CLOSED' = rawStatus === 'OPEN' ? 'OPEN' : 'CLOSED';
-
-      // PnL: Prefer manual/stored net_pnl, then net_pnl_usd, else calculate theoretical value.
-      let netPnl = 0;
-      if (t.net_pnl !== null && t.net_pnl !== undefined) {
-        netPnl = Number(t.net_pnl);
-      } else if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
-        netPnl = Number(t.net_pnl_usd);
-      } else if (status === 'CLOSED' && t.exit_price) {
-        netPnl = calculateTradeNetPnl(direction, Number(t.entry_price), Number(t.exit_price), Number(t.quantity || 1));
-      }
-
-      const commission = Number(t.commission ?? t.fees_usd ?? 0);
-      const swap = Number(t.swap ?? t.swap_usd ?? 0);
-
-      const review: TradeReview = {
-        isComplete: Boolean(t.notes || t.setup),
-        strategy: t.setup || '',
-        entryRationale: t.notes || '',
-        marketConditions: 'Trending Bullish',
-        emotionalState: ['Disciplined'],
-        ruleAdherence: 'Strictly Followed',
-        mistakes: '',
-        lessonsLearned: '',
-        followUpNotes: '',
-        rating: 4,
-      };
-
-      const events: TradeEvent[] = [
-        {
-          id: `ev-open-${t.id}`,
-          timestamp: t.opened_at,
-          type: 'ORDER_OPEN',
-          price: Number(t.entry_price),
-          volume: Number(t.quantity),
-          sl: t.stop_loss ? Number(t.stop_loss) : undefined,
-          tp: t.take_profit ? Number(t.take_profit) : undefined,
-        },
-      ];
-
-      if (status === 'CLOSED' && t.closed_at) {
-        events.push({
-          id: `ev-close-${t.id}`,
-          timestamp: t.closed_at,
-          type: 'POSITION_CLOSED',
-          price: t.exit_price ? Number(t.exit_price) : undefined,
-          volume: Number(t.quantity),
-          realizedPnl: netPnl,
-        });
-      }
-
-      return {
-        id: t.id,
-        journalId: t.account_id,
-        symbol: t.instrument || 'EURUSD',
-        direction,
-        status,
-        entryTime: t.opened_at,
-        exitTime: t.closed_at || undefined,
-        entryPrice: Number(t.entry_price),
-        exitPrice: t.exit_price ? Number(t.exit_price) : undefined,
-        volume: Number(t.quantity || 1.0),
-        stopLoss: t.stop_loss ? Number(t.stop_loss) : undefined,
-        takeProfit: t.take_profit ? Number(t.take_profit) : undefined,
-        commission,
-        swap,
-        grossPnl: netPnl + commission + swap,
-        netPnl,
-        mt5Ticket: t.mt5_ticket ? String(t.mt5_ticket) : undefined,
-        source: (t.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
-        events,
-        screenshots: [],
-        review,
-        createdAt: t.created_at,
-        updatedAt: t.updated_at,
-      };
-    });
+    return tradeList.map((t: any) =>
+      this.mapTradeRecordToTrade(t, screenshotsByTradeId.get(t.id) || [])
+    );
   }
 
   async getTradeById(id: string): Promise<Trade | null> {
-    const trades = await this.getTrades();
-    return trades.find((t) => t.id === id) || null;
+    const userId = await this.getUserId();
+
+    const { data: t, error } = await this.client
+      .from('trades')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`خطا در دریافت معامله از Supabase: ${error.message}`);
+    }
+
+    if (!t) return null;
+
+    const screenshotsMap = await this.fetchScreenshotsForTrades(userId, [t.id]);
+    return this.mapTradeRecordToTrade(t, screenshotsMap.get(t.id) || []);
   }
 
   async createTrade(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>): Promise<Trade> {
@@ -456,7 +567,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       mt5Ticket: insertedTrade.mt5_ticket ? String(insertedTrade.mt5_ticket) : undefined,
       source: insertedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL',
       events: [],
-      screenshots: [],
+      screenshots: data.screenshots || [],
       review: {
         isComplete: Boolean(insertedTrade.notes || insertedTrade.setup),
         strategy: insertedTrade.setup || '',
@@ -544,6 +655,9 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const commission = Number(updatedTrade.commission ?? updates.commission ?? 0);
     const swap = Number(updatedTrade.swap ?? updates.swap ?? 0);
 
+    const screenshotsMap = await this.fetchScreenshotsForTrades(userId, [id]);
+    const screenshots = updates.screenshots || screenshotsMap.get(id) || [];
+
     return {
       id: updatedTrade.id,
       journalId: updatedTrade.account_id,
@@ -563,7 +677,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       netPnl,
       source: 'MANUAL',
       events: [],
-      screenshots: [],
+      screenshots,
       review: {
         isComplete: Boolean(updatedTrade.notes || updatedTrade.setup),
         strategy: updatedTrade.setup || '',
