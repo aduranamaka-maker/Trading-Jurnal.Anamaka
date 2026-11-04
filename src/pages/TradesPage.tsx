@@ -69,7 +69,6 @@ const BlankGrayFallback: React.FC<{
  */
 export function isTradeIncomplete(trade: Trade): boolean {
   if (trade.reviewComplete === false) return true;
-  if (trade.reviewComplete === true) return false;
   const hasStrategy = Boolean(trade.review?.strategy?.trim());
   const hasNotes = Boolean((trade.notes || trade.review?.entryRationale || '')?.trim());
   if (!hasStrategy && !hasNotes) return true;
