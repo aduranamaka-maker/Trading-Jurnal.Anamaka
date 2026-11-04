@@ -106,6 +106,10 @@ export interface Trade {
   // Visuals and review
   screenshots: ScreenshotMeta[];
   review: TradeReview;
+  notes?: string;
+  emotion?: string;
+  rating?: number;
+  reviewComplete?: boolean;
 
   createdAt: string;
   updatedAt: string;

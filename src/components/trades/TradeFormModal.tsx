@@ -14,10 +14,12 @@ import {
   Upload,
   Trash2,
   Image as ImageIcon,
+  FileText,
 } from 'lucide-react';
 import { Journal, Trade, TradeDirection, TradeStatus, EmotionalTag, ScreenshotMeta } from '../../types';
 import { useTranslation } from '../../i18n';
 import { toDateTimeLocalString, fromDateTimeLocalString } from '../../utils/dateUtils';
+import { tradeRepository } from '../../services/tradeRepository';
 
 interface TradeFormModalProps {
   isOpen: boolean;
@@ -128,6 +130,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   const [pnlAmount, setPnlAmount] = useState<string>('');
   const [strategy, setStrategy] = useState<string>('');
   const [selectedRationales, setSelectedRationales] = useState<string[]>([]);
+  const [notes, setNotes] = useState<string>('');
   const [setupGrade, setSetupGrade] = useState<'A+' | 'A' | 'B' | 'C' | 'D'>('A');
   const [emotionalState, setEmotionalState] = useState<EmotionalTag[]>(['Disciplined']);
   const [exitReason, setExitReason] = useState<string>('');
@@ -277,6 +280,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
         setPnlAmount(Math.abs(rawPnl).toString());
       }
       setStrategy(editingTrade.review?.strategy || savedStrategies[0] || '');
+      setNotes(editingTrade.notes || editingTrade.review?.entryRationale || '');
       // Parse rationales
       const existingRationale = editingTrade.review?.entryRationale || '';
       if (existingRationale) {
@@ -306,6 +310,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setPnlType('PROFIT');
       setPnlAmount('');
       setStrategy(starredStrategies[0] || savedStrategies[0] || '');
+      setNotes('');
       setSelectedRationales(starredRationales[0] ? [starredRationales[0]] : []);
       setSetupGrade('A');
       setEmotionalState(['Disciplined']);
@@ -346,7 +351,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
     } catch {}
   };
 
-  // Add new custom strategy (Item 8)
+  // Add new custom strategy (Item 8) - persists to user profile for MT5 EA fetch
   const handleAddNewStrategy = () => {
     const trimmed = newStrategyInput.trim();
     if (!trimmed) return;
@@ -356,6 +361,10 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       try {
         localStorage.setItem('tradejournal_custom_strategies', JSON.stringify(updated));
       } catch {}
+      // Persist to user profile so MT5 EA can fetch via fetch_strategies action
+      tradeRepository.updateUserSettings({ strategies: updated }).catch((err) => {
+        console.warn('Could not sync strategy to user profile:', err);
+      });
     }
     setStrategy(trimmed);
     setNewStrategyInput('');
@@ -524,6 +533,10 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       grossPnl: numNet,
       netPnl: numNet,
       rMultiple,
+      notes: notes.trim() || undefined,
+      emotion: emotionalState[0] || 'Disciplined',
+      rating: ratingScore,
+      reviewComplete: Boolean(strategy?.trim() || notes.trim() || joinedRationale.trim()),
       source: 'MANUAL',
       events: editingTrade?.events || [
         {
@@ -551,9 +564,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       ],
       screenshots: screenshots,
       review: {
-        isComplete: editingTrade?.review?.isComplete || false,
+        isComplete: Boolean(strategy?.trim() || notes.trim() || joinedRationale.trim()),
         strategy,
-        entryRationale: joinedRationale,
+        entryRationale: joinedRationale || notes.trim(),
         setupGrade,
         exitReason: status === 'CLOSED' ? exitReason : undefined,
         marketConditions: editingTrade?.review?.marketConditions || 'Trending Bullish',
@@ -1228,6 +1241,27 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 </div>
               )}
             </div>
+          </div>
+
+          {/* ========================================================================= */}
+          {/* FREE-TEXT NOTES (DB: trades.notes)                                         */}
+          {/* ========================================================================= */}
+          <div className="pt-3 border-t border-slate-800/80">
+            <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <FileText className="h-3.5 w-3.5 text-sky-400" />
+              <span>{isFa ? 'یادداشت‌ها و توضیحات معامله (Notes)' : 'Trade Notes & Observations'}</span>
+            </label>
+            <textarea
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={
+                isFa
+                  ? 'نکات کلیدی، شرایط ورود، روانشناسی یا هر توضیح تکمیلی در مورد این معامله...'
+                  : 'Key notes, execution observations, technical context or psychology...'
+              }
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:border-emerald-500 focus:outline-none resize-none leading-relaxed"
+            />
           </div>
 
           {/* ========================================================================= */}

@@ -185,6 +185,7 @@ export const zhCN: TranslationKeys = {
     open: '持仓中',
     reviewed: '已复盘',
     pendingReview: '待复盘',
+    incompleteBadge: '待补充完善',
     date: '开仓日期时间',
     symbol: '交易品种',
     direction: '方向',

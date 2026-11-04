@@ -62,6 +62,20 @@ const BlankGrayFallback: React.FC<{
   );
 };
 
+/**
+ * Evaluates whether a trade is incomplete (missing review, strategy, or notes)
+ * User requirement: A trade is "incomplete" if review fields are missing:
+ * no strategy/setup AND no notes/entry rationale (or review_complete = false).
+ */
+export function isTradeIncomplete(trade: Trade): boolean {
+  if (trade.reviewComplete === false) return true;
+  if (trade.reviewComplete === true) return false;
+  const hasStrategy = Boolean(trade.review?.strategy?.trim());
+  const hasNotes = Boolean((trade.notes || trade.review?.entryRationale || '')?.trim());
+  if (!hasStrategy && !hasNotes) return true;
+  return false;
+}
+
 export const TradesPage: React.FC<TradesPageProps> = ({
   trades,
   journals,
@@ -136,9 +150,10 @@ export const TradesPage: React.FC<TradesPageProps> = ({
           return false;
       }
 
-      // Review filter
-      if (reviewFilter === 'COMPLETE' && !trade.review?.isComplete) return false;
-      if (reviewFilter === 'PENDING' && trade.review?.isComplete) return false;
+      // Review filter (Complete vs Pending/Incomplete)
+      const tradeIncomplete = isTradeIncomplete(trade);
+      if (reviewFilter === 'COMPLETE' && tradeIncomplete) return false;
+      if (reviewFilter === 'PENDING' && !tradeIncomplete) return false;
 
       // Text search
       if (searchQuery.trim()) {
@@ -146,7 +161,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         const matchesSym = trade.symbol.toLowerCase().includes(q);
         const matchesStrat = (trade.review?.strategy || '').toLowerCase().includes(q);
         const matchesTicket = (trade.mt5Ticket || '').toLowerCase().includes(q);
-        const matchesNotes = (trade.review?.entryRationale || '').toLowerCase().includes(q);
+        const matchesNotes = (trade.notes || trade.review?.entryRationale || '').toLowerCase().includes(q);
         if (!matchesSym && !matchesStrat && !matchesTicket && !matchesNotes) {
           return false;
         }
@@ -503,8 +518,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       <BlankGrayFallback symbol={tItem.symbol} />
                     )}
 
-                    {/* Direction Badge */}
-                    <div className="absolute top-2.5 start-2.5 z-20 flex items-center gap-1.5">
+                    {/* Direction, Status & Incomplete Badges */}
+                    <div className="absolute top-2.5 start-2.5 z-20 flex flex-wrap items-center gap-1.5 max-w-[70%]">
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold tracking-wider uppercase shadow-xs flex items-center gap-1 ${
                           tItem.direction === 'LONG'
@@ -523,6 +538,16 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       {tItem.status === 'OPEN' && (
                         <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/90 text-slate-950 shadow-xs">
                           {t('common.open')}
+                        </span>
+                      )}
+
+                      {isTradeIncomplete(tItem) && (
+                        <span
+                          title={isFa ? 'معامله ناقص است — فاقد استراتژی یا یادداشت' : 'Incomplete trade — review fields missing'}
+                          className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/95 text-slate-950 shadow-xs flex items-center gap-1"
+                        >
+                          <AlertCircle className="h-3 w-3 stroke-[2.5]" />
+                          <span>{isFa ? 'ناقص (نیازمند تکمیل)' : 'Incomplete'}</span>
                         </span>
                       )}
                     </div>
@@ -913,13 +938,13 @@ export const TradesPage: React.FC<TradesPageProps> = ({
 
                       {/* Review status */}
                       <td className="p-3 text-center whitespace-nowrap">
-                        {tItem.review?.isComplete ? (
-                          <span className="text-[10px] text-emerald-400 flex items-center justify-center gap-1">
-                            <CheckCircle2 className="h-3 w-3" /> {t('trades.reviewed')}
+                        {isTradeIncomplete(tItem) ? (
+                          <span className="text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                            <AlertCircle className="h-3 w-3" /> {isFa ? 'ناقص (نیازمند تکمیل)' : 'Incomplete'}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-amber-400/80 flex items-center justify-center gap-1">
-                            <AlertCircle className="h-3 w-3" /> {t('trades.pendingReview')}
+                          <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                            <CheckCircle2 className="h-3 w-3" /> {t('trades.reviewed')}
                           </span>
                         )}
                       </td>

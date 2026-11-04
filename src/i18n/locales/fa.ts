@@ -185,6 +185,7 @@ export const fa: TranslationKeys = {
     open: 'باز',
     reviewed: 'بازبینی‌شده',
     pendingReview: 'در انتظار بازبینی',
+    incompleteBadge: 'ناقص (نیازمند تکمیل)',
     date: 'تاریخ و زمان',
     symbol: 'نماد / جفت‌ارز',
     direction: 'جهت',

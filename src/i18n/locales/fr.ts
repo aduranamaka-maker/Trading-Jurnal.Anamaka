@@ -185,6 +185,7 @@ export const fr: TranslationKeys = {
     open: 'En cours',
     reviewed: 'Révisé',
     pendingReview: 'En attente de revue',
+    incompleteBadge: 'À compléter',
     date: 'Date & Heure',
     symbol: 'Symbole',
     direction: 'Direction',

@@ -1,33 +1,33 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
-  Calendar,
-  Clock,
   Play,
-  CheckCircle2,
-  AlertCircle,
   Camera,
-  Layers,
-  Sparkles,
-  Save,
-  Tag,
-  ShieldCheck,
   TrendingUp,
   TrendingDown,
   Maximize2,
   X,
   Plus,
   Edit2,
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  Smile,
+  Award,
+  Layers,
+  Clock,
+  DollarSign,
+  Activity,
 } from 'lucide-react';
-import { EmotionalTag, MarketCondition, RuleAdherence, ScreenshotMeta, Trade } from '../types';
+import { ScreenshotMeta, Trade } from '../types';
 import {
   formatCurrency,
   formatDuration,
-  formatPercent,
   formatPrice,
   formatRMultiple,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n';
+import { isTradeIncomplete } from './TradesPage';
 
 interface TradeDetailPageProps {
   trade: Trade;
@@ -39,33 +39,6 @@ interface TradeDetailPageProps {
   timeZone?: string;
 }
 
-const ALL_EMOTIONAL_TAGS: EmotionalTag[] = [
-  'Disciplined',
-  'Confidence',
-  'Patient',
-  'FOMO',
-  'Greed',
-  'Fear',
-  'Hesitation',
-  'Revenge',
-  'Overtrading',
-];
-
-const ALL_MARKET_CONDITIONS: MarketCondition[] = [
-  'Trending Bullish',
-  'Trending Bearish',
-  'Range-Bound',
-  'High Volatility',
-  'Consolidation',
-  'News Release',
-];
-
-const ALL_RULE_ADHERENCE: RuleAdherence[] = [
-  'Strictly Followed',
-  'Minor Slip',
-  'Plan Broken',
-];
-
 export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   trade,
   journalName,
@@ -76,23 +49,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   timeZone,
 }) => {
   const { t, isRtl, language } = useTranslation();
-  const [strategy, setStrategy] = useState(trade.review?.strategy || '');
-  const [entryRationale, setEntryRationale] = useState(trade.review?.entryRationale || '');
-  const [marketConditions, setMarketConditions] = useState<MarketCondition>(
-    trade.review?.marketConditions || 'Trending Bullish'
-  );
-  const [emotionalState, setEmotionalState] = useState<EmotionalTag[]>(
-    trade.review?.emotionalState || ['Disciplined']
-  );
-  const [ruleAdherence, setRuleAdherence] = useState<RuleAdherence>(
-    trade.review?.ruleAdherence || 'Strictly Followed'
-  );
-  const [mistakes, setMistakes] = useState(trade.review?.mistakes || '');
-  const [lessonsLearned, setLessonsLearned] = useState(trade.review?.lessonsLearned || '');
-  const [followUpNotes, setFollowUpNotes] = useState(trade.review?.followUpNotes || '');
-  const [isComplete, setIsComplete] = useState(trade.review?.isComplete || false);
-  const [rating, setRating] = useState<number>(trade.review?.rating || 4);
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const isFa = language === 'fa';
   const [zoomedScreenshot, setZoomedScreenshot] = useState<string | null>(null);
 
   const durationMin =
@@ -100,118 +57,66 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
       ? Math.max(0, (new Date(trade.exitTime).getTime() - new Date(trade.entryTime).getTime()) / 60000)
       : 0;
 
-  const toggleEmotionalTag = (tag: EmotionalTag) => {
-    if (emotionalState.includes(tag)) {
-      setEmotionalState(emotionalState.filter((t) => t !== tag));
-    } else {
-      setEmotionalState([...emotionalState, tag]);
-    }
-  };
-
-  const getMarketConditionLabel = (cond: MarketCondition) => {
-    switch (cond) {
-      case 'Trending Bullish': return t('marketConditions.trendingBullish');
-      case 'Trending Bearish': return t('marketConditions.trendingBearish');
-      case 'Range-Bound': return t('marketConditions.rangeBound');
-      case 'High Volatility': return t('marketConditions.highVolatility');
-      case 'Consolidation': return t('marketConditions.consolidation');
-      case 'News Release': return t('marketConditions.newsRelease');
-      default: return cond;
-    }
-  };
-
-  const getEmotionalTagLabel = (tag: EmotionalTag) => {
-    switch (tag) {
-      case 'Disciplined': return t('emotionalTags.disciplined');
-      case 'Confidence': return t('emotionalTags.confidence');
-      case 'Patient': return t('emotionalTags.patient');
-      case 'FOMO': return t('emotionalTags.fomo');
-      case 'Greed': return t('emotionalTags.greed');
-      case 'Fear': return t('emotionalTags.fear');
-      case 'Hesitation': return t('emotionalTags.hesitation');
-      case 'Revenge': return t('emotionalTags.revenge');
-      case 'Overtrading': return t('emotionalTags.overtrading');
-      default: return tag;
-    }
-  };
-
-  const getRuleAdherenceLabel = (rule: RuleAdherence) => {
-    switch (rule) {
-      case 'Strictly Followed': return t('ruleAdherence.strictlyFollowed');
-      case 'Minor Slip': return t('ruleAdherence.minorSlip');
-      case 'Plan Broken': return t('ruleAdherence.planBroken');
-      default: return rule;
-    }
-  };
-
-  const handleSave = () => {
-    const updatedReview = {
-      isComplete,
-      strategy: strategy.trim(),
-      entryRationale: entryRationale.trim(),
-      marketConditions,
-      emotionalState,
-      ruleAdherence,
-      mistakes: mistakes.trim(),
-      lessonsLearned: lessonsLearned.trim(),
-      followUpNotes: followUpNotes.trim(),
-      rating,
-    };
-
-    onSaveReview(trade.id, { review: updatedReview });
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 2500);
-  };
-
   const isWin = trade.netPnl > 0.001;
   const isLoss = trade.netPnl < -0.001;
+  const isIncomplete = isTradeIncomplete(trade);
 
-  const dateLocale = language === 'fa' ? 'fa-IR' : language === 'ar' ? 'ar-SA' : language === 'zh-CN' ? 'zh-CN' : language === 'fr' ? 'fr-FR' : 'en-US';
+  const dateLocale =
+    language === 'fa'
+      ? 'fa-IR'
+      : language === 'ar'
+      ? 'ar-SA'
+      : language === 'zh-CN'
+      ? 'zh-CN'
+      : language === 'fr'
+      ? 'fr-FR'
+      : 'en-US';
+
+  const strategyName = trade.review?.strategy || '';
+  const notesText = trade.notes || trade.review?.entryRationale || '';
+  const emotionTag = trade.emotion || (trade.review?.emotionalState && trade.review.emotionalState[0]) || '';
+  const ratingScore = trade.rating || trade.review?.rating || 0;
+  const exitReason = trade.review?.exitReason || '';
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-150">
-      {/* Top Breadcrumb & Action bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-6 pb-12 animate-in fade-in duration-200">
+      {/* Top Navigation Bar & Action Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors"
+          className="flex items-center gap-2 text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
         >
-          <ArrowLeft className={`h-4 w-4 ${isRtl ? 'rotate-180' : ''}`} /> {t('tradeDetail.backToTrades')}
+          <ArrowLeft className={`h-4 w-4 ${isRtl ? 'rotate-180' : ''}`} />
+          <span>{t('tradeDetail.backToJournal')}</span>
         </button>
 
-        <div className="flex items-center gap-3">
-          {/* Edit Trade */}
+        <div className="flex items-center gap-2.5">
+          {/* Edit Trade Modal Trigger */}
           {onEditTrade && (
             <button
+              type="button"
               onClick={() => onEditTrade(trade)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white border border-slate-700 rounded-lg transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 rounded-lg transition-colors cursor-pointer shadow-xs"
             >
               <Edit2 className="h-3.5 w-3.5" />
-              <span>{t('trades.edit')}</span>
+              <span>{isFa ? 'ویرایش معامله / ژورنال' : 'Edit Trade'}</span>
             </button>
           )}
 
           {/* Replay Entry Point */}
           <button
+            type="button"
             onClick={() => onOpenReplay(trade)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-lg transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-lg transition-colors cursor-pointer shadow-xs"
           >
             <Play className="h-3.5 w-3.5 fill-indigo-400" />
             <span>{t('tradeDetail.replayButton')}</span>
-          </button>
-
-          <button
-            onClick={handleSave}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{savedSuccess ? t('common.success') : t('tradeDetail.saveReview')}</span>
           </button>
         </div>
       </div>
 
       {/* Main Trade Summary Banner */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6">
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6 shadow-md">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
             <div
@@ -222,39 +127,65 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
               }`}
             >
               {trade.direction === 'LONG' ? (
-                <TrendingUp className="h-6 w-6" />
+                <TrendingUp className="h-6 w-6 stroke-[2.5]" />
               ) : (
-                <TrendingDown className="h-6 w-6" />
+                <TrendingDown className="h-6 w-6 stroke-[2.5]" />
               )}
             </div>
 
             <div>
-              <div className="flex items-center gap-2.5">
-                <h1 className="font-mono text-2xl font-bold tracking-tight text-slate-100">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-mono text-2xl font-black tracking-tight text-slate-100">
                   {trade.symbol}
                 </h1>
                 <span
-                  className={`px-2 py-0.5 text-xs font-mono font-semibold rounded-md ${
+                  className={`px-2 py-0.5 text-xs font-mono font-bold rounded-md ${
                     trade.direction === 'LONG'
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                      : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                      : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                   }`}
                 >
                   {trade.direction}
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono">
+                <span className="text-xs px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 font-mono font-medium">
                   {trade.status}
                 </span>
+
+                {isIncomplete ? (
+                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-500/90 text-slate-950 shadow-xs flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    <span>{isFa ? 'ناقص (نیازمند تکمیل)' : 'Incomplete'}</span>
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    <span>{t('trades.reviewed')}</span>
+                  </span>
+                )}
+
                 <span className="text-xs text-slate-400">· {journalName}</span>
               </div>
-              <div className="mt-1 flex items-center gap-3 text-xs text-slate-400 font-mono">
-                <span>{t('tradeDetail.entryTime')}: {new Date(trade.entryTime).toLocaleString(dateLocale, { timeZone: timeZone || undefined })}</span>
+
+              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono">
+                <span>
+                  {t('tradeDetail.entryTime')}:{' '}
+                  {new Date(trade.entryTime).toLocaleString(dateLocale, {
+                    timeZone: timeZone || undefined,
+                  })}
+                </span>
                 {trade.exitTime && (
                   <>
                     <span>·</span>
-                    <span>{t('tradeDetail.exitTime')}: {new Date(trade.exitTime).toLocaleString(dateLocale, { timeZone: timeZone || undefined })}</span>
+                    <span>
+                      {t('tradeDetail.exitTime')}:{' '}
+                      {new Date(trade.exitTime).toLocaleString(dateLocale, {
+                        timeZone: timeZone || undefined,
+                      })}
+                    </span>
                     <span>·</span>
-                    <span>{t('tradeDetail.duration')}: {formatDuration(durationMin)}</span>
+                    <span>
+                      {t('tradeDetail.duration')}: {formatDuration(durationMin)}
+                    </span>
                   </>
                 )}
               </div>
@@ -275,7 +206,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             ) : (
               <>
                 <div
-                  className={`font-mono text-3xl font-bold tracking-tight tabular-nums ${
+                  className={`font-mono text-3xl font-black tracking-tight tabular-nums ${
                     isWin ? 'text-emerald-400' : isLoss ? 'text-rose-400' : 'text-slate-300'
                   }`}
                 >
@@ -296,54 +227,146 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
           </div>
         </div>
 
-        {/* Quick stats strip */}
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 pt-4 border-t border-slate-800/80 font-mono text-xs">
+        {/* Quick Stats Strip */}
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 pt-4 border-t border-slate-800/80 font-mono text-xs">
           <div>
             <span className="text-[10px] text-slate-500 block uppercase">{t('replay.entryPrice')}</span>
-            <span className="text-slate-200">{formatPrice(trade.entryPrice, trade.symbol)}</span>
+            <span className="text-slate-200 font-semibold">{formatPrice(trade.entryPrice, trade.symbol)}</span>
           </div>
           <div>
             <span className="text-[10px] text-slate-500 block uppercase">{t('replay.exitPrice')}</span>
-            <span className="text-slate-200">
+            <span className="text-slate-200 font-semibold">
               {trade.exitPrice ? formatPrice(trade.exitPrice, trade.symbol) : `— (${t('common.open')})`}
             </span>
           </div>
           <div>
             <span className="text-[10px] text-slate-500 block uppercase">{t('trades.volume')}</span>
-            <span className="text-slate-200">{trade.volume.toFixed(2)} Lots</span>
+            <span className="text-slate-200 font-semibold">{trade.volume.toFixed(2)} Lots</span>
           </div>
           <div>
             <span className="text-[10px] text-slate-500 block uppercase">{t('trades.stopLoss')}</span>
-            <span className="text-rose-400">
+            <span className="text-rose-400 font-semibold">
               {trade.stopLoss ? formatPrice(trade.stopLoss, trade.symbol) : '—'}
             </span>
           </div>
           <div>
             <span className="text-[10px] text-slate-500 block uppercase">{t('trades.takeProfit')}</span>
-            <span className="text-emerald-400">
+            <span className="text-emerald-400 font-semibold">
               {trade.takeProfit ? formatPrice(trade.takeProfit, trade.symbol) : '—'}
             </span>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 block uppercase">{t('tradeDetail.commission')} / {t('tradeDetail.swap')}</span>
-            <span className="text-slate-400">
+            <span className="text-[10px] text-slate-500 block uppercase">
+              {t('tradeDetail.commission')} / {t('tradeDetail.swap')}
+            </span>
+            <span className="text-slate-400 font-semibold">
               -{formatCurrency(trade.commission)} / {formatCurrency(trade.swap)}
             </span>
           </div>
         </div>
       </div>
 
-      {/* Two Column Section: Broker-Recorded Facts vs Trader Reflections */}
+      {/* Strategy & Journal Summary Card */}
+      <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 space-y-3.5 shadow-sm">
+        <div className="flex items-center justify-between border-b border-slate-800/80 pb-3">
+          <div className="flex items-center gap-2">
+            <Layers className="h-4 w-4 text-emerald-400" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+              {isFa ? 'استراتژی و نکات ثبت شده معامله' : 'Strategy & Journal Summary'}
+            </h2>
+          </div>
+          {onEditTrade && (
+            <button
+              type="button"
+              onClick={() => onEditTrade(trade)}
+              className="text-xs font-medium text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Edit2 className="h-3 w-3" />
+              <span>{isFa ? 'ویرایش نکات' : 'Edit notes'}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* Strategy */}
+          <div className="rounded-lg border border-slate-800/80 bg-slate-950/60 p-3">
+            <span className="text-[11px] text-slate-500 block mb-1">
+              {t('tradeDetail.strategy')}
+            </span>
+            <span className="text-xs font-semibold text-slate-200">
+              {strategyName || (
+                <span className="text-slate-500 italic">
+                  {isFa ? 'مشخص نشده' : 'Not specified'}
+                </span>
+              )}
+            </span>
+          </div>
+
+          {/* Psychology & Emotion */}
+          <div className="rounded-lg border border-slate-800/80 bg-slate-950/60 p-3">
+            <span className="text-[11px] text-slate-500 block mb-1 flex items-center gap-1">
+              <Smile className="h-3 w-3 text-indigo-400" />
+              <span>{isFa ? 'روانشناسی و احساس' : 'Emotion & Psychology'}</span>
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-indigo-300">
+                {emotionTag || 'Disciplined'}
+              </span>
+              {ratingScore > 0 && (
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                  {ratingScore} ★
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Exit Reason */}
+          <div className="rounded-lg border border-slate-800/80 bg-slate-950/60 p-3">
+            <span className="text-[11px] text-slate-500 block mb-1">
+              {isFa ? 'دلیل خروج از معامله' : 'Exit Reason'}
+            </span>
+            <span className="text-xs font-semibold text-slate-200">
+              {exitReason || (
+                <span className="text-slate-500 italic">
+                  {trade.status === 'OPEN'
+                    ? isFa
+                      ? 'معامله باز است'
+                      : 'Position Open'
+                    : isFa
+                    ? 'مشخص نشده'
+                    : 'Not specified'}
+                </span>
+              )}
+            </span>
+          </div>
+        </div>
+
+        {/* Free-text Notes */}
+        {notesText && (
+          <div className="rounded-lg border border-slate-800/80 bg-slate-950/60 p-3.5 space-y-1">
+            <span className="text-[11px] text-slate-400 flex items-center gap-1.5 font-medium">
+              <FileText className="h-3.5 w-3.5 text-sky-400" />
+              <span>{isFa ? 'یادداشت‌های معامله‌گر' : 'Trader Notes'}</span>
+            </span>
+            <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">
+              {notesText}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Two Column Layout: Execution & Events (Left) vs Screenshots (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column (5 cols): Broker Facts, Timeline, Screenshots */}
+        {/* Left Column (5 cols): Execution Details & Timeline */}
         <div className="lg:col-span-5 space-y-6">
           {/* Section A: Execution Metadata & Data Source */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                {t('tradeDetail.executionDetails')}
+          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-3 border-b border-slate-800 pb-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Activity className="h-3.5 w-3.5 text-slate-400" />
+                <span>{t('tradeDetail.executionDetails')}</span>
               </h2>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400">
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
                 {trade.source}
               </span>
             </div>
@@ -351,7 +374,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             <div className="space-y-2.5 text-xs text-slate-300 font-mono">
               <div className="flex justify-between py-1 border-b border-slate-800/60">
                 <span className="text-slate-500">{t('tradeDetail.ticket')}:</span>
-                <span>{trade.mt5Ticket || 'Manual-Logged'}</span>
+                <span className="font-semibold text-slate-200">{trade.mt5Ticket || 'Manual'}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/60">
                 <span className="text-slate-500">{t('connections.terminalName')}:</span>
@@ -359,7 +382,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/60">
                 <span className="text-slate-500">{t('tradeDetail.grossPnl')}:</span>
-                <span>{formatCurrency(trade.grossPnl)}</span>
+                <span className="font-semibold">{formatCurrency(trade.grossPnl)}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-800/60">
                 <span className="text-slate-500">{t('tradeDetail.commission')}:</span>
@@ -373,9 +396,10 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
           </div>
 
           {/* Section B: Chronological Event Timeline */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4">
-              {t('tradeDetail.executionDetails')} ({trade.events?.length || 0})
+          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 shadow-sm">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-slate-400" />
+              <span>{isFa ? 'رویدادهای زمانی معامله' : 'Order Timeline'} ({trade.events?.length || 0})</span>
             </h2>
 
             <div className="space-y-4 relative before:absolute before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-800">
@@ -415,17 +439,22 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
               ))}
             </div>
           </div>
+        </div>
 
-          {/* Section C: Chart Screenshots Area */}
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Camera className="h-3.5 w-3.5" />
-                Chart Screenshots ({trade.screenshots?.length || 0})
+        {/* Right Column (7 cols): Prominent Chart Screenshots Gallery */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-5 shadow-sm">
+            <div className="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                <Camera className="h-4 w-4 text-sky-400" />
+                <span>
+                  {isFa ? 'تصاویر و شات‌های چارت' : 'Chart Screenshots'} ({trade.screenshots?.length || 0})
+                </span>
               </h2>
-              <label className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 rounded-md border border-emerald-500/30 cursor-pointer transition-colors">
-                <Plus className="h-3 w-3" />
-                <span>Upload</span>
+
+              <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 rounded-lg border border-sky-500/30 cursor-pointer transition-colors shadow-xs">
+                <Plus className="h-3.5 w-3.5" />
+                <span>{isFa ? 'افزودن تصویر' : 'Upload'}</span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -434,7 +463,6 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                     const file = e.target.files?.[0];
                     if (!file) return;
 
-                    let fileUrl = '';
                     try {
                       const reader = new FileReader();
                       reader.onloadend = () => {
@@ -460,293 +488,70 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             </div>
 
             {trade.screenshots && trade.screenshots.length > 0 ? (
-              <div className="grid grid-cols-1 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {trade.screenshots.map((sc) => (
                   <div
                     key={sc.id}
-                    className="rounded-lg border border-slate-800 bg-slate-950/80 overflow-hidden"
+                    className="rounded-xl border border-slate-800 bg-slate-950/80 overflow-hidden shadow-sm hover:border-slate-700 transition-all group"
                   >
-                    {/* Render image if URL/data is present, else render mock preview */}
                     {sc.url ? (
-                      <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between overflow-hidden group">
+                      <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between overflow-hidden">
                         <img
                           src={sc.url}
                           alt={sc.caption || `${trade.symbol} chart screenshot`}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-200"
                           loading="lazy"
                         />
-                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-[10px] font-mono text-slate-200">
+                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 backdrop-blur-xs text-[10px] font-mono text-slate-200 border border-slate-700/50">
                           {trade.symbol} · {sc.timeframe} · {sc.type}
                         </div>
                         <div className="absolute bottom-2 right-2">
                           <button
                             type="button"
                             onClick={() => setZoomedScreenshot(sc.url)}
-                            className="flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-black/80 text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                            className="flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-lg bg-black/85 backdrop-blur-xs text-emerald-400 hover:text-emerald-300 border border-emerald-500/30 cursor-pointer shadow-sm transition-colors"
                           >
-                            <Maximize2 className="h-3 w-3" /> Zoom
+                            <Maximize2 className="h-3 w-3" />
+                            <span>{isFa ? 'بزرگنمایی' : 'Zoom'}</span>
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-3 border-b border-slate-800/60 overflow-hidden group">
+                      <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between p-3 border-b border-slate-800/60 overflow-hidden">
                         <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
                           <span className="font-bold text-slate-200">
                             {trade.symbol} · {sc.timeframe} · {sc.type}
                           </span>
                           <span>{new Date(sc.timestamp).toLocaleTimeString()}</span>
                         </div>
-
-                        {/* Mock Chart Graphic Background */}
                         <div className="flex items-center justify-center my-auto text-center">
                           <div className="text-xs text-slate-500 font-mono">
                             [MT5 Chart Capture: {trade.symbol} {sc.timeframe}]
-                            <div className="text-[10px] text-slate-600 mt-1">
-                              Entry: {formatPrice(trade.entryPrice, trade.symbol)} · Target: {trade.takeProfit ? formatPrice(trade.takeProfit, trade.symbol) : 'N/A'}
-                            </div>
                           </div>
-                        </div>
-
-                        <div className="flex items-center justify-between text-[10px] text-slate-500">
-                          <span>Captured via Terminal MQL5</span>
                         </div>
                       </div>
                     )}
                     {sc.caption && (
-                      <p className="p-2.5 text-xs text-slate-300 italic">{sc.caption}</p>
+                      <p className="p-2.5 text-xs text-slate-300 italic border-t border-slate-800/60 bg-slate-900/40">
+                        {sc.caption}
+                      </p>
                     )}
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="rounded-lg border border-dashed border-slate-800 p-6 text-center">
-                <Camera className="h-6 w-6 text-slate-600 mx-auto mb-2" />
-                <p className="text-xs text-slate-400">
+              <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center bg-slate-950/30">
+                <Camera className="h-8 w-8 text-slate-600 mx-auto mb-2 opacity-50" />
+                <p className="text-xs font-medium text-slate-400">
                   {t('tradeDetail.noScreenshots')}
                 </p>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  {t('tradeDetail.noScreenshotsHelp')}
+                <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto">
+                  {isFa
+                    ? 'تصاویر نمودار متاتریدر ۵ یا شات‌های دستی با کیفیت بالا در اینجا نمایش داده می‌شوند.'
+                    : 'Screenshots uploaded manually or streamed from MT5 EA will appear here.'}
                 </p>
               </div>
             )}
-          </div>
-        </div>
-
-        {/* Right Column (7 cols): Trader Written Reflections */}
-        <div className="lg:col-span-7 space-y-6">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                {t('tradeDetail.tradeReviewNotes')}
-              </h2>
-
-              {/* Review Complete Toggle */}
-              <button
-                type="button"
-                onClick={() => setIsComplete(!isComplete)}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                  isComplete
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>{isComplete ? t('tradeDetail.reviewed') : t('tradeDetail.markAsReviewed')}</span>
-              </button>
-            </div>
-
-            {/* Strategy & Technical Rationale */}
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('tradeDetail.strategy')}
-                </label>
-                <input
-                  type="text"
-                  value={strategy}
-                  onChange={(e) => setStrategy(e.target.value)}
-                  placeholder={t('tradeDetail.strategyPlaceholder')}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('tradeDetail.entryRationale')}
-                </label>
-                <textarea
-                  rows={3}
-                  value={entryRationale}
-                  onChange={(e) => setEntryRationale(e.target.value)}
-                  placeholder={t('tradeDetail.entryRationalePlaceholder')}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none leading-relaxed"
-                />
-              </div>
-            </div>
-
-            {/* Market Conditions */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                {t('tradeDetail.marketConditions')}
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {ALL_MARKET_CONDITIONS.map((cond) => (
-                  <button
-                    key={cond}
-                    type="button"
-                    onClick={() => setMarketConditions(cond)}
-                    className={`px-3 py-1 text-xs rounded-lg border transition-colors ${
-                      marketConditions === cond
-                        ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300 font-medium'
-                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {getMarketConditionLabel(cond)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Emotional Tags */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center justify-between">
-                <span>{t('tradeDetail.emotionalState')}</span>
-                <span className="text-[11px] text-slate-500">{t('tradeDetail.tags')}</span>
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {ALL_EMOTIONAL_TAGS.map((tag) => {
-                  const isSelected = emotionalState.includes(tag);
-                  const isNegativeEmotion = ['FOMO', 'Greed', 'Fear', 'Hesitation', 'Revenge', 'Overtrading'].includes(tag);
-
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => toggleEmotionalTag(tag)}
-                      className={`px-3 py-1 text-xs rounded-lg border transition-colors ${
-                        isSelected
-                          ? isNegativeEmotion
-                            ? 'border-rose-500/50 bg-rose-500/10 text-rose-300 font-medium'
-                            : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300 font-medium'
-                          : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {getEmotionalTagLabel(tag)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Rule Adherence */}
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                {t('tradeDetail.ruleAdherence')}
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {ALL_RULE_ADHERENCE.map((rule) => (
-                  <button
-                    key={rule}
-                    type="button"
-                    onClick={() => setRuleAdherence(rule)}
-                    className={`py-2 text-xs font-medium rounded-lg border transition-colors ${
-                      ruleAdherence === rule
-                        ? rule === 'Strictly Followed'
-                          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                          : rule === 'Minor Slip'
-                          ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                          : 'border-rose-500/50 bg-rose-500/15 text-rose-300'
-                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {getRuleAdherenceLabel(rule)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Mistakes & Lessons Learned */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('tradeDetail.mistakes')}
-                </label>
-                <textarea
-                  rows={3}
-                  value={mistakes}
-                  onChange={(e) => setMistakes(e.target.value)}
-                  placeholder={t('tradeDetail.mistakesPlaceholder')}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('tradeDetail.lessonsLearned')}
-                </label>
-                <textarea
-                  rows={3}
-                  value={lessonsLearned}
-                  onChange={(e) => setLessonsLearned(e.target.value)}
-                  placeholder={t('tradeDetail.lessonsLearnedPlaceholder')}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none resize-none"
-                />
-              </div>
-            </div>
-
-            {/* Follow-up Notes & Execution Rating */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('tradeDetail.followUpNotes')}
-                </label>
-                <input
-                  type="text"
-                  value={followUpNotes}
-                  onChange={(e) => setFollowUpNotes(e.target.value)}
-                  placeholder={t('tradeDetail.followUpNotesPlaceholder')}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('tradeDetail.executionRating')}
-                </label>
-                <div className="flex items-center gap-1.5 pt-1">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setRating(star)}
-                      className={`h-7 w-7 rounded-md font-mono text-xs font-semibold border transition-colors ${
-                        rating >= star
-                          ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                          : 'border-slate-800 bg-slate-950 text-slate-500 hover:text-slate-300'
-                      }`}
-                    >
-                      {star}★
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Save Button */}
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-500">
-                {savedSuccess ? t('tradeDetail.savedNotice') : ''}
-              </span>
-              <button
-                type="button"
-                onClick={handleSave}
-                className="flex items-center gap-1.5 px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
-              >
-                <Save className="h-4 w-4" />
-                <span>{t('tradeDetail.saveReview')}</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>
@@ -754,29 +559,30 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
       {/* Screenshot Zoom Modal */}
       {zoomedScreenshot && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm animate-in fade-in duration-150"
           onClick={() => setZoomedScreenshot(null)}
         >
           <div
-            className="max-w-4xl w-full rounded-xl border border-slate-800 bg-slate-950 p-6 space-y-4"
+            className="max-w-5xl w-full rounded-2xl border border-slate-800 bg-slate-950 p-5 space-y-3 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-100">
-                {trade.symbol} Screenshot Preview
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h3 className="text-sm font-bold text-slate-100 font-mono">
+                {trade.symbol} — {t('tradeDetail.screenshots')}
               </h3>
               <button
+                type="button"
                 onClick={() => setZoomedScreenshot(null)}
-                className="p-1 text-slate-400 hover:text-slate-100 rounded-lg"
+                className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="relative max-h-[80vh] w-full rounded-lg bg-slate-900 flex items-center justify-center border border-slate-800 overflow-hidden p-1">
+            <div className="relative max-h-[80vh] w-full rounded-xl bg-slate-900 flex items-center justify-center border border-slate-800 overflow-hidden p-1">
               <img
                 src={zoomedScreenshot}
                 alt={`${trade.symbol} Chart Screenshot`}
-                className="max-h-[75vh] w-auto max-w-full object-contain rounded"
+                className="max-h-[75vh] w-auto max-w-full object-contain rounded-lg"
               />
             </div>
           </div>

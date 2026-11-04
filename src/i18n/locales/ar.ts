@@ -185,6 +185,7 @@ export const ar: TranslationKeys = {
     open: 'مفتوحة',
     reviewed: 'تمت المراجعة',
     pendingReview: 'في انتظار المراجعة',
+    incompleteBadge: 'غير مكتملة (بحاجة لمراجعة)',
     date: 'التاريخ والوقت',
     symbol: 'الرمز / الزوج',
     direction: 'الاتجاه',

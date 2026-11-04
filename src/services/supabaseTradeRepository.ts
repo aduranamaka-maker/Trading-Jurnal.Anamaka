@@ -372,17 +372,24 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const commission = Number(t.commission ?? t.fees_usd ?? 0);
     const swap = Number(t.swap ?? t.swap_usd ?? 0);
 
+    const isReviewComplete = t.review_complete !== undefined && t.review_complete !== null
+      ? Boolean(t.review_complete)
+      : Boolean(t.notes || t.setup);
+    const emotionStr = t.emotion ? String(t.emotion) : undefined;
+    const ratingNum = t.rating !== null && t.rating !== undefined ? Number(t.rating) : 4;
+    const notesStr = t.notes || '';
+
     const review: TradeReview = {
-      isComplete: Boolean(t.notes || t.setup),
+      isComplete: isReviewComplete,
       strategy: t.setup || '',
-      entryRationale: t.notes || '',
+      entryRationale: notesStr,
       marketConditions: 'Trending Bullish',
-      emotionalState: ['Disciplined'],
+      emotionalState: emotionStr ? [emotionStr as any] : ['Disciplined'],
       ruleAdherence: 'Strictly Followed',
       mistakes: '',
       lessonsLearned: '',
       followUpNotes: '',
-      rating: 4,
+      rating: ratingNum,
     };
 
     const events: TradeEvent[] = [
@@ -430,6 +437,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
       events,
       screenshots,
       review,
+      notes: notesStr || undefined,
+      emotion: emotionStr,
+      rating: ratingNum,
+      reviewComplete: isReviewComplete,
       createdAt: t.created_at,
       updatedAt: t.updated_at,
     };
@@ -500,7 +511,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       opened_at: data.entryTime,
       closed_at: dbStatus === 'closed' ? (data.exitTime || new Date().toISOString()) : null,
       setup: data.review?.strategy || '',
-      notes: data.review?.entryRationale || data.review?.followUpNotes || '',
+      notes: data.notes || data.review?.entryRationale || data.review?.followUpNotes || '',
       mt5_ticket: (data as any).mt5Ticket || null,
       source: data.source === 'MT5_EA' ? 'MT5' : 'MANUAL',
     };
@@ -509,6 +520,13 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (data.netPnl !== undefined) enhancedPayload.net_pnl = data.netPnl;
     if (data.commission !== undefined) enhancedPayload.commission = data.commission;
     if (data.swap !== undefined) enhancedPayload.swap = data.swap;
+    if (data.emotion !== undefined) enhancedPayload.emotion = data.emotion;
+    if (data.rating !== undefined) enhancedPayload.rating = data.rating;
+    if (data.reviewComplete !== undefined) {
+      enhancedPayload.review_complete = data.reviewComplete;
+    } else {
+      enhancedPayload.review_complete = Boolean(payload.notes || payload.setup);
+    }
 
     let insertedTrade: any = null;
     const { data: res1, error: err1 } = await this.client
@@ -546,6 +564,14 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
     const commission = Number(insertedTrade.commission ?? data.commission ?? 0);
     const swap = Number(insertedTrade.swap ?? data.swap ?? 0);
+    const isReviewComplete = insertedTrade.review_complete !== undefined && insertedTrade.review_complete !== null
+      ? Boolean(insertedTrade.review_complete)
+      : Boolean(insertedTrade.notes || insertedTrade.setup);
+    const emotionStr = insertedTrade.emotion ? String(insertedTrade.emotion) : undefined;
+    const ratingNum = insertedTrade.rating !== null && insertedTrade.rating !== undefined
+      ? Number(insertedTrade.rating)
+      : (data.rating || 4);
+    const notesStr = insertedTrade.notes || '';
 
     return {
       id: insertedTrade.id,
@@ -569,16 +595,21 @@ export class SupabaseTradeRepository implements ITradeRepository {
       events: [],
       screenshots: data.screenshots || [],
       review: {
-        isComplete: Boolean(insertedTrade.notes || insertedTrade.setup),
+        isComplete: isReviewComplete,
         strategy: insertedTrade.setup || '',
-        entryRationale: insertedTrade.notes || '',
+        entryRationale: notesStr,
         marketConditions: 'Trending Bullish',
-        emotionalState: ['Disciplined'],
+        emotionalState: emotionStr ? [emotionStr as any] : ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',
         followUpNotes: '',
+        rating: ratingNum,
       },
+      notes: notesStr || undefined,
+      emotion: emotionStr,
+      rating: ratingNum,
+      reviewComplete: isReviewComplete,
       createdAt: insertedTrade.created_at,
       updatedAt: insertedTrade.updated_at,
     };
@@ -608,11 +639,17 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (updates.exitTime !== undefined) payload.closed_at = updates.exitTime;
     if (updates.review?.strategy !== undefined) payload.setup = updates.review.strategy;
     if (updates.review?.entryRationale !== undefined) payload.notes = updates.review.entryRationale;
+    if (updates.notes !== undefined) payload.notes = updates.notes;
 
     const enhancedPayload: any = { ...payload };
     if (updates.netPnl !== undefined) enhancedPayload.net_pnl = updates.netPnl;
     if (updates.commission !== undefined) enhancedPayload.commission = updates.commission;
     if (updates.swap !== undefined) enhancedPayload.swap = updates.swap;
+    if (updates.emotion !== undefined) enhancedPayload.emotion = updates.emotion;
+    if (updates.rating !== undefined) enhancedPayload.rating = updates.rating;
+    if (updates.reviewComplete !== undefined) {
+      enhancedPayload.review_complete = updates.reviewComplete;
+    }
 
     let updatedTrade: any = null;
     const { data: res1, error: err1 } = await this.client
@@ -654,6 +691,14 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
     const commission = Number(updatedTrade.commission ?? updates.commission ?? 0);
     const swap = Number(updatedTrade.swap ?? updates.swap ?? 0);
+    const isReviewComplete = updatedTrade.review_complete !== undefined && updatedTrade.review_complete !== null
+      ? Boolean(updatedTrade.review_complete)
+      : Boolean(updatedTrade.notes || updatedTrade.setup);
+    const emotionStr = updatedTrade.emotion ? String(updatedTrade.emotion) : undefined;
+    const ratingNum = updatedTrade.rating !== null && updatedTrade.rating !== undefined
+      ? Number(updatedTrade.rating)
+      : (updates.rating || 4);
+    const notesStr = updatedTrade.notes || '';
 
     const screenshotsMap = await this.fetchScreenshotsForTrades(userId, [id]);
     const screenshots = updates.screenshots || screenshotsMap.get(id) || [];
@@ -675,20 +720,26 @@ export class SupabaseTradeRepository implements ITradeRepository {
       swap,
       grossPnl: netPnl + commission + swap,
       netPnl,
-      source: 'MANUAL',
+      mt5Ticket: updatedTrade.mt5_ticket ? String(updatedTrade.mt5_ticket) : undefined,
+      source: (updatedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
       events: [],
       screenshots,
       review: {
-        isComplete: Boolean(updatedTrade.notes || updatedTrade.setup),
+        isComplete: isReviewComplete,
         strategy: updatedTrade.setup || '',
-        entryRationale: updatedTrade.notes || '',
+        entryRationale: notesStr,
         marketConditions: 'Trending Bullish',
-        emotionalState: ['Disciplined'],
+        emotionalState: emotionStr ? [emotionStr as any] : ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',
         followUpNotes: '',
+        rating: ratingNum,
       },
+      notes: notesStr || undefined,
+      emotion: emotionStr,
+      rating: ratingNum,
+      reviewComplete: isReviewComplete,
       createdAt: updatedTrade.created_at,
       updatedAt: updatedTrade.updated_at,
     };
@@ -777,12 +828,17 @@ export class SupabaseTradeRepository implements ITradeRepository {
         };
       }
 
+      const profileStrategies = Array.isArray(data.strategies) && data.strategies.length > 0
+        ? data.strategies
+        : (localSaved.strategies || SEED_USER_SETTINGS.strategies);
+
       return {
         ...SEED_USER_SETTINGS,
         ...localSaved,
         theme: savedTheme,
         traderName: data.display_name || localSaved.traderName || 'Trader',
         timeZone: data.timezone || localSaved.timeZone || 'UTC',
+        strategies: profileStrategies,
       };
     } catch {
       return {
@@ -814,6 +870,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
       if (updates.traderName) payload.display_name = updates.traderName;
       if (updates.timeZone) payload.timezone = updates.timeZone;
+      if (updates.strategies) payload.strategies = updates.strategies;
 
       await this.client
         .from('profiles')

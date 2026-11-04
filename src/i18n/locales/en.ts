@@ -183,6 +183,7 @@ export const en = {
     open: 'Open',
     reviewed: 'Reviewed',
     pendingReview: 'Pending Review',
+    incompleteBadge: 'Needs Review',
     date: 'Date & Time',
     symbol: 'Symbol',
     direction: 'Direction',

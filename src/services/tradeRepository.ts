@@ -352,6 +352,10 @@ export async function importLocalDataToCloud(cloudRepo: ITradeRepository): Promi
       events: t.events || [],
       screenshots: t.screenshots || [],
       review: t.review,
+      notes: t.notes,
+      emotion: t.emotion,
+      rating: t.rating,
+      reviewComplete: t.reviewComplete,
     });
     importedTrades++;
   }

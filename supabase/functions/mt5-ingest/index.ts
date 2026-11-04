@@ -39,14 +39,14 @@ interface IngestCandleBar {
 }
 
 interface IngestRequestPayload {
-  action?: "event_batch" | "candle_batch" | "screenshot_upload";
+  action?: "event_batch" | "candle_batch" | "screenshot_upload" | "fetch_strategies" | "trade_review";
   account_label?: string;
   account_number?: string | number;
   broker_server?: string;
   terminal_build?: number;
   // For event_batch
   events?: MT5EventPayload[];
-  // For candle_batch
+  // For candle_batch & trade_review
   position_ticket?: string | number;
   symbol?: string;
   timeframe?: "M1" | "M5" | "M15" | "H1" | "D1";
@@ -57,6 +57,14 @@ interface IngestRequestPayload {
   filename?: string;
   image_base64?: string;
   timestamp?: number | string;
+  // For trade_review
+  skipped?: boolean;
+  strategy?: string;
+  setup?: string;
+  notes?: string;
+  entry_rationale?: string;
+  emotion?: string;
+  rating?: number;
 }
 
 serve(async (req) => {
@@ -185,6 +193,144 @@ serve(async (req) => {
     })
     .eq("id", connectionId)
     .eq("user_id", userId);
+
+  // ROUTE 0-A: FETCH USER STRATEGIES FOR MT5 EA
+  if (payload.action === "fetch_strategies") {
+    try {
+      const { data: profile, error: profileErr } = await supabase
+        .from("profiles")
+        .select("strategies")
+        .eq("id", userId)
+        .maybeSingle();
+
+      let strategies: string[] = [];
+      if (!profileErr && profile && Array.isArray(profile.strategies) && profile.strategies.length > 0) {
+        strategies = profile.strategies.map((s: any) => String(s).trim()).filter(Boolean);
+      }
+
+      // If user profile has no custom strategies configured, fall back to default catalog
+      if (strategies.length === 0) {
+        strategies = [
+          "ICT Fair Value Gap (FVG)",
+          "London Session Liquidity Sweep",
+          "NY Open Momentum Breakout",
+          "Daily Order Block Retest",
+          "High Volume Node Trend Continuation",
+          "Liquidity Sweep & MSS",
+          "Break & Retest",
+          "Supply & Demand Zone",
+        ];
+      }
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          strategies,
+          count: strategies.length,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    } catch (fetchErr: any) {
+      return new Response(
+        JSON.stringify({ error: `Failed to fetch strategies: ${fetchErr?.message || fetchErr}` }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+  }
+
+  // ROUTE 0-B: TRADE REVIEW SUBMISSION FROM MT5 EA
+  if (payload.action === "trade_review") {
+    if (!payload.position_ticket) {
+      return new Response(
+        JSON.stringify({ error: "trade_review payload must include 'position_ticket'." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const ticketStr = String(payload.position_ticket).trim();
+    const isSkipped = Boolean(payload.skipped);
+
+    try {
+      // Find trade by user_id and mt5_ticket
+      const { data: matchedTrade, error: findErr } = await supabase
+        .from("trades")
+        .select("id, setup, notes, emotion, rating, review_complete")
+        .eq("user_id", userId)
+        .eq("mt5_ticket", ticketStr)
+        .maybeSingle();
+
+      if (findErr) {
+        return new Response(
+          JSON.stringify({ error: `Database error querying trade for ticket ${ticketStr}: ${findErr.message}` }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (!matchedTrade) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `Trade not found for position_ticket '${ticketStr}'.`,
+            position_ticket: ticketStr,
+          }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      const updatePayload: Record<string, any> = {
+        updated_at: new Date().toISOString(),
+      };
+
+      if (isSkipped) {
+        updatePayload.review_complete = false;
+      } else {
+        updatePayload.review_complete = true;
+        const strategyVal = payload.strategy || payload.setup;
+        if (strategyVal !== undefined) {
+          updatePayload.setup = String(strategyVal).trim();
+        }
+        const notesVal = payload.notes || payload.entry_rationale;
+        if (notesVal !== undefined) {
+          updatePayload.notes = String(notesVal).trim();
+        }
+        if (payload.emotion !== undefined) {
+          updatePayload.emotion = String(payload.emotion).trim();
+        }
+        if (payload.rating !== undefined) {
+          const numRating = Number(payload.rating);
+          updatePayload.rating = !isNaN(numRating) ? numRating : null;
+        }
+      }
+
+      const { error: updateErr } = await supabase
+        .from("trades")
+        .update(updatePayload)
+        .eq("id", matchedTrade.id)
+        .eq("user_id", userId);
+
+      if (updateErr) {
+        return new Response(
+          JSON.stringify({ error: `Failed to update trade review: ${updateErr.message}` }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          skipped: isSkipped,
+          trade_id: matchedTrade.id,
+          position_ticket: ticketStr,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    } catch (reviewErr: any) {
+      return new Response(
+        JSON.stringify({ error: `Unexpected error during trade_review: ${reviewErr?.message || reviewErr}` }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+  }
 
   // ROUTE A: HISTORICAL CANDLE BATCH INGESTION
   if (payload.action === "candle_batch" && payload.bars) {
