@@ -467,20 +467,22 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                     className="rounded-lg border border-slate-800 bg-slate-950/80 overflow-hidden"
                   >
                     {/* Render image if URL/data is present, else render mock preview */}
-                    {sc.url && sc.url.startsWith('data:') ? (
+                    {sc.url ? (
                       <div className="relative aspect-video w-full bg-slate-950 flex flex-col justify-between overflow-hidden group">
                         <img
                           src={sc.url}
-                          alt={sc.caption || 'Chart screenshot'}
+                          alt={sc.caption || `${trade.symbol} chart screenshot`}
                           className="w-full h-full object-cover"
+                          loading="lazy"
                         />
                         <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 text-[10px] font-mono text-slate-200">
                           {trade.symbol} · {sc.timeframe} · {sc.type}
                         </div>
                         <div className="absolute bottom-2 right-2">
                           <button
+                            type="button"
                             onClick={() => setZoomedScreenshot(sc.url)}
-                            className="flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-black/80 text-emerald-400 hover:text-emerald-300"
+                            className="flex items-center gap-1 text-[11px] px-2 py-1 rounded bg-black/80 text-emerald-400 hover:text-emerald-300 cursor-pointer"
                           >
                             <Maximize2 className="h-3 w-3" /> Zoom
                           </button>
@@ -507,12 +509,6 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
 
                         <div className="flex items-center justify-between text-[10px] text-slate-500">
                           <span>Captured via Terminal MQL5</span>
-                          <button
-                            onClick={() => setZoomedScreenshot(sc.caption || sc.id)}
-                            className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
-                          >
-                            <Maximize2 className="h-3 w-3" /> Zoom
-                          </button>
                         </div>
                       </div>
                     )}
@@ -776,15 +772,12 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="aspect-video w-full rounded-lg bg-slate-900 flex items-center justify-center border border-slate-800 p-8 text-center text-slate-400 font-mono text-xs">
-              <div>
-                <p className="text-slate-200 text-sm font-semibold mb-2">
-                  Full Chart Screenshot Display ({trade.symbol})
-                </p>
-                <p className="text-slate-400">
-                  {zoomedScreenshot}
-                </p>
-              </div>
+            <div className="relative max-h-[80vh] w-full rounded-lg bg-slate-900 flex items-center justify-center border border-slate-800 overflow-hidden p-1">
+              <img
+                src={zoomedScreenshot}
+                alt={`${trade.symbol} Chart Screenshot`}
+                className="max-h-[75vh] w-auto max-w-full object-contain rounded"
+              />
             </div>
           </div>
         </div>
