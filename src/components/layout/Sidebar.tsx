@@ -9,8 +9,6 @@ import {
   Settings,
   X,
   TrendingUp,
-  Sparkles,
-  ShieldCheck,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n';
 
@@ -21,9 +19,7 @@ export type NavPage =
   | 'analytics'
   | 'calendar'
   | 'connections'
-  | 'settings'
-  | 'subscription'
-  | 'admin_orders';
+  | 'settings';
 
 interface SidebarProps {
   currentPage: NavPage;
@@ -38,7 +34,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNavigate,
   mobileOpen,
   onCloseMobile,
-  isAdmin = false,
 }) => {
   const { t, isRTL, language } = useTranslation();
 
@@ -48,22 +43,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'analytics', label: t('nav.analytics'), icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'calendar', label: t('nav.calendar'), icon: <Calendar className="h-4 w-4" /> },
     { id: 'connections', label: t('nav.connections'), icon: <Cable className="h-4 w-4" /> },
-    {
-      id: 'subscription',
-      label: t('nav.subscription'),
-      icon: <Sparkles className="h-4 w-4 text-emerald-400" />,
-      isSpecial: true,
-    },
     { id: 'settings', label: t('nav.settings'), icon: <Settings className="h-4 w-4" /> },
   ];
-
-  if (isAdmin) {
-    navItems.push({
-      id: 'admin_orders',
-      label: t('nav.admin_orders'),
-      icon: <ShieldCheck className="h-4 w-4 text-purple-400" />,
-    });
-  }
 
   return (
     <>

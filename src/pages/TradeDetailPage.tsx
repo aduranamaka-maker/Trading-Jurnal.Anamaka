@@ -25,6 +25,7 @@ import {
   formatDuration,
   formatPrice,
   formatRMultiple,
+  calculateTradeRMultiple,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n';
 import { isTradeIncomplete } from './TradesPage';
@@ -72,11 +73,48 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
       ? 'fr-FR'
       : 'en-US';
 
+  const EMOTIONS_CONFIG: Record<string, { en: string; fa: string }> = {
+    Disciplined: { en: 'Disciplined', fa: 'منضبط و پایبند' },
+    Confident: { en: 'Confident', fa: 'با اعتماد به نفس' },
+    Patient: { en: 'Patient', fa: 'صبور' },
+    FOMO: { en: 'FOMO', fa: 'ترس از دست دادن (FOMO)' },
+    Greedy: { en: 'Greedy', fa: 'طمع‌کار' },
+    Fearful: { en: 'Fearful', fa: 'مضطرب و ترسو' },
+    Revenge: { en: 'Revenge Trading', fa: 'انتقام‌جو' },
+    Hesitant: { en: 'Hesitant', fa: 'مردد و بی‌تصمیم' },
+    Overconfident: { en: 'Overconfident', fa: 'بیش از حد مطمئن' },
+    Frustrated: { en: 'Frustrated', fa: 'عصبی و کلافه' },
+  };
+
   const strategyName = trade.review?.strategy || '';
   const notesText = trade.notes || trade.review?.entryRationale || '';
-  const emotionTag = trade.emotion || (trade.review?.emotionalState && trade.review.emotionalState[0]) || '';
+
+  const emotionsList: string[] = (() => {
+    if (Array.isArray(trade.review?.emotionalState) && trade.review.emotionalState.length > 0) {
+      return trade.review.emotionalState
+        .flatMap((e: string) => e.split(',').map((s) => s.trim()))
+        .filter(Boolean);
+    }
+    if (trade.emotion) {
+      return trade.emotion.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    return [];
+  })();
+
   const ratingScore = trade.rating || trade.review?.rating || 0;
-  const exitReason = trade.review?.exitReason || '';
+  const exitReason = trade.exitReason || trade.review?.exitReason || '';
+
+  const calculatedRMultiple =
+    trade.rMultiple !== undefined && trade.rMultiple !== null && !isNaN(trade.rMultiple)
+      ? trade.rMultiple
+      : calculateTradeRMultiple(
+          trade.direction,
+          trade.entryPrice,
+          trade.exitPrice,
+          trade.stopLoss,
+          trade.takeProfit,
+          trade.status
+        );
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
@@ -214,7 +252,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                   {formatCurrency(trade.netPnl)}
                 </div>
                 <div className="mt-1 flex items-center justify-end gap-2 text-xs font-mono text-slate-400">
-                  <span>{formatRMultiple(trade.rMultiple)}</span>
+                  <span>{formatRMultiple(calculatedRMultiple)}</span>
                   {trade.pips !== undefined && (
                     <>
                       <span>·</span>
@@ -304,14 +342,29 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
 
           {/* Psychology & Emotion */}
           <div className="rounded-lg border border-slate-800/80 bg-slate-950/60 p-3">
-            <span className="text-[11px] text-slate-500 block mb-1 flex items-center gap-1">
+            <span className="text-[11px] text-slate-500 block mb-1.5 flex items-center gap-1">
               <Smile className="h-3 w-3 text-indigo-400" />
               <span>{isFa ? 'روانشناسی و احساس' : 'Emotion & Psychology'}</span>
             </span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-indigo-300">
-                {emotionTag || 'Disciplined'}
-              </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {emotionsList.length > 0 ? (
+                emotionsList.map((tag) => {
+                  const cfg = EMOTIONS_CONFIG[tag];
+                  const label = isFa ? (cfg?.fa || tag) : (cfg?.en || tag);
+                  return (
+                    <span
+                      key={tag}
+                      className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
+                    >
+                      {label}
+                    </span>
+                  );
+                })
+              ) : (
+                <span className="text-slate-500 italic text-xs">
+                  {isFa ? 'مشخص نشده' : 'Not specified'}
+                </span>
+              )}
               {ratingScore > 0 && (
                 <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
                   {ratingScore} ★
@@ -325,19 +378,19 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             <span className="text-[11px] text-slate-500 block mb-1">
               {isFa ? 'دلیل خروج از معامله' : 'Exit Reason'}
             </span>
-            <span className="text-xs font-semibold text-slate-200">
-              {exitReason || (
+            <div className="text-xs font-semibold text-slate-200">
+              {exitReason ? (
+                <span className="text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-md inline-block font-medium">
+                  {exitReason}
+                </span>
+              ) : (
                 <span className="text-slate-500 italic">
                   {trade.status === 'OPEN'
-                    ? isFa
-                      ? 'معامله باز است'
-                      : 'Position Open'
-                    : isFa
-                    ? 'مشخص نشده'
-                    : 'Not specified'}
+                    ? (isFa ? 'معامله باز است' : 'Position Open')
+                    : (isFa ? 'مشخص نشده' : 'Not specified')}
                 </span>
               )}
-            </span>
+            </div>
           </div>
         </div>
 

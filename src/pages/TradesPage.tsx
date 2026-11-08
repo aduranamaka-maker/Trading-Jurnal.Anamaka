@@ -23,6 +23,7 @@ import {
   formatCurrency,
   formatPrice,
   formatRMultiple,
+  calculateTradeRMultiple,
 } from '../utils/calculations';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { useTranslation } from '../i18n';
@@ -69,7 +70,6 @@ const BlankGrayFallback: React.FC<{
  */
 export function isTradeIncomplete(trade: Trade): boolean {
   if (trade.reviewComplete === false) return true;
-  if (trade.reviewComplete === true) return false;
   const hasStrategy = Boolean(trade.review?.strategy?.trim());
   const hasNotes = Boolean((trade.notes || trade.review?.entryRationale || '')?.trim());
   if (!hasStrategy && !hasNotes) return true;
@@ -189,7 +189,9 @@ export const TradesPage: React.FC<TradesPageProps> = ({
       } else if (sortField === 'pnl') {
         comp = a.netPnl - b.netPnl;
       } else if (sortField === 'rMultiple') {
-        comp = (a.rMultiple ?? -99) - (b.rMultiple ?? -99);
+        const rA = a.rMultiple ?? calculateTradeRMultiple(a.direction, a.entryPrice, a.exitPrice, a.stopLoss, a.takeProfit, a.status) ?? -99;
+        const rB = b.rMultiple ?? calculateTradeRMultiple(b.direction, b.entryPrice, b.exitPrice, b.stopLoss, b.takeProfit, b.status) ?? -99;
+        comp = rA - rB;
       } else if (sortField === 'symbol') {
         comp = a.symbol.localeCompare(b.symbol);
       } else if (sortField === 'volume') {
@@ -554,11 +556,15 @@ export const TradesPage: React.FC<TradesPageProps> = ({
 
                     {/* Top Right Badges: R-Multiple & Screenshot Count */}
                     <div className="absolute top-2.5 end-2.5 z-20 flex items-center gap-1.5">
-                      {tItem.rMultiple !== undefined && tItem.rMultiple !== null && (
-                        <span className="px-1.5 py-0.5 rounded bg-slate-900/85 backdrop-blur-xs border border-slate-700/80 text-[10px] font-mono font-semibold text-slate-200 shadow-xs">
-                          {formatRMultiple(tItem.rMultiple)}
-                        </span>
-                      )}
+                      {(() => {
+                        const r = tItem.rMultiple ?? calculateTradeRMultiple(tItem.direction, tItem.entryPrice, tItem.exitPrice, tItem.stopLoss, tItem.takeProfit, tItem.status);
+                        if (r === undefined || r === null || isNaN(r)) return null;
+                        return (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-900/85 backdrop-blur-xs border border-slate-700/80 text-[10px] font-mono font-semibold text-slate-200 shadow-xs">
+                            {formatRMultiple(r)}
+                          </span>
+                        );
+                      })()}
                       {hasScreenshot && (
                         <span
                           title={`${tItem.screenshots.length} screenshot(s)`}
@@ -913,7 +919,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
 
                       {/* R-Multiple */}
                       <td className="p-3 text-end text-slate-400 tabular-nums whitespace-nowrap">
-                        {formatRMultiple(tItem.rMultiple)}
+                        {formatRMultiple(tItem.rMultiple ?? calculateTradeRMultiple(tItem.direction, tItem.entryPrice, tItem.exitPrice, tItem.stopLoss, tItem.takeProfit, tItem.status))}
                       </td>
 
                       {/* Strategy */}

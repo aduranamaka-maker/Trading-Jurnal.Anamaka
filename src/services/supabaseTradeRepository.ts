@@ -1,7 +1,8 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, AccountType, TradeSource } from '../types';
+import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, AccountType, TradeSource, EmotionalTag } from '../types';
 import { ITradeRepository } from './tradeRepository';
 import { SEED_USER_SETTINGS } from './seedData';
+import { calculateTradeRMultiple } from '../utils/calculations';
 
 export interface AccountDashboardStatsRecord {
   userId: string;
@@ -116,9 +117,9 @@ export class SupabaseTradeRepository implements ITradeRepository {
         for (const t of closedTrades) {
           if (t.account_id) {
             const pnl = Number(
-              t.net_pnl !== null && t.net_pnl !== undefined
-                ? t.net_pnl
-                : (t.net_pnl_usd || 0)
+              t.net_pnl_usd !== null && t.net_pnl_usd !== undefined
+                ? t.net_pnl_usd
+                : (t.net_pnl !== null && t.net_pnl !== undefined ? t.net_pnl : 0)
             );
             accountClosedPnlMap.set(t.account_id, (accountClosedPnlMap.get(t.account_id) || 0) + pnl);
           }
@@ -359,12 +360,12 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const rawStatus = String(t.status || 'closed').toUpperCase();
     const status: 'OPEN' | 'CLOSED' = rawStatus === 'OPEN' ? 'OPEN' : 'CLOSED';
 
-    // PnL: Prefer manual/stored net_pnl, then net_pnl_usd, else calculate theoretical value.
+    // PnL: Prefer net_pnl_usd first, then net_pnl, then calculate theoretical value if CLOSED with exit_price.
     let netPnl = 0;
-    if (t.net_pnl !== null && t.net_pnl !== undefined) {
-      netPnl = Number(t.net_pnl);
-    } else if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
+    if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
       netPnl = Number(t.net_pnl_usd);
+    } else if (t.net_pnl !== null && t.net_pnl !== undefined) {
+      netPnl = Number(t.net_pnl);
     } else if (status === 'CLOSED' && t.exit_price) {
       netPnl = calculateTradeNetPnl(direction, Number(t.entry_price), Number(t.exit_price), Number(t.quantity || 1));
     }
@@ -376,20 +377,34 @@ export class SupabaseTradeRepository implements ITradeRepository {
       ? Boolean(t.review_complete)
       : Boolean(t.notes || t.setup);
     const emotionStr = t.emotion ? String(t.emotion) : undefined;
+    const emotionsArray: EmotionalTag[] = emotionStr
+      ? (emotionStr.split(',').map((e: string) => e.trim()).filter(Boolean) as EmotionalTag[])
+      : ['Disciplined'];
     const ratingNum = t.rating !== null && t.rating !== undefined ? Number(t.rating) : 4;
     const notesStr = t.notes || '';
+    const exitReasonStr = t.exit_reason ? String(t.exit_reason) : undefined;
+
+    const numEntry = Number(t.entry_price);
+    const numExit = t.exit_price ? Number(t.exit_price) : undefined;
+    const numSl = t.stop_loss ? Number(t.stop_loss) : undefined;
+    const numTp = t.take_profit ? Number(t.take_profit) : undefined;
+
+    const rMultiple = (t.r_multiple !== undefined && t.r_multiple !== null && !isNaN(Number(t.r_multiple)))
+      ? Number(t.r_multiple)
+      : calculateTradeRMultiple(direction, numEntry, numExit, numSl, numTp, status);
 
     const review: TradeReview = {
       isComplete: isReviewComplete,
       strategy: t.setup || '',
       entryRationale: notesStr,
       marketConditions: 'Trending Bullish',
-      emotionalState: emotionStr ? [emotionStr as any] : ['Disciplined'],
+      emotionalState: emotionsArray.length > 0 ? emotionsArray : ['Disciplined'],
       ruleAdherence: 'Strictly Followed',
       mistakes: '',
       lessonsLearned: '',
       followUpNotes: '',
       rating: ratingNum,
+      exitReason: exitReasonStr,
     };
 
     const events: TradeEvent[] = [
@@ -397,10 +412,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
         id: `ev-open-${t.id}`,
         timestamp: t.opened_at,
         type: 'ORDER_OPEN',
-        price: Number(t.entry_price),
+        price: numEntry,
         volume: Number(t.quantity),
-        sl: t.stop_loss ? Number(t.stop_loss) : undefined,
-        tp: t.take_profit ? Number(t.take_profit) : undefined,
+        sl: numSl,
+        tp: numTp,
       },
     ];
 
@@ -409,7 +424,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
         id: `ev-close-${t.id}`,
         timestamp: t.closed_at,
         type: 'POSITION_CLOSED',
-        price: t.exit_price ? Number(t.exit_price) : undefined,
+        price: numExit,
         volume: Number(t.quantity),
         realizedPnl: netPnl,
       });
@@ -423,15 +438,16 @@ export class SupabaseTradeRepository implements ITradeRepository {
       status,
       entryTime: t.opened_at,
       exitTime: t.closed_at || undefined,
-      entryPrice: Number(t.entry_price),
-      exitPrice: t.exit_price ? Number(t.exit_price) : undefined,
+      entryPrice: numEntry,
+      exitPrice: numExit,
       volume: Number(t.quantity || 1.0),
-      stopLoss: t.stop_loss ? Number(t.stop_loss) : undefined,
-      takeProfit: t.take_profit ? Number(t.take_profit) : undefined,
+      stopLoss: numSl,
+      takeProfit: numTp,
       commission,
       swap,
       grossPnl: netPnl + commission + swap,
       netPnl,
+      rMultiple,
       mt5Ticket: t.mt5_ticket ? String(t.mt5_ticket) : undefined,
       source: (t.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
       events,
@@ -441,6 +457,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       emotion: emotionStr,
       rating: ratingNum,
       reviewComplete: isReviewComplete,
+      exitReason: exitReasonStr,
       createdAt: t.created_at,
       updatedAt: t.updated_at,
     };
@@ -512,6 +529,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       closed_at: dbStatus === 'closed' ? (data.exitTime || new Date().toISOString()) : null,
       setup: data.review?.strategy || '',
       notes: data.notes || data.review?.entryRationale || data.review?.followUpNotes || '',
+      exit_reason: data.exitReason || data.review?.exitReason || null,
       mt5_ticket: (data as any).mt5Ticket || null,
       source: data.source === 'MT5_EA' ? 'MT5' : 'MANUAL',
     };
@@ -520,7 +538,11 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (data.netPnl !== undefined) enhancedPayload.net_pnl = data.netPnl;
     if (data.commission !== undefined) enhancedPayload.commission = data.commission;
     if (data.swap !== undefined) enhancedPayload.swap = data.swap;
-    if (data.emotion !== undefined) enhancedPayload.emotion = data.emotion;
+    const emotionToSave = data.emotion || (Array.isArray(data.review?.emotionalState) ? data.review.emotionalState.join(', ') : undefined);
+    if (emotionToSave !== undefined) enhancedPayload.emotion = emotionToSave;
+    if (data.exitReason || data.review?.exitReason) {
+      enhancedPayload.exit_reason = data.exitReason || data.review?.exitReason;
+    }
     if (data.rating !== undefined) enhancedPayload.rating = data.rating;
     if (data.reviewComplete !== undefined) {
       enhancedPayload.review_complete = data.reviewComplete;
@@ -551,10 +573,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
       insertedTrade = res2;
     }
 
-    const netPnl = insertedTrade.net_pnl !== null && insertedTrade.net_pnl !== undefined
-      ? Number(insertedTrade.net_pnl)
-      : (insertedTrade.net_pnl_usd !== null && insertedTrade.net_pnl_usd !== undefined
-        ? Number(insertedTrade.net_pnl_usd)
+    const netPnl = insertedTrade.net_pnl_usd !== null && insertedTrade.net_pnl_usd !== undefined
+      ? Number(insertedTrade.net_pnl_usd)
+      : (insertedTrade.net_pnl !== null && insertedTrade.net_pnl !== undefined
+        ? Number(insertedTrade.net_pnl)
         : (data.netPnl !== undefined ? data.netPnl : calculateTradeNetPnl(
             insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
             Number(insertedTrade.entry_price),
@@ -567,29 +589,47 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const isReviewComplete = insertedTrade.review_complete !== undefined && insertedTrade.review_complete !== null
       ? Boolean(insertedTrade.review_complete)
       : Boolean(insertedTrade.notes || insertedTrade.setup);
-    const emotionStr = insertedTrade.emotion ? String(insertedTrade.emotion) : undefined;
+    const emotionStr = insertedTrade.emotion ? String(insertedTrade.emotion) : emotionToSave;
+    const emotionsArray: EmotionalTag[] = emotionStr
+      ? (emotionStr.split(',').map((e: string) => e.trim()).filter(Boolean) as EmotionalTag[])
+      : (Array.isArray(data.review?.emotionalState) && data.review.emotionalState.length > 0
+          ? data.review.emotionalState
+          : ['Disciplined']);
     const ratingNum = insertedTrade.rating !== null && insertedTrade.rating !== undefined
       ? Number(insertedTrade.rating)
       : (data.rating || 4);
     const notesStr = insertedTrade.notes || '';
+    const exitReasonStr = insertedTrade.exit_reason || data.exitReason || data.review?.exitReason || undefined;
+
+    const numEntry = Number(insertedTrade.entry_price);
+    const numExit = insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined;
+    const numSl = insertedTrade.stop_loss ? Number(insertedTrade.stop_loss) : undefined;
+    const numTp = insertedTrade.take_profit ? Number(insertedTrade.take_profit) : undefined;
+    const insStatus = insertedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
+    const insDirection = insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
+
+    const rMultiple = data.rMultiple !== undefined
+      ? data.rMultiple
+      : calculateTradeRMultiple(insDirection, numEntry, numExit, numSl, numTp, insStatus);
 
     return {
       id: insertedTrade.id,
       journalId: insertedTrade.account_id,
       symbol: insertedTrade.instrument,
-      direction: insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
-      status: insertedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED',
+      direction: insDirection,
+      status: insStatus,
       entryTime: insertedTrade.opened_at,
       exitTime: insertedTrade.closed_at || undefined,
-      entryPrice: Number(insertedTrade.entry_price),
-      exitPrice: insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined,
+      entryPrice: numEntry,
+      exitPrice: numExit,
       volume: Number(insertedTrade.quantity),
-      stopLoss: insertedTrade.stop_loss ? Number(insertedTrade.stop_loss) : undefined,
-      takeProfit: insertedTrade.take_profit ? Number(insertedTrade.take_profit) : undefined,
+      stopLoss: numSl,
+      takeProfit: numTp,
       commission,
       swap,
       grossPnl: netPnl + commission + swap,
       netPnl,
+      rMultiple,
       mt5Ticket: insertedTrade.mt5_ticket ? String(insertedTrade.mt5_ticket) : undefined,
       source: insertedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL',
       events: [],
@@ -599,17 +639,19 @@ export class SupabaseTradeRepository implements ITradeRepository {
         strategy: insertedTrade.setup || '',
         entryRationale: notesStr,
         marketConditions: 'Trending Bullish',
-        emotionalState: emotionStr ? [emotionStr as any] : ['Disciplined'],
+        emotionalState: emotionsArray.length > 0 ? emotionsArray : ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',
         followUpNotes: '',
         rating: ratingNum,
+        exitReason: exitReasonStr,
       },
       notes: notesStr || undefined,
       emotion: emotionStr,
       rating: ratingNum,
       reviewComplete: isReviewComplete,
+      exitReason: exitReasonStr,
       createdAt: insertedTrade.created_at,
       updatedAt: insertedTrade.updated_at,
     };
@@ -640,12 +682,22 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (updates.review?.strategy !== undefined) payload.setup = updates.review.strategy;
     if (updates.review?.entryRationale !== undefined) payload.notes = updates.review.entryRationale;
     if (updates.notes !== undefined) payload.notes = updates.notes;
+    if (updates.exitReason !== undefined) payload.exit_reason = updates.exitReason;
+    if (updates.review?.exitReason !== undefined) payload.exit_reason = updates.review.exitReason;
+
+    const emotionToUpdate = updates.emotion !== undefined
+      ? updates.emotion
+      : (Array.isArray(updates.review?.emotionalState) ? updates.review.emotionalState.join(', ') : undefined);
+    if (emotionToUpdate !== undefined) payload.emotion = emotionToUpdate;
 
     const enhancedPayload: any = { ...payload };
     if (updates.netPnl !== undefined) enhancedPayload.net_pnl = updates.netPnl;
     if (updates.commission !== undefined) enhancedPayload.commission = updates.commission;
     if (updates.swap !== undefined) enhancedPayload.swap = updates.swap;
-    if (updates.emotion !== undefined) enhancedPayload.emotion = updates.emotion;
+    if (emotionToUpdate !== undefined) enhancedPayload.emotion = emotionToUpdate;
+    if (updates.exitReason !== undefined || updates.review?.exitReason !== undefined) {
+      enhancedPayload.exit_reason = updates.exitReason || updates.review?.exitReason;
+    }
     if (updates.rating !== undefined) enhancedPayload.rating = updates.rating;
     if (updates.reviewComplete !== undefined) {
       enhancedPayload.review_complete = updates.reviewComplete;
@@ -678,10 +730,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
       updatedTrade = res2;
     }
 
-    const netPnl = updatedTrade.net_pnl !== null && updatedTrade.net_pnl !== undefined
-      ? Number(updatedTrade.net_pnl)
-      : (updatedTrade.net_pnl_usd !== null && updatedTrade.net_pnl_usd !== undefined
-        ? Number(updatedTrade.net_pnl_usd)
+    const netPnl = updatedTrade.net_pnl_usd !== null && updatedTrade.net_pnl_usd !== undefined
+      ? Number(updatedTrade.net_pnl_usd)
+      : (updatedTrade.net_pnl !== null && updatedTrade.net_pnl !== undefined
+        ? Number(updatedTrade.net_pnl)
         : (updates.netPnl !== undefined ? updates.netPnl : calculateTradeNetPnl(
             updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
             Number(updatedTrade.entry_price),
@@ -694,11 +746,28 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const isReviewComplete = updatedTrade.review_complete !== undefined && updatedTrade.review_complete !== null
       ? Boolean(updatedTrade.review_complete)
       : Boolean(updatedTrade.notes || updatedTrade.setup);
-    const emotionStr = updatedTrade.emotion ? String(updatedTrade.emotion) : undefined;
+    const emotionStr = updatedTrade.emotion ? String(updatedTrade.emotion) : emotionToUpdate;
+    const emotionsArray: EmotionalTag[] = emotionStr
+      ? (emotionStr.split(',').map((e: string) => e.trim()).filter(Boolean) as EmotionalTag[])
+      : (Array.isArray(updates.review?.emotionalState) && updates.review.emotionalState.length > 0
+          ? updates.review.emotionalState
+          : ['Disciplined']);
     const ratingNum = updatedTrade.rating !== null && updatedTrade.rating !== undefined
       ? Number(updatedTrade.rating)
       : (updates.rating || 4);
     const notesStr = updatedTrade.notes || '';
+    const exitReasonStr = updatedTrade.exit_reason || updates.exitReason || updates.review?.exitReason || undefined;
+
+    const numEntry = Number(updatedTrade.entry_price);
+    const numExit = updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined;
+    const numSl = updatedTrade.stop_loss ? Number(updatedTrade.stop_loss) : undefined;
+    const numTp = updatedTrade.take_profit ? Number(updatedTrade.take_profit) : undefined;
+    const updStatus = updatedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
+    const updDirection = updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
+
+    const rMultiple = updates.rMultiple !== undefined
+      ? updates.rMultiple
+      : calculateTradeRMultiple(updDirection, numEntry, numExit, numSl, numTp, updStatus);
 
     const screenshotsMap = await this.fetchScreenshotsForTrades(userId, [id]);
     const screenshots = updates.screenshots || screenshotsMap.get(id) || [];
@@ -707,19 +776,20 @@ export class SupabaseTradeRepository implements ITradeRepository {
       id: updatedTrade.id,
       journalId: updatedTrade.account_id,
       symbol: updatedTrade.instrument,
-      direction: updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
-      status: updatedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED',
+      direction: updDirection,
+      status: updStatus,
       entryTime: updatedTrade.opened_at,
       exitTime: updatedTrade.closed_at || undefined,
-      entryPrice: Number(updatedTrade.entry_price),
-      exitPrice: updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined,
+      entryPrice: numEntry,
+      exitPrice: numExit,
       volume: Number(updatedTrade.quantity),
-      stopLoss: updatedTrade.stop_loss ? Number(updatedTrade.stop_loss) : undefined,
-      takeProfit: updatedTrade.take_profit ? Number(updatedTrade.take_profit) : undefined,
+      stopLoss: numSl,
+      takeProfit: numTp,
       commission,
       swap,
       grossPnl: netPnl + commission + swap,
       netPnl,
+      rMultiple,
       mt5Ticket: updatedTrade.mt5_ticket ? String(updatedTrade.mt5_ticket) : undefined,
       source: (updatedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
       events: [],
@@ -729,17 +799,19 @@ export class SupabaseTradeRepository implements ITradeRepository {
         strategy: updatedTrade.setup || '',
         entryRationale: notesStr,
         marketConditions: 'Trending Bullish',
-        emotionalState: emotionStr ? [emotionStr as any] : ['Disciplined'],
+        emotionalState: emotionsArray.length > 0 ? emotionsArray : ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',
         followUpNotes: '',
         rating: ratingNum,
+        exitReason: exitReasonStr,
       },
       notes: notesStr || undefined,
       emotion: emotionStr,
       rating: ratingNum,
       reviewComplete: isReviewComplete,
+      exitReason: exitReasonStr,
       createdAt: updatedTrade.created_at,
       updatedAt: updatedTrade.updated_at,
     };

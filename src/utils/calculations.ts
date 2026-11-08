@@ -101,8 +101,12 @@ export function calculateMetrics(
     if (net > bestTrade) bestTrade = net;
     if (net < worstTrade) worstTrade = net;
 
-    if (trade.rMultiple !== undefined && !isNaN(trade.rMultiple)) {
-      totalRMultiple += trade.rMultiple;
+    const r = (trade.rMultiple !== undefined && trade.rMultiple !== null && !isNaN(trade.rMultiple))
+      ? trade.rMultiple
+      : calculateTradeRMultiple(trade.direction, trade.entryPrice, trade.exitPrice, trade.stopLoss, trade.takeProfit, trade.status);
+
+    if (r !== undefined && !isNaN(r)) {
+      totalRMultiple += r;
       rCount++;
     }
 
@@ -146,7 +150,9 @@ export function calculateMetrics(
   const winLossRatio = avgLoss > 0 ? avgWin / avgLoss : avgWin > 0 ? 999 : 0;
   const profitFactor =
     totalLoss > 0 ? totalProfit / totalLoss : totalProfit > 0 ? 99.99 : 0;
-  const avgRMultiple = rCount > 0 ? totalRMultiple / rCount : 0;
+  const avgRMultiple = rCount > 0
+    ? totalRMultiple / rCount
+    : (avgLoss > 0 ? avgWin / avgLoss : 0);
 
   // Expectancy = (Win% * AvgWin) - (Loss% * AvgLoss)
   const winProb = winningTrades / closedTrades.length;
@@ -585,8 +591,65 @@ export function formatPrice(price: number, symbol?: string): string {
   return price.toFixed(2);
 }
 
+/**
+ * Calculates realized R-Multiple (for closed trades) or planned R:R (for open trades).
+ *
+ * For CLOSED trades with Stop Loss:
+ *   Risk = |entryPrice - stopLoss|
+ *   Reward = direction === 'LONG' ? exitPrice - entryPrice : entryPrice - exitPrice
+ *   R = Reward / Risk
+ *
+ * For OPEN trades with Stop Loss and Take Profit:
+ *   Risk = |entryPrice - stopLoss|
+ *   Target = |takeProfit - entryPrice|
+ *   R = Target / Risk
+ */
+export function calculateTradeRMultiple(
+  direction: 'LONG' | 'SHORT',
+  entryPrice: number,
+  exitPrice?: number,
+  stopLoss?: number,
+  takeProfit?: number,
+  status: 'OPEN' | 'CLOSED' = 'CLOSED'
+): number | undefined {
+  if (!entryPrice || isNaN(entryPrice) || entryPrice <= 0) return undefined;
+
+  // Realized R-Multiple for CLOSED trades
+  if (status === 'CLOSED') {
+    if (exitPrice === undefined || exitPrice === null || isNaN(exitPrice)) return undefined;
+    if (stopLoss !== undefined && stopLoss !== null && !isNaN(stopLoss) && stopLoss > 0) {
+      const risk = Math.abs(entryPrice - stopLoss);
+      if (risk > 0.0000001) {
+        const reward = direction === 'LONG' ? exitPrice - entryPrice : entryPrice - exitPrice;
+        return parseFloat((reward / risk).toFixed(2));
+      }
+    }
+    return undefined;
+  }
+
+  // Planned R:R for OPEN trades with SL & TP
+  if (
+    stopLoss !== undefined &&
+    stopLoss !== null &&
+    !isNaN(stopLoss) &&
+    stopLoss > 0 &&
+    takeProfit !== undefined &&
+    takeProfit !== null &&
+    !isNaN(takeProfit) &&
+    takeProfit > 0
+  ) {
+    const risk = Math.abs(entryPrice - stopLoss);
+    const target = Math.abs(takeProfit - entryPrice);
+    if (risk > 0.0000001) {
+      return parseFloat((target / risk).toFixed(2));
+    }
+  }
+
+  return undefined;
+}
+
 export function formatRMultiple(r?: number): string {
-  if (r === undefined || isNaN(r)) return '—';
+  if (r === undefined || r === null || isNaN(r)) return '—';
   const prefix = r > 0 ? '+' : '';
   return `${prefix}${r.toFixed(2)}R`;
 }

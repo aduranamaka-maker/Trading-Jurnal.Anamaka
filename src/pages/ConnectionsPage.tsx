@@ -36,7 +36,8 @@ interface ConnectionsPageProps {
 export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
   onOpenAuthModal,
 }) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const isFa = language === 'fa';
   const isConfigured = isSupabaseConfigured();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [connections, setConnections] = useState<MT5ConnectionRecord[]>([]);
@@ -51,14 +52,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
   // Generated token reveal modal
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
-  const [copiedUrl, setCopiedUrl] = useState(false);
 
   // Revoke / delete state
   const [deletingConnectionId, setDeletingConnectionId] = useState<string | null>(null);
-
-  // The live Supabase edge function ingestion endpoint
-  const configuredBaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://zodviluhritleedbqmmw.supabase.co';
-  const ingestEndpointUrl = `${configuredBaseUrl}/functions/v1/mt5-ingest`;
 
   useEffect(() => {
     if (isConfigured && supabase) {
@@ -150,15 +146,10 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
     setDeletingConnectionId(null);
   };
 
-  const copyToClipboard = (text: string, isToken: boolean) => {
+  const copyToClipboard = (text: string) => {
     navigator.clipboard?.writeText(text);
-    if (isToken) {
-      setCopiedToken(true);
-      setTimeout(() => setCopiedToken(false), 2000);
-    } else {
-      setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 2000);
-    }
+    setCopiedToken(true);
+    setTimeout(() => setCopiedToken(false), 2000);
   };
 
   /**
@@ -238,9 +229,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         {/* Cloud Ingestion Environment Diagnostics */}
         <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80 font-mono text-xs">
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.ingestionTarget')}</span>
+            <span className="text-[10px] text-slate-500 block uppercase">{isFa ? 'پروتکل اتصال' : 'Sync Protocol'}</span>
             <span className="text-slate-300 font-semibold truncate block">
-              {configuredBaseUrl.replace('https://', '')}
+              {isFa ? 'اتصال مستقیم EA (رمزنگاری TLS)' : 'Direct EA Protocol'}
             </span>
           </div>
           <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
@@ -259,38 +250,6 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               {currentUser ? currentUser.email : 'Local Demo Session'}
             </span>
           </div>
-        </div>
-      </div>
-
-      {/* SECTION 2: WEB REQUEST CONFIGURATION */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-cyan-400" />
-            {t('connections.webrequestUrlTitle')}
-          </h3>
-          <span className="text-[11px] font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-            {t('connections.webrequestRequiredBadge')}
-          </span>
-        </div>
-        <p className="text-xs text-slate-400 leading-relaxed">
-          {t('connections.webrequestInstructions')}
-        </p>
-
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            readOnly
-            value={ingestEndpointUrl}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-emerald-400 focus:outline-none"
-          />
-          <button
-            onClick={() => copyToClipboard(ingestEndpointUrl, false)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors text-xs font-semibold shrink-0"
-          >
-            {copiedUrl ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-            <span>{copiedUrl ? 'Copied!' : 'Copy URL'}</span>
-          </button>
         </div>
       </div>
 
@@ -387,10 +346,34 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           {[
-            { step: 1, title: t('connections.downloadEa'), desc: t('connections.setupInstructionsStep1') },
-            { step: 2, title: t('connections.eaGuideTitle'), desc: t('connections.setupInstructionsStep2') },
-            { step: 3, title: t('connections.registerTerminal'), desc: t('connections.setupInstructionsStep3') },
-            { step: 4, title: t('connections.testConnection'), desc: t('connections.subtitle') },
+            {
+              step: 1,
+              title: isFa ? 'دانلود و نصب فایل اکسپرت' : t('connections.downloadEa'),
+              desc: isFa
+                ? 'فایل TradeJournalConnector.mq5 را دانلود کرده، در متاتریدر ۵ در مسیر File → Open Data Folder → MQL5 → Experts قرار دهید و در MetaEditor کامپایل کنید.'
+                : t('connections.setupInstructionsStep1'),
+            },
+            {
+              step: 2,
+              title: isFa ? 'ثبت ترمینال و صدور توکن اختصاصی' : t('connections.registerTerminal'),
+              desc: isFa
+                ? 'دکمه «ثبت ترمینال MT5 جدید» را در بالا بزنید و توکن امن صادرشده را کپی کنید. (آدرس سرور مستقیماً درون اکسپرت تعبیه شده و نیازی به وارد کردن هیچ آدرسی ندارید).'
+                : t('connections.setupInstructionsStep2'),
+            },
+            {
+              step: 3,
+              title: isFa ? 'اجرای اکسپرت و درج توکن' : t('connections.eaGuideTitle'),
+              desc: isFa
+                ? 'اکسپرت را روی هر چارت دلخواهی در MT5 اجرا کنید، گزینه Allow Algo Trading را روشن کنید و توکن اختصاصی خود را در فیلد InpIngestToken قرار دهید.'
+                : t('connections.setupInstructionsStep3'),
+            },
+            {
+              step: 4,
+              title: isFa ? 'همگام‌سازی لحظه‌ای و خودکار' : t('connections.testConnection'),
+              desc: isFa
+                ? 'اتصال برقرار است؛ تمام ورودها، حد سود و ضرر، خروج‌ها و اسکرین‌شات‌های چارت به صورت خودکار و امن به ژورنال منتقل می‌شوند.'
+                : t('connections.setupInstructionsStep4'),
+            },
           ].map((item) => (
             <div
               key={item.step}
@@ -491,7 +474,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 {revealedToken}
               </span>
               <button
-                onClick={() => copyToClipboard(revealedToken, true)}
+                onClick={() => copyToClipboard(revealedToken)}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition-colors shadow-sm"
               >
                 {copiedToken ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}

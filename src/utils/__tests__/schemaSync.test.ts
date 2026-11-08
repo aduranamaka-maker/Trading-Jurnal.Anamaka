@@ -1,5 +1,6 @@
 import { sanitizeAccountType, calculateTradeNetPnl } from '../../services/supabaseTradeRepository';
 import { AccountType } from '../../types';
+import { calculateTradeRMultiple, formatRMultiple } from '../calculations';
 
 function runAssertions() {
   console.log('======================================================');
@@ -94,6 +95,40 @@ function runAssertions() {
   assert(generatedCsv.includes('EURUSD'), 'CSV includes symbol');
   assert(generatedCsv.includes('LONG'), 'CSV includes direction');
   assert(generatedCsv.includes('450.00'), 'CSV includes net PnL');
+
+  // 6. R/R Multiple Calculations & Journal Review Properties
+  console.log('\n--- 6. R/R Multiple & Journal Review Math ---');
+
+  // LONG Trade: Entry 1.0800, SL 1.0750 (risk 0.0050), Exit 1.0900 (gain 0.0100) -> +2.00R
+  const longR = calculateTradeRMultiple('LONG', 1.0800, 1.0900, 1.0750, 1.0950, 'CLOSED');
+  assert(longR === 2.0, `Long winner R/R: expected 2.0, got ${longR}`);
+  assert(formatRMultiple(longR) === '+2.00R', `Formatted Long R/R: expected +2.00R, got ${formatRMultiple(longR)}`);
+
+  // SHORT Trade: Entry 1.0800, SL 1.0850 (risk 0.0050), Exit 1.0700 (gain 0.0100) -> +2.00R
+  const shortR = calculateTradeRMultiple('SHORT', 1.0800, 1.0700, 1.0850, 1.0650, 'CLOSED');
+  assert(shortR === 2.0, `Short winner R/R: expected 2.0, got ${shortR}`);
+  assert(formatRMultiple(shortR) === '+2.00R', `Formatted Short R/R: expected +2.00R, got ${formatRMultiple(shortR)}`);
+
+  // LONG Losing Trade: Entry 1.0800, SL 1.0750 (risk 0.0050), Exit 1.0750 (loss -0.0050) -> -1.00R
+  const lossR = calculateTradeRMultiple('LONG', 1.0800, 1.0750, 1.0750, 1.0900, 'CLOSED');
+  assert(lossR === -1.0, `Losing trade R/R: expected -1.0, got ${lossR}`);
+  assert(formatRMultiple(lossR) === '-1.00R', `Formatted Loss R/R: expected -1.00R, got ${formatRMultiple(lossR)}`);
+
+  // OPEN Trade: Entry 100, SL 95 (risk 5), TP 115 (target 15) -> 3.00 planned R:R
+  const openR = calculateTradeRMultiple('LONG', 100, undefined, 95, 115, 'OPEN');
+  assert(openR === 3.0, `Open trade planned R:R: expected 3.0, got ${openR}`);
+
+  // Trade with no SL returns undefined
+  const noSlR = calculateTradeRMultiple('LONG', 100, 110, undefined, undefined, 'CLOSED');
+  assert(noSlR === undefined, 'Trade without SL returns undefined R/R');
+  assert(formatRMultiple(noSlR) === '—', 'Missing R/R formats as "—"');
+
+  // Emotions multi-tag serialization & parsing test
+  const testEmotions = ['Disciplined', 'Patient', 'FOMO'];
+  const serialized = testEmotions.join(', ');
+  const parsed = serialized.split(',').map((s: string) => s.trim()).filter(Boolean);
+  assert(parsed.length === 3, 'Multiple emotions correctly parsed from comma string');
+  assert(parsed[1] === 'Patient', 'Second emotion correctly preserved');
 
   console.log('\n======================================================');
   console.log(`Synchronization Tests Summary: ${passed}/${total} passed`);
