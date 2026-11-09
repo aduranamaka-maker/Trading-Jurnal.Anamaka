@@ -29,6 +29,7 @@ import {
 } from '../utils/calculations';
 import { useTranslation } from '../i18n';
 import { isTradeIncomplete } from './TradesPage';
+import { useTimezone } from '../contexts/TimezoneContext';
 
 interface TradeDetailPageProps {
   trade: Trade;
@@ -50,6 +51,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   timeZone,
 }) => {
   const { t, isRtl, language } = useTranslation();
+  const { formatDateTime: tzFormatDateTime, formatTime: tzFormatTime } = useTimezone();
   const isFa = language === 'fa';
   const [zoomedScreenshot, setZoomedScreenshot] = useState<string | null>(null);
 
@@ -206,19 +208,13 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
 
               <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono">
                 <span>
-                  {t('tradeDetail.entryTime')}:{' '}
-                  {new Date(trade.entryTime).toLocaleString(dateLocale, {
-                    timeZone: timeZone || undefined,
-                  })}
+                  {t('tradeDetail.entryTime')}: {tzFormatDateTime(trade.entryTime)}
                 </span>
                 {trade.exitTime && (
                   <>
                     <span>·</span>
                     <span>
-                      {t('tradeDetail.exitTime')}:{' '}
-                      {new Date(trade.exitTime).toLocaleString(dateLocale, {
-                        timeZone: timeZone || undefined,
-                      })}
+                      {t('tradeDetail.exitTime')}: {tzFormatDateTime(trade.exitTime)}
                     </span>
                     <span>·</span>
                     <span>
@@ -465,7 +461,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                         {ev.type.replace(/_/g, ' ')}
                       </span>
                       <span className="text-slate-500">
-                        {new Date(ev.timestamp).toLocaleTimeString([], {
+                        {tzFormatTime(ev.timestamp, {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
@@ -575,7 +571,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                           <span className="font-bold text-slate-200">
                             {trade.symbol} · {sc.timeframe} · {sc.type}
                           </span>
-                          <span>{new Date(sc.timestamp).toLocaleTimeString()}</span>
+                          <span>{tzFormatTime(sc.timestamp)}</span>
                         </div>
                         <div className="flex items-center justify-center my-auto text-center">
                           <div className="text-xs text-slate-500 font-mono">

@@ -26,6 +26,7 @@ import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { applyTheme } from '../utils/theme';
 import { useTranslation, Language, SUPPORTED_LANGUAGES } from '../i18n';
 import { formatCurrency } from '../utils/calculations';
+import { TIMEZONE_OPTIONS } from '../utils/timezoneUtils';
 
 interface SettingsPageProps {
   settings: UserSettings;
@@ -408,12 +409,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   onChange={(e) => setTimeZone(e.target.value)}
                   className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 font-mono text-[11px] focus:border-emerald-500 focus:outline-none cursor-pointer"
                 >
-                  <option value="UTC">UTC (Coordinated Universal Time)</option>
-                  <option value="Asia/Tehran">Asia/Tehran (Iran Standard Time)</option>
-                  <option value="Asia/Dubai">Asia/Dubai (GST +4)</option>
-                  <option value="Europe/London">Europe/London (GMT/BST)</option>
-                  <option value="America/New_York">America/New_York (EST/EDT)</option>
-                  <option value="Asia/Tokyo">Asia/Tokyo (JST +9)</option>
+                  {TIMEZONE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label} ({opt.offsetLabel})
+                    </option>
+                  ))}
+                  {!TIMEZONE_OPTIONS.some((o) => o.id === timeZone) && (
+                    <option value={timeZone}>{timeZone}</option>
+                  )}
                 </select>
               </div>
             </div>

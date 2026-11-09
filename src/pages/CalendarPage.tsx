@@ -17,6 +17,7 @@ import {
   formatRMultiple,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n';
+import { useTimezone } from '../contexts/TimezoneContext';
 
 interface CalendarPageProps {
   trades: Trade[];
@@ -34,6 +35,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   onOpenTrade,
 }) => {
   const { t, language } = useTranslation();
+  const { formatTime: tzFormatTime } = useTimezone();
 
   // Current view date anchor (year and month)
   // Default to October 2026 where the latest trades are seeded
@@ -408,7 +410,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
                 <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-800/80">
                   <span>
-                    {new Date(tItem.entryTime).toLocaleTimeString(currentLocale, {
+                    {tzFormatTime(tItem.entryTime, {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}

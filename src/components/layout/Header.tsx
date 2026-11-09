@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Menu,
+  TrendingUp,
   Sun,
   Moon,
   User,
@@ -11,15 +11,17 @@ import {
 } from 'lucide-react';
 import { Journal, UserSettings } from '../../types';
 import { NavPage } from './Sidebar';
+import { MainSection } from './BottomNav';
 import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../../i18n';
 
 interface HeaderProps {
   currentPage: NavPage;
+  mainSection?: MainSection;
   journals: Journal[];
   selectedJournalId: string;
   onSelectJournal: (id: string) => void;
   onOpenNewTrade: () => void;
-  onToggleMobileMenu: () => void;
+  onToggleMobileMenu?: () => void;
   settings: UserSettings;
   onToggleTheme: () => void;
   currentUser?: any | null;
@@ -31,11 +33,11 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({
   currentPage,
+  mainSection = 'journal',
   journals,
   selectedJournalId,
   onSelectJournal,
   onOpenNewTrade,
-  onToggleMobileMenu,
   settings,
   onToggleTheme,
   currentUser,
@@ -48,8 +50,14 @@ export const Header: React.FC<HeaderProps> = ({
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement>(null);
 
-  const title = t(`pages.${currentPage}.title`);
-  const subtitle = t(`pages.${currentPage}.subtitle`);
+  // Compute title based on section and subpage
+  let title = t(`pages.${currentPage}.title`);
+  let subtitle = t(`pages.${currentPage}.subtitle`);
+
+  if (mainSection !== 'journal' && mainSection !== 'settings') {
+    title = t(`placeholder.${mainSection}Title`);
+    subtitle = t(`placeholder.${mainSection}Desc`);
+  }
 
   const currentLangInfo = SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
 
@@ -77,20 +85,24 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-800 bg-[#0B0F17]/90 px-4 md:px-8 backdrop-blur-md">
-      {/* Left / Start: Mobile hamburger & Page Title */}
-      <div className="flex items-center gap-3 min-w-0">
-        <button
-          onClick={onToggleMobileMenu}
-          aria-label="Open menu"
-          className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 lg:hidden shrink-0 cursor-pointer"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
+      {/* Left / Start: Brand Logo & Page Title */}
+      <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-xs">
+            <TrendingUp className="h-4.5 w-4.5" />
+          </div>
+          <span className="hidden sm:inline font-bold text-base tracking-tight text-slate-100 font-sans">
+            {t('app.name')}
+          </span>
+        </div>
+
+        <div className="h-5 w-px bg-slate-800 hidden sm:block shrink-0" />
+
         <div className="min-w-0 truncate">
-          <h1 className="text-base md:text-lg font-bold text-slate-100 tracking-tight truncate">
+          <h1 className="text-sm sm:text-base md:text-lg font-bold text-slate-100 tracking-tight truncate">
             {title}
           </h1>
-          <p className="hidden md:block text-xs text-slate-400 truncate">
+          <p className="hidden md:block text-[11px] text-slate-400 truncate">
             {subtitle}
           </p>
         </div>

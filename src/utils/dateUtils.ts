@@ -3,93 +3,70 @@
  * Correctly formats dates according to user preferences and handles datetime-local conversions.
  */
 
+import { formatWithTimezone } from './timezoneUtils';
+
 export function formatDateTime(
   dateInput: string | number | Date | undefined | null,
-  timeZone?: string,
+  timeZone: string = 'UTC',
   locale: string = 'en-US',
   options?: Intl.DateTimeFormatOptions
 ): string {
   if (!dateInput) return '—';
-  const d = typeof dateInput === 'string' || typeof dateInput === 'number' ? new Date(dateInput) : dateInput;
-  if (isNaN(d.getTime())) return '—';
-
-  const defaultOptions: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    ...(timeZone ? { timeZone } : {}),
-    ...options,
-  };
-
-  try {
-    return d.toLocaleString(locale, defaultOptions);
-  } catch {
-    try {
-      const fallbackOptions = { ...defaultOptions };
-      delete fallbackOptions.timeZone;
-      return d.toLocaleString(locale, fallbackOptions);
-    } catch {
-      return d.toISOString();
-    }
-  }
+  return formatWithTimezone(
+    dateInput,
+    timeZone,
+    {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      ...options,
+    },
+    locale
+  );
 }
 
 export function formatDate(
   dateInput: string | number | Date | undefined | null,
-  timeZone?: string,
+  timeZone: string = 'UTC',
   locale: string = 'en-US',
   options?: Intl.DateTimeFormatOptions
 ): string {
   if (!dateInput) return '—';
-  const d = typeof dateInput === 'string' || typeof dateInput === 'number' ? new Date(dateInput) : dateInput;
-  if (isNaN(d.getTime())) return '—';
-
-  const defaultOptions: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    ...(timeZone ? { timeZone } : {}),
-    ...options,
-  };
-
-  try {
-    return d.toLocaleDateString(locale, defaultOptions);
-  } catch {
-    const fallbackOptions = { ...defaultOptions };
-    delete fallbackOptions.timeZone;
-    return d.toLocaleDateString(locale, fallbackOptions);
-  }
+  return formatWithTimezone(
+    dateInput,
+    timeZone,
+    {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      ...options,
+    },
+    locale
+  );
 }
 
 export function formatTime(
   dateInput: string | number | Date | undefined | null,
-  timeZone?: string,
+  timeZone: string = 'UTC',
   locale: string = 'en-US',
   options?: Intl.DateTimeFormatOptions
 ): string {
   if (!dateInput) return '—';
-  const d = typeof dateInput === 'string' || typeof dateInput === 'number' ? new Date(dateInput) : dateInput;
-  if (isNaN(d.getTime())) return '—';
-
-  const defaultOptions: Intl.DateTimeFormatOptions = {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-    ...(timeZone ? { timeZone } : {}),
-    ...options,
-  };
-
-  try {
-    return d.toLocaleTimeString(locale, defaultOptions);
-  } catch {
-    const fallbackOptions = { ...defaultOptions };
-    delete fallbackOptions.timeZone;
-    return d.toLocaleTimeString(locale, fallbackOptions);
-  }
+  return formatWithTimezone(
+    dateInput,
+    timeZone,
+    {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+      ...options,
+    },
+    locale
+  );
 }
 
 /**

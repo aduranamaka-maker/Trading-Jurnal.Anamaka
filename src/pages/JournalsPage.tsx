@@ -20,6 +20,7 @@ import { calculateMetrics, formatCurrency, formatPercent } from '../utils/calcul
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { JournalFormModal } from '../components/journals/JournalFormModal';
 import { useTranslation } from '../i18n';
+import { useTimezone } from '../contexts/TimezoneContext';
 
 interface JournalsPageProps {
   journals: Journal[];
@@ -115,19 +116,14 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
     return calculateMetrics(currentJournalTrades, currentJournal.initialBalance);
   }, [currentJournal, currentJournalTrades]);
 
+  const { formatDate: tzFormatDate } = useTimezone();
+
   const formatDate = (isoString: string) => {
-    try {
-      const localeMap: Record<string, string> = {
-        fa: 'fa-IR',
-        ar: 'ar-EG',
-        'zh-CN': 'zh-CN',
-        fr: 'fr-FR',
-        en: 'en-US',
-      };
-      return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US');
-    } catch {
-      return isoString.slice(0, 10);
-    }
+    return tzFormatDate(isoString, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
   };
 
   return (

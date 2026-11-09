@@ -19,6 +19,7 @@ import { EquityCurveChart } from '../components/charts/EquityCurveChart';
 import { BarChart, BarChartItem } from '../components/charts/BarChart';
 import { WinLossDonut } from '../components/charts/WinLossDonut';
 import { useTranslation } from '../i18n';
+import { useTimezone } from '../contexts/TimezoneContext';
 
 interface OverviewPageProps {
   trades: Trade[];
@@ -108,22 +109,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     return sumBal > 0 ? sumBal : initialBalance + metrics.totalNetPnl;
   }, [journals, selectedJournalId, initialBalance, metrics.totalNetPnl]);
 
+  const { formatDate: tzFormatDate } = useTimezone();
+
   const formatDate = (isoString: string) => {
-    try {
-      const localeMap: Record<string, string> = {
-        fa: 'fa-IR',
-        ar: 'ar-EG',
-        'zh-CN': 'zh-CN',
-        fr: 'fr-FR',
-        en: 'en-US',
-      };
-      return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US', {
-        month: 'short',
-        day: 'numeric',
-      });
-    } catch {
-      return isoString.slice(5, 10);
-    }
+    return tzFormatDate(isoString, {
+      month: 'short',
+      day: 'numeric',
+    });
   };
 
   return (

@@ -27,6 +27,7 @@ import {
 } from '../utils/calculations';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { useTranslation } from '../i18n';
+import { useTimezone } from '../contexts/TimezoneContext';
 
 interface TradesPageProps {
   trades: Trade[];
@@ -243,27 +244,17 @@ export const TradesPage: React.FC<TradesPageProps> = ({
     }
   };
 
+  const { formatDate: tzFormatDate, formatTime: tzFormatTime } = useTimezone();
+
   const getJournalName = (jId: string) => {
     return journals.find((j) => j.id === jId)?.name || '—';
   };
 
   const formatDate = (isoString: string) => {
-    try {
-      const localeMap: Record<string, string> = {
-        fa: 'fa-IR',
-        ar: 'ar-EG',
-        'zh-CN': 'zh-CN',
-        fr: 'fr-FR',
-        en: 'en-US',
-      };
-      return new Date(isoString).toLocaleDateString(localeMap[language] || 'en-US', {
-        month: 'short',
-        day: 'numeric',
-        timeZone: timeZone || undefined,
-      });
-    } catch {
-      return isoString.slice(5, 10);
-    }
+    return tzFormatDate(isoString, {
+      month: 'short',
+      day: 'numeric',
+    });
   };
 
   return (
@@ -855,10 +846,9 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                         <div>
                           {formatDate(tItem.entryTime)}{' '}
                           <span className="text-slate-500">
-                            {new Date(tItem.entryTime).toLocaleTimeString([], {
+                            {tzFormatTime(tItem.entryTime, {
                               hour: '2-digit',
                               minute: '2-digit',
-                              timeZone: timeZone || undefined,
                             })}
                           </span>
                         </div>

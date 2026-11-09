@@ -12,7 +12,9 @@ import {
 import { SupabaseTradeRepository } from './services/supabaseTradeRepository';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { Journal, Trade, UserSettings, AccountType } from './types';
-import { Sidebar, NavPage } from './components/layout/Sidebar';
+import { NavPage } from './components/layout/Sidebar';
+import { BottomNav, MainSection } from './components/layout/BottomNav';
+import { SubNavBar, JournalSubPage } from './components/layout/SubNavBar';
 import { Header } from './components/layout/Header';
 import { OverviewPage } from './pages/OverviewPage';
 import { JournalsPage } from './pages/JournalsPage';
@@ -22,6 +24,8 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { NewsPage } from './pages/NewsPage';
+import { PlaceholderSectionPage } from './pages/PlaceholderSectionPage';
 import { AuthPage } from './pages/AuthPage';
 import { OnboardingAccountPage } from './pages/OnboardingAccountPage';
 import { TradeFormModal } from './components/trades/TradeFormModal';
@@ -30,15 +34,17 @@ import { ReplayModal } from './components/replay/ReplayModal';
 import { SEED_USER_SETTINGS } from './services/seedData';
 import { applyTheme, getInitialTheme, isDarkTheme } from './utils/theme';
 import { LanguageProvider, applyLanguage, getInitialLanguage, Language } from './i18n';
+import { TimezoneProvider } from './contexts/TimezoneContext';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<NavPage>('overview');
+  const [mainSection, setMainSection] = useState<MainSection>('journal');
+  const [journalSubPage, setJournalSubPage] = useState<JournalSubPage>('overview');
+  const currentPage: NavPage = mainSection === 'settings' ? 'settings' : journalSubPage;
   const [journals, setJournals] = useState<Journal[]>([]);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [settings, setSettings] = useState<UserSettings>(SEED_USER_SETTINGS);
   const [selectedJournalId, setSelectedJournalId] = useState<string>('all');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
@@ -144,10 +150,11 @@ export default function App() {
     setupRepositoryForUser(null);
     setJournals([]);
     setTrades([]);
-    setIsAdmin(false);
     setSelectedJournalId('all');
     setInspectingTrade(null);
     setReplayTrade(null);
+    setMainSection('journal');
+    setJournalSubPage('overview');
     setLoading(false);
   };
 
@@ -173,6 +180,17 @@ export default function App() {
       setSettings(updated);
     } catch {
       setSettings((prev) => ({ ...prev, language: newLang }));
+    }
+  };
+
+  // Timezone change handler
+  const handleUpdateTimeZone = async (newTz: string) => {
+    setSettings((prev) => ({ ...prev, timeZone: newTz }));
+    try {
+      const updated = await tradeRepository.updateUserSettings({ timeZone: newTz });
+      setSettings(updated);
+    } catch {
+      setSettings((prev) => ({ ...prev, timeZone: newTz }));
     }
   };
 
@@ -409,23 +427,12 @@ export default function App() {
   // 4. Authenticated with Trading Account(s): Full Dashboard View
   return (
     <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
-      <div className="flex h-screen w-full overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
-        {/* Sidebar Navigation */}
-        <Sidebar
-          currentPage={currentPage}
-          onNavigate={(p) => {
-            setCurrentPage(p);
-            setInspectingTrade(null);
-          }}
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-        />
-
-        {/* Main Content Area */}
-        <div className="flex flex-1 flex-col overflow-hidden min-w-0">
+      <TimezoneProvider initialTimezone={settings.timeZone} onUpdateTimezone={handleUpdateTimeZone}>
+        <div className="flex h-screen w-full flex-col overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
           {/* Top Header */}
           <Header
             currentPage={currentPage}
+            mainSection={mainSection}
             journals={journals}
             selectedJournalId={selectedJournalId}
             onSelectJournal={setSelectedJournalId}
@@ -433,7 +440,6 @@ export default function App() {
               setEditingTrade(null);
               setIsTradeModalOpen(true);
             }}
-            onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
             settings={settings}
             onToggleTheme={handleToggleTheme}
             currentUser={currentUser}
@@ -441,14 +447,27 @@ export default function App() {
             onOpenAuthModal={() => {}}
             onSignOut={handleSignOut}
             onNavigateToProfile={() => {
-              setCurrentPage('settings');
+              setMainSection('settings');
               setInspectingTrade(null);
             }}
           />
 
+          {/* Top Sub-Navigation Bar */}
+          <SubNavBar
+            activeSection={mainSection}
+            journalSubPage={journalSubPage}
+            onSelectJournalSubPage={(sub) => {
+              setMainSection('journal');
+              setJournalSubPage(sub);
+              setInspectingTrade(null);
+            }}
+            isInspectingTrade={!!inspectingTrade}
+            onBackFromTradeDetail={() => setInspectingTrade(null)}
+          />
+
           {/* Error Banner when database query fails */}
           {fetchError && (
-            <div className="mx-4 sm:mx-6 mt-4 p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex items-center justify-between text-xs text-rose-300">
+            <div className="mx-4 sm:mx-6 mt-3 p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex items-center justify-between text-xs text-rose-300">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
                 <span>{fetchError}</span>
@@ -464,7 +483,7 @@ export default function App() {
           )}
 
           {/* Dynamic Page Views */}
-          <main className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
+          <main className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 pb-24 sm:pb-22">
             {inspectingTrade ? (
               <TradeDetailPage
                 trade={inspectingTrade}
@@ -477,104 +496,123 @@ export default function App() {
                   setIsTradeModalOpen(true);
                 }}
               />
-            ) : currentPage === 'overview' ? (
-              <OverviewPage
-                trades={trades}
-                journals={journals}
-                selectedJournalId={selectedJournalId}
-                onSelectJournal={setSelectedJournalId}
-                onOpenTrade={handleOpenTradeDetail}
-                onOpenNewTrade={() => {
-                  setEditingTrade(null);
-                  setIsTradeModalOpen(true);
-                }}
-                onOpenNewJournal={() => setIsJournalModalOpen(true)}
-                onNavigateToTrades={() => setCurrentPage('trades')}
+            ) : mainSection === 'news' ? (
+              <NewsPage />
+            ) : mainSection === 'video' || mainSection === 'messages' || mainSection === 'education' ? (
+              <PlaceholderSectionPage
+                section={mainSection}
+                onBackToJournal={() => setMainSection('journal')}
               />
-            ) : currentPage === 'journals' ? (
-              <JournalsPage
-                journals={journals}
-                trades={trades}
-                onSelectJournal={(id) => {
-                  setSelectedJournalId(id);
-                  setCurrentPage('overview');
-                }}
-                onCreateJournal={handleCreateJournal}
-                onUpdateJournal={handleUpdateJournal}
-                onDeleteJournal={handleDeleteJournal}
-                onOpenTrade={handleOpenTradeDetail}
-                onOpenReplay={(t) => setReplayTrade(t)}
-              />
-            ) : currentPage === 'trades' ? (
-              <TradesPage
-                trades={trades}
-                journals={journals}
-                onOpenTrade={handleOpenTradeDetail}
-                onOpenNewTrade={() => {
-                  setEditingTrade(null);
-                  setIsTradeModalOpen(true);
-                }}
-                onEditTrade={(t) => {
-                  setEditingTrade(t);
-                  setIsTradeModalOpen(true);
-                }}
-                onDeleteTrade={handleDeleteTrade}
-                onOpenReplay={(t) => setReplayTrade(t)}
-                selectedJournalId={selectedJournalId}
-                onSelectJournal={setSelectedJournalId}
-              />
-            ) : currentPage === 'analytics' ? (
-              <AnalyticsPage
-                trades={trades}
-                journals={journals}
-                selectedJournalId={selectedJournalId}
-                onSelectJournal={setSelectedJournalId}
-              />
-            ) : currentPage === 'calendar' ? (
-              <CalendarPage
-                trades={trades}
-                journals={journals}
-                selectedJournalId={selectedJournalId}
-                onSelectJournal={setSelectedJournalId}
-                onOpenTrade={handleOpenTradeDetail}
-              />
-            ) : currentPage === 'connections' ? (
-              <ConnectionsPage
-                onOpenAuthModal={() => {}}
-              />
-            ) : (
-              <SettingsPage
-                settings={settings}
-                onUpdateSettings={async (updates) => {
-                  if (updates.theme) applyTheme(updates.theme);
-                  if (updates.language) applyLanguage(updates.language);
-                  const updated = await tradeRepository.updateUserSettings(updates);
-                  setSettings(updated);
-                }}
-                onExportJSON={handleExportJSON}
-                onExportCSV={handleExportCSV}
-                onResetSeedData={handleResetSeedData}
-                onClearAllData={handleClearAllData}
-                currentUser={currentUser}
-                isCloudConfigured={isCloudConfigured}
-                onImportLocalToCloud={handleImportLocalToCloud}
-                journals={journals}
-                selectedJournalId={selectedJournalId}
-                onSelectJournal={setSelectedJournalId}
-                onOpenNewJournal={() => {
-                  setEditingJournal(null);
-                  setIsJournalModalOpen(true);
-                }}
-                onEditJournal={(j) => {
-                  setEditingJournal(j);
-                  setIsJournalModalOpen(true);
-                }}
-                onDeleteJournal={handleDeleteJournal}
-                onSignOut={handleSignOut}
-              />
-            )}
-          </main>
-        </div>
+          ) : mainSection === 'settings' ? (
+            <SettingsPage
+              settings={settings}
+              onUpdateSettings={async (updates) => {
+                if (updates.theme) applyTheme(updates.theme);
+                if (updates.language) applyLanguage(updates.language);
+                const updated = await tradeRepository.updateUserSettings(updates);
+                setSettings(updated);
+              }}
+              onExportJSON={handleExportJSON}
+              onExportCSV={handleExportCSV}
+              onResetSeedData={handleResetSeedData}
+              onClearAllData={handleClearAllData}
+              currentUser={currentUser}
+              isCloudConfigured={isCloudConfigured}
+              onImportLocalToCloud={handleImportLocalToCloud}
+              journals={journals}
+              selectedJournalId={selectedJournalId}
+              onSelectJournal={setSelectedJournalId}
+              onOpenNewJournal={() => {
+                setEditingJournal(null);
+                setIsJournalModalOpen(true);
+              }}
+              onEditJournal={(j) => {
+                setEditingJournal(j);
+                setIsJournalModalOpen(true);
+              }}
+              onDeleteJournal={handleDeleteJournal}
+              onSignOut={handleSignOut}
+            />
+          ) : journalSubPage === 'overview' ? (
+            <OverviewPage
+              trades={trades}
+              journals={journals}
+              selectedJournalId={selectedJournalId}
+              onSelectJournal={setSelectedJournalId}
+              onOpenTrade={handleOpenTradeDetail}
+              onOpenNewTrade={() => {
+                setEditingTrade(null);
+                setIsTradeModalOpen(true);
+              }}
+              onOpenNewJournal={() => setIsJournalModalOpen(true)}
+              onNavigateToTrades={() => {
+                setMainSection('journal');
+                setJournalSubPage('trades');
+              }}
+            />
+          ) : journalSubPage === 'journals' ? (
+            <JournalsPage
+              journals={journals}
+              trades={trades}
+              onSelectJournal={(id) => {
+                setSelectedJournalId(id);
+                setMainSection('journal');
+                setJournalSubPage('overview');
+              }}
+              onCreateJournal={handleCreateJournal}
+              onUpdateJournal={handleUpdateJournal}
+              onDeleteJournal={handleDeleteJournal}
+              onOpenTrade={handleOpenTradeDetail}
+              onOpenReplay={(t) => setReplayTrade(t)}
+            />
+          ) : journalSubPage === 'trades' ? (
+            <TradesPage
+              trades={trades}
+              journals={journals}
+              onOpenTrade={handleOpenTradeDetail}
+              onOpenNewTrade={() => {
+                setEditingTrade(null);
+                setIsTradeModalOpen(true);
+              }}
+              onEditTrade={(t) => {
+                setEditingTrade(t);
+                setIsTradeModalOpen(true);
+              }}
+              onDeleteTrade={handleDeleteTrade}
+              onOpenReplay={(t) => setReplayTrade(t)}
+              selectedJournalId={selectedJournalId}
+              onSelectJournal={setSelectedJournalId}
+            />
+          ) : journalSubPage === 'analytics' ? (
+            <AnalyticsPage
+              trades={trades}
+              journals={journals}
+              selectedJournalId={selectedJournalId}
+              onSelectJournal={setSelectedJournalId}
+            />
+          ) : journalSubPage === 'calendar' ? (
+            <CalendarPage
+              trades={trades}
+              journals={journals}
+              selectedJournalId={selectedJournalId}
+              onSelectJournal={setSelectedJournalId}
+              onOpenTrade={handleOpenTradeDetail}
+            />
+          ) : (
+            <ConnectionsPage
+              onOpenAuthModal={() => {}}
+            />
+          )}
+        </main>
+
+        {/* Fixed Bottom Navigation */}
+        <BottomNav
+          activeSection={mainSection}
+          onSelectSection={(sec) => {
+            setMainSection(sec);
+            setInspectingTrade(null);
+          }}
+        />
 
         {/* Trade Modal (Create / Edit) */}
         <TradeFormModal
@@ -618,7 +656,8 @@ export default function App() {
           onClose={() => setReplayTrade(null)}
           theme={settings.theme}
         />
-      </div>
+        </div>
+      </TimezoneProvider>
     </LanguageProvider>
   );
 }

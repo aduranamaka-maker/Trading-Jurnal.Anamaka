@@ -16,6 +16,7 @@ import {
 import { calculateMetrics, formatCurrency, formatPercent } from '../calculations';
 import { CandleBar, Trade } from '../../types';
 import { runAuthVerificationTests } from './authVerification.test';
+import { runCalendarAndSessionsTests } from './calendarAndSessions.test';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -302,9 +303,12 @@ async function runAllTests() {
   // Run Auth Verification Tests
   const authResults = await runAuthVerificationTests();
 
-  const grandTotal = totalTests + authResults.total;
-  const grandPassed = passedTests + authResults.passed;
-  const grandFailed = failedTests + authResults.failed;
+  // Run Calendar & Sessions Tests
+  const calendarResults = runCalendarAndSessionsTests();
+
+  const grandTotal = totalTests + authResults.total + calendarResults.total;
+  const grandPassed = passedTests + authResults.passed + calendarResults.passed;
+  const grandFailed = failedTests + authResults.failed + calendarResults.failed;
 
   console.log('\n======================================================');
   console.log(`GRAND TOTAL SUMMARY: ${grandTotal} total | ${grandPassed} passed | ${grandFailed} failed`);
