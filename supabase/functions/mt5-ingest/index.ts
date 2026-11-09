@@ -116,7 +116,7 @@ serve(async (req) => {
 
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-  // Look up active token using verified column `revoked_at` (is_active does not exist in schema)
+  // Look up active token using verified column `revoked_at`
   const { data: tokenRecord, error: tokenErr } = await supabase
     .from("mt5_ingest_tokens")
     .select("id, user_id, connection_id, revoked_at, expires_at")
@@ -130,7 +130,7 @@ serve(async (req) => {
     );
   }
 
-  // Explicitly reject if non-null token expiration has passed
+  // Reject if token expiration has passed
   if (tokenRecord.expires_at) {
     const expiresAtMs = new Date(tokenRecord.expires_at).getTime();
     if (!isNaN(expiresAtMs) && expiresAtMs <= Date.now()) {
@@ -147,10 +147,10 @@ serve(async (req) => {
   const userId = tokenRecord.user_id;
   const connectionId = tokenRecord.connection_id;
 
-  // Verify connection belongs to user
+  // Verify connection belongs to user and fetch existing link
   const { data: connectionRecord, error: connErr } = await supabase
     .from("mt5_connections")
-    .select("id, user_id")
+    .select("id, user_id, account_id, account_label")
     .eq("id", connectionId)
     .eq("user_id", userId)
     .single();
@@ -208,7 +208,6 @@ serve(async (req) => {
         strategies = profile.strategies.map((s: any) => String(s).trim()).filter(Boolean);
       }
 
-      // If user profile has no custom strategies configured, fall back to default catalog
       if (strategies.length === 0) {
         strategies = [
           "ICT Fair Value Gap (FVG)",
@@ -251,7 +250,6 @@ serve(async (req) => {
     const isSkipped = Boolean(payload.skipped);
 
     try {
-      // Find trade by user_id and mt5_ticket
       const { data: matchedTrade, error: findErr } = await supabase
         .from("trades")
         .select("id, setup, notes, emotion, rating, review_complete")
@@ -290,8 +288,7 @@ serve(async (req) => {
           updatePayload.setup = String(strategyVal).trim();
         }
 
-        // Support both entry_rationale and notes fields from EA v4.10
-        let notesVal = '';
+        let notesVal = "";
         if (payload.entry_rationale && payload.notes) {
           const rat = String(payload.entry_rationale).trim();
           const nts = String(payload.notes).trim();
@@ -364,9 +361,6 @@ serve(async (req) => {
       );
     }
 
-    // Validate OHLC mathematical consistency for every candle
-    // Note: mt5_candle_bars columns: user_id, symbol, timeframe, bar_time, open, high, low, close, volume
-    // Unique constraint: (user_id, symbol, timeframe, bar_time)
     const validRows = [];
     let minTime = Infinity;
     let maxTime = -Infinity;
@@ -395,7 +389,6 @@ serve(async (req) => {
     }
 
     if (validRows.length > 0) {
-      // Upsert candle bars into database
       const { error: upsertErr } = await supabase
         .from("mt5_candle_bars")
         .upsert(validRows, { onConflict: "user_id, symbol, timeframe, bar_time" });
@@ -407,7 +400,6 @@ serve(async (req) => {
         );
       }
 
-      // Update mt5_candle_datasets metadata (columns: user_id, symbol, timeframe, position_ticket, start_time, end_time, bar_count)
       if (minTime !== Infinity && maxTime !== -Infinity) {
         const { data: existingDs } = await supabase
           .from("mt5_candle_datasets")
@@ -465,7 +457,6 @@ serve(async (req) => {
       );
     }
 
-    // Decode base64 image data
     let imageBytes: Uint8Array;
     try {
       const binaryString = atob(payload.image_base64);
@@ -480,7 +471,6 @@ serve(async (req) => {
       );
     }
 
-    // Find corresponding trade by mt5_ticket
     const positionTicket = String(payload.position_ticket);
     const { data: matchedTrades } = await supabase
       .from("trades")
@@ -493,7 +483,6 @@ serve(async (req) => {
     const cleanFilename = (payload.filename || `screenshot_${Date.now()}.png`).replace(/[^a-zA-Z0-9._-]/g, "_");
     const storagePath = `${userId}/${tradeId || "unmatched"}/${Date.now()}_${cleanFilename}`;
 
-    // Upload to private Supabase Storage
     const { error: storageErr } = await supabase.storage
       .from("trade-screenshots")
       .upload(storagePath, imageBytes, {
@@ -508,7 +497,6 @@ serve(async (req) => {
       );
     }
 
-    // Record screenshot metadata in database if trade is matched
     if (tradeId) {
       await supabase.from("trade_screenshots").insert({
         user_id: userId,
@@ -540,7 +528,6 @@ serve(async (req) => {
     );
   }
 
-  // Limit maximum batch size
   if (payload.events.length > 100) {
     return new Response(
       JSON.stringify({ error: "Batch size exceeds maximum limit of 100 events per request." }),
@@ -548,53 +535,106 @@ serve(async (req) => {
     );
   }
 
-  // Find or create default trading account for this user to associate incoming MT5 trades
-  let accountId: string;
-  const { data: accounts } = await supabase
-    .from("trading_accounts")
-    .select("id")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: true })
-    .limit(1);
+  // 3. ADVANCED ACCOUNT RESOLUTION LOGIC (Strict 5-step hierarchy):
+  // 1. First: mt5_connections.account_id
+  // 2. Second: Exact account name match
+  // 3. Third: Partial account name match
+  // 4. Fourth: Matching MT5 account number with name or notes
+  // 5. Fifth: Create dedicated new account (never default to oldest/arbitrary account)
+  let accountId = "";
+  const accountLabel = (payload.account_label || "").trim();
+  const accountNumberStr = payload.account_number ? String(payload.account_number).trim() : "";
 
-  if (accounts && accounts.length > 0) {
-    accountId = accounts[0].id;
-  } else {
-    // Create an auto-provisioned trading account if none exist
-    const { data: newAccount } = await supabase
+  // Step 1: Check mt5_connections.account_id
+  if (connectionRecord.account_id) {
+    const { data: linkedAcc } = await supabase
       .from("trading_accounts")
-      .insert({
-        user_id: userId,
-        name: payload.account_label || `MT5 Account #${payload.account_number || "Default"}`,
-        account_type: "live",
-        broker: payload.broker_server || "MT5",
-        initial_balance_usd: 10000.0,
-        notes: "Auto-provisioned by MT5 EA",
-      })
       .select("id")
-      .single();
+      .eq("id", connectionRecord.account_id)
+      .eq("user_id", userId)
+      .maybeSingle();
 
-    accountId = newAccount?.id || "";
+    if (linkedAcc?.id) {
+      accountId = linkedAcc.id;
+    }
   }
 
-  // Process Events with Idempotency & Reconciliation
+  if (!accountId) {
+    const { data: userAccounts } = await supabase
+      .from("trading_accounts")
+      .select("id, name, notes")
+      .eq("user_id", userId);
+
+    const accountsList = userAccounts || [];
+
+    // Step 2: Exact account name match
+    if (accountLabel) {
+      const exact = accountsList.find(
+        (a) => a.name.trim().toLowerCase() === accountLabel.toLowerCase()
+      );
+      if (exact) accountId = exact.id;
+    }
+
+    // Step 3: Partial account name match
+    if (!accountId && accountLabel) {
+      const partial = accountsList.find((a) => {
+        const aName = a.name.trim().toLowerCase();
+        const lName = accountLabel.toLowerCase();
+        return aName.includes(lName) || lName.includes(aName);
+      });
+      if (partial) accountId = partial.id;
+    }
+
+    // Step 4: Matching MT5 account number with account name or notes
+    if (!accountId && accountNumberStr) {
+      const byNumber = accountsList.find((a) => {
+        const nameMatch = a.name && a.name.includes(accountNumberStr);
+        const notesMatch = a.notes && a.notes.includes(accountNumberStr);
+        return nameMatch || notesMatch;
+      });
+      if (byNumber) accountId = byNumber.id;
+    }
+
+    // Step 5: Provision dedicated new account
+    if (!accountId) {
+      const newName = accountLabel || (accountNumberStr ? `MT5 #${accountNumberStr}` : "MT5 Dedicated Account");
+      const { data: newAccount, error: createAccErr } = await supabase
+        .from("trading_accounts")
+        .insert({
+          user_id: userId,
+          name: newName,
+          account_type: "live",
+          broker: payload.broker_server || "MT5 Broker",
+          initial_balance_usd: 10000.0,
+          notes: `Auto-provisioned MT5 Account #${accountNumberStr || "N/A"} (${payload.broker_server || "MT5"})`,
+        })
+        .select("id")
+        .single();
+
+      if (createAccErr || !newAccount) {
+        return new Response(
+          JSON.stringify({ error: `Failed to provision dedicated trading account: ${createAccErr?.message}` }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      accountId = newAccount.id;
+
+      // Link newly created account to connection
+      await supabase
+        .from("mt5_connections")
+        .update({ account_id: accountId })
+        .eq("id", connectionId)
+        .eq("user_id", userId);
+    }
+  }
+
+  // 4. Process Events with Idempotency, Real Lifecycle, and Durable Delivery Queue
   const processedEventKeys: string[] = [];
   const duplicateSkippedKeys: string[] = [];
 
   for (const ev of payload.events) {
     if (!ev.idempotency_key) continue;
-
-    // Check if event was already recorded (idempotency check)
-    const { data: existingEvent } = await supabase
-      .from("trade_events")
-      .select("id")
-      .eq("idempotency_key", ev.idempotency_key)
-      .maybeSingle();
-
-    if (existingEvent) {
-      duplicateSkippedKeys.push(ev.idempotency_key);
-      continue;
-    }
 
     const eventDate = typeof ev.timestamp === "number"
       ? new Date(ev.timestamp * 1000).toISOString()
@@ -602,116 +642,223 @@ serve(async (req) => {
 
     const positionTicket = String(ev.position_ticket);
 
-    // Reconcile: Match trade precisely by user_id, account_id, and mt5_ticket
-    const { data: matchedTrade } = await supabase
-      .from("trades")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("account_id", accountId)
-      .eq("mt5_ticket", positionTicket)
+    // Check if event was already recorded in trade_events (idempotency check)
+    const { data: existingEvent } = await supabase
+      .from("trade_events")
+      .select("id, trade_id")
+      .eq("idempotency_key", ev.idempotency_key)
       .maybeSingle();
 
-    let tradeId: string = matchedTrade ? matchedTrade.id : "";
+    let tradeId: string = existingEvent?.trade_id || "";
 
-    if (matchedTrade) {
-      if (ev.event_type === "POSITION_CLOSED") {
-        await supabase
-          .from("trades")
-          .update({
-            status: "closed",
-            closed_at: eventDate,
-            exit_price: ev.price,
-            gross_pnl_usd: (Number(matchedTrade.gross_pnl_usd) || 0) + (Number(ev.profit) || 0),
-            fees_usd: (Number(matchedTrade.fees_usd) || 0) + (Number(ev.commission) || 0),
-            swap_usd: (Number(matchedTrade.swap_usd) || 0) + (Number(ev.swap) || 0),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", tradeId);
-      } else if (ev.event_type === "PARTIAL_CLOSE") {
-        const remainingQuantity = Math.max(0.01, (Number(matchedTrade.quantity) || 1.0) - (Number(ev.volume) || 0));
-        await supabase
-          .from("trades")
-          .update({
-            quantity: remainingQuantity,
-            gross_pnl_usd: (Number(matchedTrade.gross_pnl_usd) || 0) + (Number(ev.profit) || 0),
-            fees_usd: (Number(matchedTrade.fees_usd) || 0) + (Number(ev.commission) || 0),
-            swap_usd: (Number(matchedTrade.swap_usd) || 0) + (Number(ev.swap) || 0),
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", tradeId);
-      } else if (ev.event_type === "SL_MODIFIED") {
-        await supabase
-          .from("trades")
-          .update({
-            stop_loss: ev.stop_loss || null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", tradeId);
-      } else if (ev.event_type === "TP_MODIFIED") {
-        await supabase
-          .from("trades")
-          .update({
-            take_profit: ev.take_profit || null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", tradeId);
-      }
-    } else {
-      // New trade opening or standalone position
-      const dbDirection = (ev.direction || "long").toLowerCase() === "short" ? "short" : "long";
-      const dbStatus = ev.event_type === "POSITION_CLOSED" ? "closed" : "open";
-
-      // CRITICAL: Exclude net_pnl_usd (calculated generated column in PostgreSQL)
-      const { data: newTrade, error: insertTradeErr } = await supabase
+    if (!existingEvent) {
+      // Reconcile: Match trade precisely by user_id, account_id, and mt5_ticket
+      const { data: matchedTrade, error: matchErr } = await supabase
         .from("trades")
-        .insert({
-          user_id: userId,
-          account_id: accountId,
-          instrument: (ev.symbol || "EURUSD").toUpperCase().trim(),
-          direction: dbDirection,
-          status: dbStatus,
-          opened_at: eventDate,
-          closed_at: dbStatus === "closed" ? eventDate : null,
-          entry_price: ev.price,
-          exit_price: dbStatus === "closed" ? ev.price : null,
-          quantity: ev.volume || 1.0,
-          stop_loss: ev.stop_loss || null,
-          take_profit: ev.take_profit || null,
-          gross_pnl_usd: ev.profit !== undefined ? Number(ev.profit) : 0,
-          fees_usd: ev.commission !== undefined ? Number(ev.commission) : 0,
-          swap_usd: ev.swap !== undefined ? Number(ev.swap) : 0,
-          setup: "MT5 EA Sync",
-          notes: `MT5 Deal #${ev.deal_ticket || ""} Order #${ev.order_ticket || ""}`,
-          mt5_ticket: positionTicket,
-          source: "MT5",
-        })
-        .select("id")
-        .single();
+        .select("*")
+        .eq("user_id", userId)
+        .eq("account_id", accountId)
+        .eq("mt5_ticket", positionTicket)
+        .maybeSingle();
 
-      if (!insertTradeErr && newTrade) {
-        tradeId = newTrade.id;
+      if (matchErr) {
+        return new Response(
+          JSON.stringify({ error: `Database error querying trade: ${matchErr.message}` }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
-    }
 
-    // Insert trade event record
-    if (tradeId) {
-      await supabase.from("trade_events").insert({
-        user_id: userId,
-        trade_id: tradeId,
-        event_type: ev.event_type,
-        timestamp: eventDate,
-        price: ev.price,
-        volume: ev.volume,
-        sl: ev.stop_loss || null,
-        tp: ev.take_profit || null,
-        realized_pnl: ev.profit !== undefined ? ev.profit : null,
-        note: `Deal #${ev.deal_ticket || ""} Order #${ev.order_ticket || ""}`,
-        mt5_deal_ticket: ev.deal_ticket ? String(ev.deal_ticket) : null,
-        mt5_order_ticket: ev.order_ticket ? String(ev.order_ticket) : null,
-        idempotency_key: ev.idempotency_key,
-      });
+      tradeId = matchedTrade ? matchedTrade.id : "";
+
+      if (matchedTrade) {
+        if (ev.event_type === "POSITION_CLOSED") {
+          const { error: updateTradeErr } = await supabase
+            .from("trades")
+            .update({
+              status: "closed",
+              closed_at: eventDate,
+              exit_price: ev.price,
+              gross_pnl_usd: (Number(matchedTrade.gross_pnl_usd) || 0) + (Number(ev.profit) || 0),
+              fees_usd: (Number(matchedTrade.fees_usd) || 0) + (Number(ev.commission) || 0),
+              swap_usd: (Number(matchedTrade.swap_usd) || 0) + (Number(ev.swap) || 0),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", tradeId);
+
+          if (updateTradeErr) {
+            return new Response(
+              JSON.stringify({ error: `Failed to update closed trade: ${updateTradeErr.message}` }),
+              { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        } else if (ev.event_type === "PARTIAL_CLOSE") {
+          const remainingQuantity = Math.max(0.01, (Number(matchedTrade.quantity) || 1.0) - (Number(ev.volume) || 0));
+          const { error: updateTradeErr } = await supabase
+            .from("trades")
+            .update({
+              quantity: remainingQuantity,
+              gross_pnl_usd: (Number(matchedTrade.gross_pnl_usd) || 0) + (Number(ev.profit) || 0),
+              fees_usd: (Number(matchedTrade.fees_usd) || 0) + (Number(ev.commission) || 0),
+              swap_usd: (Number(matchedTrade.swap_usd) || 0) + (Number(ev.swap) || 0),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", tradeId);
+
+          if (updateTradeErr) {
+            return new Response(
+              JSON.stringify({ error: `Failed to update partial close: ${updateTradeErr.message}` }),
+              { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        } else if (ev.event_type === "SL_MODIFIED") {
+          const { error: updateTradeErr } = await supabase
+            .from("trades")
+            .update({
+              stop_loss: ev.stop_loss || null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", tradeId);
+
+          if (updateTradeErr) {
+            return new Response(
+              JSON.stringify({ error: `Failed to update trade SL: ${updateTradeErr.message}` }),
+              { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        } else if (ev.event_type === "TP_MODIFIED") {
+          const { error: updateTradeErr } = await supabase
+            .from("trades")
+            .update({
+              take_profit: ev.take_profit || null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", tradeId);
+
+          if (updateTradeErr) {
+            return new Response(
+              JSON.stringify({ error: `Failed to update trade TP: ${updateTradeErr.message}` }),
+              { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+        }
+      } else {
+        // Lifecycle rule: Do NOT create a fake trade for pending order placement (ORDER_OPEN)
+        if (ev.event_type === "ORDER_OPEN") {
+          // Pending order only - no fake trade created
+        } else {
+          // POSITION_FILLED or standalone closed position
+          const dbDirection = (ev.direction || "long").toLowerCase() === "short" ? "short" : "long";
+          const dbStatus = ev.event_type === "POSITION_CLOSED" ? "closed" : "open";
+
+          const { data: newTrade, error: insertTradeErr } = await supabase
+            .from("trades")
+            .insert({
+              user_id: userId,
+              account_id: accountId,
+              instrument: (ev.symbol || "EURUSD").toUpperCase().trim(),
+              direction: dbDirection,
+              status: dbStatus,
+              opened_at: eventDate,
+              closed_at: dbStatus === "closed" ? eventDate : null,
+              entry_price: ev.price,
+              exit_price: dbStatus === "closed" ? ev.price : null,
+              quantity: ev.volume || 1.0,
+              stop_loss: ev.stop_loss || null,
+              take_profit: ev.take_profit || null,
+              gross_pnl_usd: ev.profit !== undefined ? Number(ev.profit) : 0,
+              fees_usd: ev.commission !== undefined ? Number(ev.commission) : 0,
+              swap_usd: ev.swap !== undefined ? Number(ev.swap) : 0,
+              setup: "MT5 EA Sync",
+              notes: `MT5 Deal #${ev.deal_ticket || ""} Order #${ev.order_ticket || ""}`,
+              mt5_ticket: positionTicket,
+              source: "MT5",
+            })
+            .select("id")
+            .single();
+
+          if (insertTradeErr || !newTrade) {
+            return new Response(
+              JSON.stringify({ error: `Failed to insert trade: ${insertTradeErr?.message}` }),
+              { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+          }
+
+          tradeId = newTrade.id;
+        }
+      }
+
+      // Record trade event in permanent history if tradeId is known
+      if (tradeId) {
+        const { error: insertEventErr } = await supabase.from("trade_events").insert({
+          user_id: userId,
+          trade_id: tradeId,
+          event_type: ev.event_type,
+          timestamp: eventDate,
+          price: ev.price,
+          volume: ev.volume,
+          sl: ev.stop_loss || null,
+          tp: ev.take_profit || null,
+          realized_pnl: ev.profit !== undefined ? ev.profit : null,
+          note: `Deal #${ev.deal_ticket || ""} Order #${ev.order_ticket || ""}`,
+          mt5_deal_ticket: ev.deal_ticket ? String(ev.deal_ticket) : null,
+          mt5_order_ticket: ev.order_ticket ? String(ev.order_ticket) : null,
+          idempotency_key: ev.idempotency_key,
+        });
+
+        if (insertEventErr) {
+          return new Response(
+            JSON.stringify({ error: `Failed to record trade event: ${insertEventErr.message}` }),
+            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          );
+        }
+      }
 
       processedEventKeys.push(ev.idempotency_key);
+    } else {
+      duplicateSkippedKeys.push(ev.idempotency_key);
+    }
+
+    // 5. Enqueue into mt5_delivery_queue (Durable delivery queue for frontend confirmation)
+    // Ensures if event was skipped in trades due to duplicate retry, but missing in queue, it is re-queued.
+    const queuePayload = {
+      event_type: ev.event_type,
+      position_ticket: ev.position_ticket,
+      order_ticket: ev.order_ticket,
+      deal_ticket: ev.deal_ticket,
+      symbol: (ev.symbol || "").toUpperCase().trim(),
+      direction: ev.direction,
+      volume: ev.volume,
+      price: ev.price,
+      stop_loss: ev.stop_loss || null,
+      take_profit: ev.take_profit || null,
+      profit: ev.profit !== undefined ? Number(ev.profit) : 0,
+      commission: ev.commission !== undefined ? Number(ev.commission) : 0,
+      swap: ev.swap !== undefined ? Number(ev.swap) : 0,
+      timestamp: eventDate,
+      account_id: accountId,
+      trade_id: tradeId || null,
+    };
+
+    const { error: queueErr } = await supabase
+      .from("mt5_delivery_queue")
+      .upsert(
+        {
+          user_id: userId,
+          connection_id: connectionId,
+          idempotency_key: ev.idempotency_key,
+          payload: queuePayload,
+          status: "pending",
+          received_at: new Date().toISOString(),
+          delivery_attempts: 0,
+        },
+        { onConflict: "connection_id, idempotency_key" }
+      );
+
+    if (queueErr) {
+      return new Response(
+        JSON.stringify({ error: `Failed to enqueue delivery message: ${queueErr.message}` }),
+        { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
     }
   }
 
@@ -729,6 +876,7 @@ serve(async (req) => {
       success: true,
       action: "event_batch",
       connection_id: connectionId,
+      account_id: accountId,
       processed_events: processedEventKeys,
       duplicate_skipped: duplicateSkippedKeys,
       timestamp: new Date().toISOString(),

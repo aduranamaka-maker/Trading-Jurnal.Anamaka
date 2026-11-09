@@ -35,7 +35,8 @@ import { SEED_USER_SETTINGS } from './services/seedData';
 import { applyTheme, getInitialTheme, isDarkTheme } from './utils/theme';
 import { LanguageProvider, applyLanguage, getInitialLanguage, Language } from './i18n';
 import { TimezoneProvider } from './contexts/TimezoneContext';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { mt5DeliveryService } from './services/mt5DeliveryService';
 
 export default function App() {
   const [mainSection, setMainSection] = useState<MainSection>('journal');
@@ -51,6 +52,7 @@ export default function App() {
   // Authentication & Cloud Sync state
   const isCloudConfigured = isSupabaseConfigured();
   const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [mt5SyncToast, setMt5SyncToast] = useState<string | null>(null);
 
   // Modals and detail states
   const [inspectingTrade, setInspectingTrade] = useState<Trade | null>(null);
@@ -103,8 +105,18 @@ export default function App() {
     }
   }, []);
 
-  // Initialize auth listener
+  // Initialize auth listener and MT5 delivery service
   useEffect(() => {
+    const startDeliverySync = () => {
+      mt5DeliveryService.start(async (msg) => {
+        await loadData();
+        const symbol = msg.payload?.symbol || '';
+        const evType = msg.payload?.event_type || 'TRADE';
+        setMt5SyncToast(`رویداد MT5 دریافت شد: ${symbol} (${evType})`);
+        setTimeout(() => setMt5SyncToast(null), 4500);
+      });
+    };
+
     if (supabase) {
       supabase.auth.getSession().then(({ data: { session } }) => {
         const user = session?.user ?? null;
@@ -112,7 +124,9 @@ export default function App() {
         setupRepositoryForUser(user);
         if (user) {
           loadData();
+          startDeliverySync();
         } else {
+          mt5DeliveryService.stop();
           setLoading(false);
         }
       });
@@ -124,7 +138,9 @@ export default function App() {
           setupRepositoryForUser(user);
           if (user) {
             loadData();
+            startDeliverySync();
           } else {
+            mt5DeliveryService.stop();
             setJournals([]);
             setTrades([]);
             setLoading(false);
@@ -134,6 +150,7 @@ export default function App() {
 
       return () => {
         subscription.unsubscribe();
+        mt5DeliveryService.stop();
       };
     } else {
       setupRepositoryForUser(null);
@@ -656,6 +673,13 @@ export default function App() {
           onClose={() => setReplayTrade(null)}
           theme={settings.theme}
         />
+        {/* MT5 Sync Real-time Notification Toast */}
+        {mt5SyncToast && (
+          <div className="fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span className="text-sm font-medium">{mt5SyncToast}</span>
+          </div>
+        )}
         </div>
       </TimezoneProvider>
     </LanguageProvider>

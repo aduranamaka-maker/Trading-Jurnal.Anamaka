@@ -17,6 +17,7 @@ import { calculateMetrics, formatCurrency, formatPercent } from '../calculations
 import { CandleBar, Trade } from '../../types';
 import { runAuthVerificationTests } from './authVerification.test';
 import { runCalendarAndSessionsTests } from './calendarAndSessions.test';
+import { runMt5DeliveryIntegrationTests } from './mt5DeliveryIntegration.test';
 
 let totalTests = 0;
 let passedTests = 0;
@@ -306,9 +307,12 @@ async function runAllTests() {
   // Run Calendar & Sessions Tests
   const calendarResults = runCalendarAndSessionsTests();
 
-  const grandTotal = totalTests + authResults.total + calendarResults.total;
-  const grandPassed = passedTests + authResults.passed + calendarResults.passed;
-  const grandFailed = failedTests + authResults.failed + calendarResults.failed;
+  // Run MT5 Delivery Integration Tests (against real Supabase backend)
+  const deliveryResults = await runMt5DeliveryIntegrationTests();
+
+  const grandTotal = totalTests + authResults.total + calendarResults.total + deliveryResults.total;
+  const grandPassed = passedTests + authResults.passed + calendarResults.passed + deliveryResults.passed;
+  const grandFailed = failedTests + authResults.failed + calendarResults.failed + deliveryResults.failed;
 
   console.log('\n======================================================');
   console.log(`GRAND TOTAL SUMMARY: ${grandTotal} total | ${grandPassed} passed | ${grandFailed} failed`);
