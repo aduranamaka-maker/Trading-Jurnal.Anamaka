@@ -1,10 +1,17 @@
 /**
  * Economic Calendar Service
- * Consumes normalized calendar data from backend proxy /api/calendar,
- * with resilient fallback to cached storage and public endpoint.
+ *
+ * Implements resilient multi-tier data loading:
+ * 1. Primary Source: Supabase `public.economic_events` table (filtered from start of today UTC onwards).
+ * 2. Realtime Sync: Supabase Realtime channel listening to updates (actual values, status, time changes).
+ * 3. Graceful Fallback: Backend proxy /api/calendar, then public showmytrades feed.
+ * 4. Value Protection: Empty values never overwrite existing valid actual/forecast values.
+ * 5. Event Title Normalization: Integrates standard financial acronyms (NFP, CPI, etc.).
  */
 
+import { supabase } from '../lib/supabase';
 import { EconomicCalendarEvent, EventImpact, EventStatus } from '../types/calendar';
+import { resolveEventTitle } from '../utils/economicEventAbbreviations';
 
 const BACKEND_PROXY_URL = '/api/calendar';
 const PUBLIC_FALLBACK_URL =
@@ -19,7 +26,19 @@ let memoryCache: {
 
 const CACHE_LIFETIME_MS = 3 * 60 * 1000; // 3 minutes
 
-export function normalizeEvent(raw: any): EconomicCalendarEvent {
+/**
+ * Returns UTC start-of-today timestamp (00:00:00.000Z)
+ */
+export function getStartOfTodayUtc(): Date {
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+}
+
+/**
+ * Normalizes raw event row from Supabase or external feed into EconomicCalendarEvent
+ */
+export function normalizeEvent(raw: any, existingEvent?: EconomicCalendarEvent): EconomicCalendarEvent {
   const impactRaw = (raw.impact || '').toLowerCase();
   let impact: EventImpact = 'low';
   if (impactRaw.includes('high')) impact = 'high';
@@ -32,23 +51,49 @@ export function normalizeEvent(raw: any): EconomicCalendarEvent {
   else if (statusRaw.includes('move')) status = 'moved';
   else if (statusRaw.includes('tent')) status = 'tentative';
 
+  const rawTitle = String(raw.title || 'Economic Event').trim();
+  const currency = String(raw.currency || 'USD').toUpperCase();
+  const { abbreviation, fullTitle, periodSuffix } = resolveEventTitle(rawTitle, currency);
+
+  // Time handling: accept ISO string or event_timestamp or ts
+  const rawIso = raw.event_timestamp || raw.time;
+  const time = typeof rawIso === 'string' ? rawIso : new Date((raw.ts || 0) * 1000).toISOString();
+  const ts = typeof raw.ts === 'number' ? raw.ts : Math.floor(new Date(time).getTime() / 1000);
+
+  // Critical Value Protection: empty string or null must NEVER overwrite an existing valid actual value
+  const incomingActual = raw.actual !== undefined && raw.actual !== null ? String(raw.actual).trim() : '';
+  const finalActual = incomingActual !== '' ? incomingActual : existingEvent?.actual || '';
+
+  const incomingForecast = raw.forecast !== undefined && raw.forecast !== null ? String(raw.forecast).trim() : '';
+  const finalForecast = incomingForecast !== '' ? incomingForecast : existingEvent?.forecast || '';
+
+  const incomingPrevious = raw.previous !== undefined && raw.previous !== null ? String(raw.previous).trim() : '';
+  const finalPrevious = incomingPrevious !== '' ? incomingPrevious : existingEvent?.previous || '';
+
+  const period = raw.period ? String(raw.period) : periodSuffix;
+
   return {
-    id: String(raw.id || `${raw.currency}-${raw.title}-${raw.time || raw.ts}`),
-    ts: typeof raw.ts === 'number' ? raw.ts : Math.floor(new Date(raw.time || Date.now()).getTime() / 1000),
-    time: typeof raw.time === 'string' ? raw.time : new Date((raw.ts || 0) * 1000).toISOString(),
-    currency: String(raw.currency || 'USD').toUpperCase(),
+    id: String(raw.id || `${currency}-${rawTitle}-${time}`),
+    ts,
+    time,
+    currency,
     impact,
-    title: String(raw.title || 'Economic Event').trim(),
-    forecast: raw.forecast !== undefined && raw.forecast !== null ? String(raw.forecast) : '',
-    previous: raw.previous !== undefined && raw.previous !== null ? String(raw.previous) : '',
-    actual: raw.actual !== undefined && raw.actual !== null ? String(raw.actual) : '',
+    title: fullTitle,
+    abbreviation,
+    fullTitle,
+    forecast: finalForecast,
+    previous: finalPrevious,
+    actual: finalActual,
     status,
     moved_from: raw.moved_from ? String(raw.moved_from) : undefined,
-    period: raw.period ? String(raw.period) : undefined,
+    period,
     confidence: raw.confidence ? String(raw.confidence) : undefined,
   };
 }
 
+/**
+ * Fetch calendar data with Supabase primary source and resilient fallbacks
+ */
 export async function fetchEconomicCalendar(forceRefresh = false): Promise<EconomicCalendarEvent[]> {
   const now = Date.now();
 
@@ -57,7 +102,7 @@ export async function fetchEconomicCalendar(forceRefresh = false): Promise<Econo
     return memoryCache.events;
   }
 
-  // Check sessionStorage cache if memory cache is cold
+  // Check sessionStorage cache
   if (!forceRefresh && !memoryCache && typeof window !== 'undefined' && window.sessionStorage) {
     try {
       const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
@@ -71,22 +116,51 @@ export async function fetchEconomicCalendar(forceRefresh = false): Promise<Econo
     } catch {}
   }
 
-  // 1. Try our own backend proxy endpoint first (/api/calendar)
+  const startOfTodayUtcIso = getStartOfTodayUtc().toISOString();
+
+  // 1. PRIMARY SOURCE: Query Supabase public.economic_events
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('economic_events')
+        .select('*')
+        .gte('event_timestamp', startOfTodayUtcIso)
+        .order('event_timestamp', { ascending: true });
+
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const normalized = data.map((row) => normalizeEvent(row));
+        memoryCache = { timestamp: now, events: normalized };
+
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          try {
+            sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(memoryCache));
+          } catch {}
+        }
+        return normalized;
+      }
+    } catch (supabaseErr) {
+      console.warn('Supabase economic_events query failed, proceeding to proxy fallback:', supabaseErr);
+    }
+  }
+
+  // 2. BACKEND PROXY FALLBACK: /api/calendar
   try {
     const url = forceRefresh ? `${BACKEND_PROXY_URL}?refresh=true` : BACKEND_PROXY_URL;
     const res = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-      },
+      headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(8000),
     });
 
     if (res.ok) {
       const json = await res.json();
       const rawList = Array.isArray(json) ? json : json.events || json.data || [];
-      const normalized = rawList.map(normalizeEvent);
+      const startOfTodaySec = Math.floor(getStartOfTodayUtc().getTime() / 1000);
 
-      // Sort chronologically by timestamp
+      // Filter out events before today UTC
+      const normalized = rawList
+        .map((r: any) => normalizeEvent(r))
+        .filter((ev: EconomicCalendarEvent) => ev.ts >= startOfTodaySec);
+
       normalized.sort((a: EconomicCalendarEvent, b: EconomicCalendarEvent) => a.ts - b.ts);
 
       memoryCache = { timestamp: now, events: normalized };
@@ -98,10 +172,10 @@ export async function fetchEconomicCalendar(forceRefresh = false): Promise<Econo
       return normalized;
     }
   } catch (backendErr) {
-    console.warn('Backend proxy /api/calendar unavailable, trying fallback:', backendErr);
+    console.warn('Backend proxy /api/calendar unavailable, trying public fallback:', backendErr);
   }
 
-  // 2. Resilient fallback: direct fetch from public endpoint if backend proxy was unavailable
+  // 3. PUBLIC FEED FALLBACK
   try {
     const res = await fetch(PUBLIC_FALLBACK_URL, {
       headers: { Accept: 'application/json' },
@@ -110,7 +184,12 @@ export async function fetchEconomicCalendar(forceRefresh = false): Promise<Econo
     if (res.ok) {
       const json = await res.json();
       const rawList = Array.isArray(json) ? json : json.events || json.data || [];
-      const normalized = rawList.map(normalizeEvent);
+      const startOfTodaySec = Math.floor(getStartOfTodayUtc().getTime() / 1000);
+
+      const normalized = rawList
+        .map((r: any) => normalizeEvent(r))
+        .filter((ev: EconomicCalendarEvent) => ev.ts >= startOfTodaySec);
+
       normalized.sort((a: EconomicCalendarEvent, b: EconomicCalendarEvent) => a.ts - b.ts);
 
       memoryCache = { timestamp: now, events: normalized };
@@ -125,36 +204,106 @@ export async function fetchEconomicCalendar(forceRefresh = false): Promise<Econo
     console.error('Failed to fetch from public calendar fallback:', publicErr);
   }
 
-  // 3. If network failed completely, return stale cached events if present
+  // 4. Stale cache fallback if available
   if (memoryCache?.events && memoryCache.events.length > 0) {
     return memoryCache.events;
-  }
-
-  if (typeof window !== 'undefined' && window.sessionStorage) {
-    try {
-      const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.events) && parsed.events.length > 0) {
-          return parsed.events;
-        }
-      }
-    } catch {}
   }
 
   throw new Error('Unable to retrieve economic calendar data. Check network connection.');
 }
 
 /**
- * Subscribes to calendar updates at a specified interval (default 3 minutes).
- * Only fires callback when tab is active and visible.
+ * Realtime Subscription to Supabase economic_events table
+ * Broadcasts row-level changes (e.g. newly released Actual value) immediately to listeners.
+ */
+export function subscribeToEconomicCalendarRealtime(
+  onEventUpdated: (updatedEvent: EconomicCalendarEvent) => void,
+  onFullReloadNeeded?: () => void
+): () => void {
+  if (!supabase) {
+    return () => {};
+  }
+
+  const channelName = `economic_events_live_${Date.now()}`;
+  let pollingFallbackTimer: ReturnType<typeof setInterval> | null = null;
+
+  const startLightPolling = () => {
+    if (pollingFallbackTimer) return;
+    pollingFallbackTimer = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      try {
+        if (onFullReloadNeeded) onFullReloadNeeded();
+      } catch {}
+    }, 60000); // 1-minute fallback polling
+  };
+
+  const stopLightPolling = () => {
+    if (pollingFallbackTimer) {
+      clearInterval(pollingFallbackTimer);
+      pollingFallbackTimer = null;
+    }
+  };
+
+  const channel = supabase
+    .channel(channelName)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'economic_events',
+      },
+      (payload) => {
+        if (payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') {
+          const row = payload.new;
+          if (row && row.id) {
+            // Find existing event in memory cache to avoid wiping valid actuals
+            const existing = memoryCache?.events.find((e) => e.id === row.id);
+            const normalized = normalizeEvent(row, existing);
+
+            // Update in-memory cache
+            if (memoryCache?.events) {
+              const idx = memoryCache.events.findIndex((e) => e.id === normalized.id);
+              if (idx !== -1) {
+                memoryCache.events[idx] = normalized;
+              } else {
+                memoryCache.events.push(normalized);
+                memoryCache.events.sort((a, b) => a.ts - b.ts);
+              }
+            }
+
+            onEventUpdated(normalized);
+          }
+        } else if (payload.eventType === 'DELETE') {
+          if (onFullReloadNeeded) {
+            onFullReloadNeeded();
+          }
+        }
+      }
+    )
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        stopLightPolling();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        console.warn(`[Realtime] Economic events channel status: ${status}, engaging light polling fallback.`);
+        startLightPolling();
+      }
+    });
+
+  return () => {
+    stopLightPolling();
+    supabase?.removeChannel(channel).catch(() => {});
+  };
+}
+
+/**
+ * Background auto-refresh polling subscription (runs every intervalMs)
  */
 export function subscribeToCalendarUpdates(
   onUpdate: (events: EconomicCalendarEvent[]) => void,
   intervalMs = 180000
 ): () => void {
   const timer = setInterval(async () => {
-    // Only poll when tab is visible to conserve client CPU and network
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
       return;
     }

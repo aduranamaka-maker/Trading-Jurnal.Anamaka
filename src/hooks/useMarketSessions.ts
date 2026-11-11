@@ -8,9 +8,9 @@ export const MARKET_SESSIONS_CONFIG: MarketSessionConfig[] = [
     name: 'Sydney',
     cityName: 'Sydney',
     timeZone: 'Australia/Sydney',
-    openHour: 7,
+    openHour: 8,
     openMinute: 0,
-    closeHour: 16,
+    closeHour: 17,
     closeMinute: 0,
     countryCode: 'AU',
     flag: '🇦🇺',
@@ -194,11 +194,54 @@ export function calculateSessionState(
   };
 }
 
+import { supabase } from '../lib/supabase';
+
 /**
- * Hook providing live market session countdowns via a single shared timer.
+ * Hook providing live market session countdowns via a single shared timer,
+ * synchronized with Supabase market_sessions table as the authoritative source.
  */
 export function useMarketSessions(userTimezone: string = 'UTC') {
   const [clock, setClock] = useState<Date>(() => new Date());
+  const [configs, setConfigs] = useState<MarketSessionConfig[]>(MARKET_SESSIONS_CONFIG);
+
+  // Sync session hours from Supabase market_sessions table
+  useEffect(() => {
+    if (!supabase) return;
+
+    let isMounted = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.from('market_sessions').select('*');
+        if (!isMounted || error || !Array.isArray(data) || data.length === 0) return;
+
+        setConfigs((prev) =>
+          prev.map((cfg) => {
+            const dbKey = cfg.id === 'newyork' ? 'new_york' : cfg.id;
+            const match = data.find((row: any) => row.session_key === dbKey || row.session_key === cfg.id);
+            if (match) {
+              const [oH, oM] = (match.open_time || '08:00').split(':').map(Number);
+              const [cH, cM] = (match.close_time || '17:00').split(':').map(Number);
+              return {
+                ...cfg,
+                timeZone: match.timezone_name || cfg.timeZone,
+                openHour: !isNaN(oH) ? oH : cfg.openHour,
+                openMinute: !isNaN(oM) ? oM : cfg.openMinute,
+                closeHour: !isNaN(cH) ? cH : cfg.closeHour,
+                closeMinute: !isNaN(cM) ? cM : cfg.closeMinute,
+              };
+            }
+            return cfg;
+          })
+        );
+      } catch {
+        // Fall back gracefully to static configs
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     // Single 1-second shared ticker for all sessions
@@ -214,8 +257,8 @@ export function useMarketSessions(userTimezone: string = 'UTC') {
   }, []);
 
   const sessionStates = useMemo(() => {
-    return MARKET_SESSIONS_CONFIG.map((cfg) => calculateSessionState(cfg, clock, userTimezone));
-  }, [clock, userTimezone]);
+    return configs.map((cfg) => calculateSessionState(cfg, clock, userTimezone));
+  }, [configs, clock, userTimezone]);
 
   return {
     clock,

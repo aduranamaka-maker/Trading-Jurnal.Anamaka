@@ -12,6 +12,8 @@ export interface EconomicCalendarEvent {
   currency: string; // USD, EUR, GBP, JPY, AUD, CAD, CHF, NZD, CNY
   impact: EventImpact;
   title: string;
+  abbreviation?: string;
+  fullTitle?: string;
   forecast: string;
   previous: string;
   actual: string;

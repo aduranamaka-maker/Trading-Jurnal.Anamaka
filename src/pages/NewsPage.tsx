@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { fetchEconomicCalendar, subscribeToCalendarUpdates } from '../services/calendarService';
+import {
+  fetchEconomicCalendar,
+  subscribeToCalendarUpdates,
+  subscribeToEconomicCalendarRealtime,
+} from '../services/calendarService';
 import { EconomicCalendarEvent, CalendarFilterState } from '../types/calendar';
 import { MarketSessionsPanel } from '../components/news/MarketSessionsPanel';
 import { TimezoneSelector } from '../components/news/TimezoneSelector';
@@ -7,16 +11,23 @@ import { CalendarFilterBar } from '../components/news/CalendarFilterBar';
 import { EconomicCalendarTable } from '../components/news/EconomicCalendarTable';
 import { useMarketSessions } from '../hooks/useMarketSessions';
 import { useTimezone } from '../contexts/TimezoneContext';
-import { isTodayInTimezone, isTomorrowInTimezone, isThisWeekInTimezone, getDateStringInTimezone, formatTime24 } from '../utils/timezoneUtils';
+import {
+  isTodayInTimezone,
+  isTomorrowInTimezone,
+  isThisWeekInTimezone,
+  getDateStringInTimezone,
+  formatTime24,
+} from '../utils/timezoneUtils';
+import { matchEventSearch } from '../utils/economicEventAbbreviations';
 import { RefreshCw, Newspaper, Clock, AlertCircle } from 'lucide-react';
 import { useTranslation } from '../i18n';
 
 export const NewsPage: React.FC = () => {
-  const { timeZone, currentOption } = useTimezone();
+  const { timeZone } = useTimezone();
   const { t } = useTranslation();
 
   // Market sessions live clock and states
-  const { sessions, clock } = useMarketSessions(timeZone);
+  const { sessions } = useMarketSessions(timeZone);
 
   // Economic calendar state
   const [allEvents, setAllEvents] = useState<EconomicCalendarEvent[]>([]);
@@ -24,6 +35,7 @@ export const NewsPage: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
+  const [recentlyUpdatedId, setRecentlyUpdatedId] = useState<string | null>(null);
 
   // Filters state with localStorage preservation
   const [filters, setFilters] = useState<CalendarFilterState>(() => {
@@ -64,24 +76,53 @@ export const NewsPage: React.FC = () => {
       setLastSyncTime(new Date());
     } catch (err: any) {
       console.error('Failed to load economic calendar:', err);
-      setFetchError(err?.message || 'خطا در بارگذاری تقویم اقتصادی. اتصال اینترنت را بررسی کنید.');
+      setFetchError(err?.message || 'Failed to load economic calendar. Check network connection.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
   }, []);
 
-  // Initial mount load + background sync subscription
+  // Initial mount load + Supabase Realtime channel subscription + background sync
   useEffect(() => {
     loadCalendar(false);
 
-    // Auto-update every 3 minutes in background when active
-    const unsubscribe = subscribeToCalendarUpdates((freshEvents) => {
+    // 1. Supabase Realtime channel subscription for immediate live updates (e.g. actual releases)
+    const unsubscribeRealtime = subscribeToEconomicCalendarRealtime(
+      (updatedEvent) => {
+        setAllEvents((prev) => {
+          const idx = prev.findIndex((e) => e.id === updatedEvent.id);
+          if (idx !== -1) {
+            const next = [...prev];
+            next[idx] = updatedEvent;
+            return next;
+          }
+          return [...prev, updatedEvent].sort((a, b) => a.ts - b.ts);
+        });
+
+        // Trigger row flash highlight
+        setRecentlyUpdatedId(updatedEvent.id);
+        setTimeout(() => {
+          setRecentlyUpdatedId((curr) => (curr === updatedEvent.id ? null : curr));
+        }, 3500);
+
+        setLastSyncTime(new Date());
+      },
+      () => {
+        loadCalendar(false);
+      }
+    );
+
+    // 2. Auto-sync fallback every 3 minutes in background when active
+    const unsubscribePolling = subscribeToCalendarUpdates((freshEvents) => {
       setAllEvents(freshEvents);
       setLastSyncTime(new Date());
     }, 180000);
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribeRealtime();
+      unsubscribePolling();
+    };
   }, [loadCalendar]);
 
   // Pure memoized filtering across loaded normalized events
@@ -114,12 +155,11 @@ export const NewsPage: React.FC = () => {
         if (evDateStr !== filters.customDate) return false;
       }
 
-      // 5. Search query filter
+      // 5. Search query filter: matches acronyms, full titles, currency, and economic keywords
       if (filters.searchQuery.trim()) {
-        const q = filters.searchQuery.trim().toLowerCase();
-        const matchesTitle = ev.title.toLowerCase().includes(q);
-        const matchesCurr = ev.currency.toLowerCase().includes(q);
-        if (!matchesTitle && !matchesCurr) return false;
+        if (!matchEventSearch(ev.title, ev.currency, filters.searchQuery)) {
+          return false;
+        }
       }
 
       return true;
@@ -137,10 +177,10 @@ export const NewsPage: React.FC = () => {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-100 tracking-tight">
-                نشست‌های معاملاتی بازار فارکس • Market Sessions
+                {t('economicCalendar.marketSessionsTitle')}
               </h2>
               <p className="text-[11px] text-slate-400">
-                ساعت شروع و پایان و شمارش معکوس زنده نشست‌های سیدنی، توکیو، لندن و نیویورک
+                {t('economicCalendar.marketSessionsDesc')}
               </p>
             </div>
           </div>
@@ -164,10 +204,10 @@ export const NewsPage: React.FC = () => {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-slate-100 tracking-tight">
-                تقویم رویدادهای اقتصادی • Economic Calendar
+                {t('economicCalendar.calendarTitle')}
               </h2>
               <p className="text-[11px] text-slate-400">
-                رویدادها، پیش‌بینی‌ها، مقادیر واقعی و بیانیه‌های تأثیرگذار اقتصادی ۷ روز آینده
+                {t('economicCalendar.calendarDesc')}
               </p>
             </div>
           </div>
@@ -176,7 +216,7 @@ export const NewsPage: React.FC = () => {
           <div className="flex items-center gap-3 shrink-0">
             {lastSyncTime && (
               <span className="text-[11px] font-mono text-slate-400 hidden sm:inline">
-                همگام‌شده: {formatTime24(lastSyncTime, timeZone)}
+                {t('economicCalendar.lastSynced')} {formatTime24(lastSyncTime, timeZone)}
               </span>
             )}
             <button
@@ -186,7 +226,7 @@ export const NewsPage: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 border border-slate-700/80 transition-colors cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 text-emerald-400 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>{isRefreshing ? 'در حال به‌روزرسانی...' : 'به‌روزرسانی'}</span>
+              <span>{isRefreshing ? t('economicCalendar.updating') : t('economicCalendar.refresh')}</span>
             </button>
           </div>
         </div>
@@ -203,7 +243,7 @@ export const NewsPage: React.FC = () => {
               onClick={() => loadCalendar(true)}
               className="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-medium transition-colors cursor-pointer"
             >
-              تلاش مجدد
+              {t('economicCalendar.retry')}
             </button>
           </div>
         )}
@@ -221,6 +261,7 @@ export const NewsPage: React.FC = () => {
           events={filteredEvents}
           isLoading={isLoading}
           onRefresh={() => loadCalendar(true)}
+          recentlyUpdatedId={recentlyUpdatedId}
         />
       </section>
     </div>

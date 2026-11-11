@@ -3,12 +3,13 @@ import { EconomicCalendarEvent, EventImpact } from '../../types/calendar';
 import { useTimezone } from '../../contexts/TimezoneContext';
 import { getDateStringInTimezone, formatDayHeader, formatTime24 } from '../../utils/timezoneUtils';
 import { useTranslation } from '../../i18n';
-import { Flame, AlertTriangle, ArrowRight, CheckCircle2, Calendar as CalendarIcon, Info } from 'lucide-react';
+import { AlertTriangle, Calendar as CalendarIcon, Info } from 'lucide-react';
 
 interface EconomicCalendarTableProps {
   events: EconomicCalendarEvent[];
   isLoading: boolean;
   onRefresh?: () => void;
+  recentlyUpdatedId?: string | null;
 }
 
 const CURRENCY_FLAGS: Record<string, string> = {
@@ -25,33 +26,32 @@ const CURRENCY_FLAGS: Record<string, string> = {
 
 function parseNumericValue(val: string): number | null {
   if (!val) return null;
-  // Clean string e.g. "5%", "€-4.5B", "-16.1B", "1.3M", "102.5"
   const cleaned = val.replace(/[^0-9.-]/g, '');
   if (!cleaned || isNaN(Number(cleaned))) return null;
   return Number(cleaned);
 }
 
 function getActualComparisonClass(actual: string, forecast: string): string {
-  if (!actual) return 'text-slate-400 font-mono';
-  if (!forecast) return 'text-slate-100 font-semibold font-mono';
+  if (!actual) return 'text-slate-500 font-mono';
+  if (!forecast) return 'text-slate-100 font-bold font-mono';
 
   const actNum = parseNumericValue(actual);
   const fcNum = parseNumericValue(forecast);
 
   if (actNum === null || fcNum === null) {
-    return 'text-slate-100 font-semibold font-mono';
+    return 'text-slate-100 font-bold font-mono';
   }
 
   if (actNum > fcNum) {
-    return 'text-emerald-400 font-bold font-mono bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20';
+    return 'text-emerald-400 font-bold font-mono bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30';
   }
   if (actNum < fcNum) {
-    return 'text-rose-400 font-bold font-mono bg-rose-500/10 px-1.5 py-0.5 rounded border border-rose-500/20';
+    return 'text-rose-400 font-bold font-mono bg-rose-500/15 px-2 py-0.5 rounded border border-rose-500/30';
   }
-  return 'text-slate-200 font-semibold font-mono';
+  return 'text-slate-200 font-bold font-mono';
 }
 
-function renderImpactBadge(impact: EventImpact) {
+function renderImpactBadge(impact: EventImpact, t: (k: string) => string) {
   switch (impact) {
     case 'high':
       return (
@@ -60,7 +60,7 @@ function renderImpactBadge(impact: EventImpact) {
           title="High Impact Event"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-          <span>HIGH</span>
+          <span>{t('economicCalendar.high')}</span>
         </span>
       );
     case 'medium':
@@ -70,7 +70,7 @@ function renderImpactBadge(impact: EventImpact) {
           title="Medium Impact Event"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-          <span>MED</span>
+          <span>{t('economicCalendar.medium')}</span>
         </span>
       );
     case 'holiday':
@@ -80,7 +80,7 @@ function renderImpactBadge(impact: EventImpact) {
           title="Bank / Market Holiday"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-          <span>HOLIDAY</span>
+          <span>{t('economicCalendar.holiday')}</span>
         </span>
       );
     case 'low':
@@ -91,7 +91,7 @@ function renderImpactBadge(impact: EventImpact) {
           title="Low Impact Event"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
-          <span>LOW</span>
+          <span>{t('economicCalendar.low')}</span>
         </span>
       );
   }
@@ -101,9 +101,10 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
   events,
   isLoading,
   onRefresh,
+  recentlyUpdatedId,
 }) => {
   const { timeZone, currentOption } = useTimezone();
-  const { language, isRTL } = useTranslation();
+  const { t, language, isRTL } = useTranslation();
 
   // Group events by local date in user's selected global timezone
   const groupedEvents = useMemo(() => {
@@ -118,17 +119,23 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
       map.get(dateKey)!.push(ev);
     }
 
-    // Sort date groups chronologically
     const sortedKeys = Array.from(map.keys()).sort();
 
     for (const k of sortedKeys) {
+      const localeCode =
+        language === 'fa'
+          ? 'fa-IR'
+          : language === 'ar'
+          ? 'ar-SA'
+          : language === 'fr'
+          ? 'fr-FR'
+          : language === 'zh-CN'
+          ? 'zh-CN'
+          : 'en-US';
+
       groups.push({
         dateKey: k,
-        dateHeader: formatDayHeader(
-          k,
-          timeZone,
-          language === 'fa' ? 'fa-IR' : language === 'ar' ? 'ar-SA' : 'en-US'
-        ),
+        dateHeader: formatDayHeader(k, timeZone, localeCode),
         items: map.get(k)!,
       });
     }
@@ -140,7 +147,7 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
     return (
       <div className="flex flex-col items-center justify-center p-12 rounded-2xl border border-slate-800 bg-[#0F172A]/70 text-slate-400">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent mb-3" />
-        <span className="text-xs font-mono">در حال دریافت داده‌های تقویم اقتصادی...</span>
+        <span className="text-xs font-mono">{t('economicCalendar.loadingData')}</span>
       </div>
     );
   }
@@ -149,9 +156,9 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
     return (
       <div className="flex flex-col items-center justify-center p-12 rounded-2xl border border-slate-800 bg-[#0F172A]/70 text-slate-400 text-center space-y-2">
         <CalendarIcon className="h-10 w-10 text-slate-600 mb-1" />
-        <h4 className="text-sm font-semibold text-slate-200">هیچ رویدادی با فیلترهای انتخابی یافت نشد</h4>
+        <h4 className="text-sm font-semibold text-slate-200">{t('economicCalendar.noEventsFound')}</h4>
         <p className="text-xs text-slate-400 max-w-sm">
-          فیلترهای ارز، اهمیت رویداد یا محدوده زمانی را تغییر دهید یا دکمه حذف فیلترها را بزنید.
+          {t('economicCalendar.noEventsHint')}
         </p>
       </div>
     );
@@ -163,14 +170,14 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
       <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[#0F172A]/90 shadow-2xl backdrop-blur-md">
         {/* Table Header Bar */}
         <div className="hidden md:grid grid-cols-12 gap-2 px-4 py-2.5 bg-slate-900/90 border-b border-slate-800 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-          <div className="col-span-1">زمان ({currentOption.offsetLabel})</div>
-          <div className="col-span-1 text-center">ارز</div>
-          <div className="col-span-1 text-center">اهمیت</div>
-          <div className="col-span-5">رویداد اقتصادی</div>
-          <div className="col-span-1 text-center">واقعی (Actual)</div>
-          <div className="col-span-1 text-center">پیش‌بینی (Forecast)</div>
-          <div className="col-span-1 text-center">قبلی (Previous)</div>
-          <div className="col-span-1 text-center">وضعیت</div>
+          <div className="col-span-1">{t('economicCalendar.time')} ({currentOption.offsetLabel})</div>
+          <div className="col-span-1 text-center">{t('economicCalendar.currency')}</div>
+          <div className="col-span-1 text-center">{t('economicCalendar.impact')}</div>
+          <div className="col-span-5">{t('economicCalendar.event')}</div>
+          <div className="col-span-1 text-center">{t('economicCalendar.actual')}</div>
+          <div className="col-span-1 text-center">{t('economicCalendar.forecast')}</div>
+          <div className="col-span-1 text-center">{t('economicCalendar.previous')}</div>
+          <div className="col-span-1 text-center">{t('economicCalendar.status')}</div>
         </div>
 
         {/* Grouped Days */}
@@ -184,7 +191,7 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
                   <span>{group.dateHeader}</span>
                 </div>
                 <span className="text-[11px] text-slate-400 font-mono">
-                  {group.items.length} رویداد
+                  {group.items.length} {t('economicCalendar.eventsCount')}
                 </span>
               </div>
 
@@ -194,15 +201,26 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
                   const eventTime = formatTime24(event.time, timeZone);
                   const flag = CURRENCY_FLAGS[event.currency] || '🌐';
                   const actualClass = getActualComparisonClass(event.actual, event.forecast);
+                  const isRecentlyUpdated = recentlyUpdatedId === event.id;
+
+                  // Prominent abbreviation vs full subtitle
+                  const displayAbbr = event.abbreviation || event.title;
+                  const isAbbrDistinct = event.fullTitle && event.fullTitle !== displayAbbr;
 
                   return (
                     <div
                       key={event.id}
-                      className="group flex flex-col md:grid md:grid-cols-12 gap-2 px-4 py-3 md:py-2.5 hover:bg-slate-800/50 transition-colors items-start md:items-center text-xs"
+                      className={`group flex flex-col md:grid md:grid-cols-12 gap-2 px-4 py-3 md:py-2.5 transition-colors items-start md:items-center text-xs ${
+                        isRecentlyUpdated
+                          ? 'bg-emerald-500/15 border-y border-emerald-500/30 animate-pulse'
+                          : 'hover:bg-slate-800/50'
+                      }`}
                     >
-                      {/* Time (converted to user global timezone) */}
+                      {/* Time */}
                       <div className="col-span-1 font-mono text-slate-300 font-semibold text-[11px] flex items-center gap-1.5 md:block">
-                        <span className="md:hidden text-slate-400 font-sans text-[10px]">زمان:</span>
+                        <span className="md:hidden text-slate-400 font-sans text-[10px]">
+                          {t('economicCalendar.time')}:
+                        </span>
                         <span>{eventTime}</span>
                       </div>
 
@@ -216,45 +234,57 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
 
                       {/* Impact Badge */}
                       <div className="col-span-1 flex md:justify-center">
-                        {renderImpactBadge(event.impact)}
+                        {renderImpactBadge(event.impact, t)}
                       </div>
 
-                      {/* Title & Extra Meta */}
-                      <div className="col-span-5 flex flex-col min-w-0 pr-1">
-                        <div className="flex items-baseline gap-2">
-                          <span className="font-medium text-slate-100 truncate group-hover:text-emerald-300 transition-colors">
-                            {event.title}
+                      {/* Prominent Standard Abbreviation & Subtitle */}
+                      <div className="col-span-5 flex flex-col min-w-0 pr-1" title={event.fullTitle || event.title}>
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="font-bold text-slate-100 text-[13px] tracking-tight group-hover:text-emerald-300 transition-colors">
+                            {displayAbbr}
                           </span>
                           {event.period && (
-                            <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                              ({event.period})
+                            <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 font-mono border border-slate-700/60">
+                              {event.period}
                             </span>
                           )}
                         </div>
+
+                        {/* Full descriptive title under abbreviation */}
+                        {isAbbrDistinct && (
+                          <span className="text-[11px] text-slate-400 leading-tight truncate mt-0.5 font-normal">
+                            {event.fullTitle}
+                          </span>
+                        )}
 
                         {/* Moved / Tentative notices */}
                         {event.status === 'moved' && (
                           <span className="text-[10px] text-amber-400 flex items-center gap-1 mt-0.5">
                             <AlertTriangle className="h-3 w-3 shrink-0" />
-                            <span>انتقال یافته {event.moved_from ? `(از ${formatTime24(event.moved_from, timeZone)})` : ''}</span>
+                            <span>
+                              {t('economicCalendar.moved')}{' '}
+                              {event.moved_from
+                                ? `(${t('economicCalendar.movedFrom')} ${formatTime24(event.moved_from, timeZone)})`
+                                : ''}
+                            </span>
                           </span>
                         )}
                         {event.status === 'tentative' && (
                           <span className="text-[10px] text-purple-400 flex items-center gap-1 mt-0.5">
                             <Info className="h-3 w-3 shrink-0" />
-                            <span>زمان احتمالی (Tentative)</span>
+                            <span>{t('economicCalendar.tentative')}</span>
                           </span>
                         )}
                         {event.status === 'cancelled' && (
                           <span className="text-[10px] text-rose-400 line-through mt-0.5">
-                            لغو شده (Cancelled)
+                            {t('economicCalendar.cancelled')}
                           </span>
                         )}
                       </div>
 
                       {/* Actual Value */}
                       <div className="col-span-1 flex md:justify-center items-center gap-1.5">
-                        <span className="md:hidden text-slate-400 text-[10px]">واقعی:</span>
+                        <span className="md:hidden text-slate-400 text-[10px]">{t('economicCalendar.actual')}:</span>
                         <span className={actualClass}>
                           {event.actual ? event.actual : '—'}
                         </span>
@@ -262,13 +292,13 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
 
                       {/* Forecast Value */}
                       <div className="col-span-1 flex md:justify-center items-center gap-1.5 text-slate-300 font-mono text-[11px]">
-                        <span className="md:hidden text-slate-400 text-[10px]">پیش‌بینی:</span>
+                        <span className="md:hidden text-slate-400 text-[10px]">{t('economicCalendar.forecast')}:</span>
                         <span>{event.forecast ? event.forecast : '—'}</span>
                       </div>
 
                       {/* Previous Value */}
                       <div className="col-span-1 flex md:justify-center items-center gap-1.5 text-slate-400 font-mono text-[11px]">
-                        <span className="md:hidden text-slate-400 text-[10px]">قبلی:</span>
+                        <span className="md:hidden text-slate-400 text-[10px]">{t('economicCalendar.previous')}:</span>
                         <span>{event.previous ? event.previous : '—'}</span>
                       </div>
 

@@ -109,11 +109,11 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
           <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-slate-800 text-xs">
             <div className="flex items-center gap-1.5 text-slate-200 font-semibold">
               <Clock className="h-3.5 w-3.5 text-emerald-400" />
-              <span>موقعیت زمانی سراسری برنامه • Global Timezone</span>
+              <span>{t('economicCalendar.globalTimezone')}</span>
             </div>
             <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
               <ShieldCheck className="h-3 w-3" />
-              <span>Live Global</span>
+              <span>{t('economicCalendar.liveGlobal')}</span>
             </span>
           </div>
 
@@ -125,7 +125,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="جستجو بر اساس نام شهر، کشور یا آفست (مثلاً Tehran, 3:30, NY)..."
+              placeholder={t('economicCalendar.timezoneSearchPlaceholder')}
               className={`w-full rounded-xl bg-slate-900 border border-slate-700 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-hidden focus:ring-1 focus:ring-emerald-500 ${
                 isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'
               }`}
@@ -143,7 +143,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              همه (All)
+              {t('economicCalendar.allTimezones')}
             </button>
             <button
               type="button"
@@ -154,7 +154,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              مراکز مالی
+              {t('economicCalendar.financialCenters')}
             </button>
             <button
               type="button"
@@ -165,7 +165,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              آفست‌های UTC
+              {t('economicCalendar.utcOffsets')}
             </button>
           </div>
 
@@ -173,7 +173,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
           <div className="max-h-64 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
             {filteredOptions.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
-                هیچ موقعیت زمانی منطبق یافت نشد.
+                {t('economicCalendar.noTimezoneFound')}
               </div>
             ) : (
               filteredOptions.map((opt) => {
@@ -213,7 +213,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
 
           {/* Footer explanation */}
           <div className="mt-2.5 pt-2 border-t border-slate-800/80 text-[10px] text-slate-400 leading-tight">
-            💡 این موقعیت زمانی بلافاصله روی تقویم اقتصادی، نشست‌ها، ساعات معاملات و نمودارها اعمال می‌شود.
+            💡 {t('economicCalendar.timezoneHint')}
           </div>
         </div>
       )}

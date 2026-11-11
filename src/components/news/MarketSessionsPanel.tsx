@@ -1,7 +1,8 @@
 import React from 'react';
 import { MarketSessionState } from '../../types/calendar';
-import { Clock, Globe, ArrowUpRight } from 'lucide-react';
+import { Clock, Globe } from 'lucide-react';
 import { useTimezone } from '../../contexts/TimezoneContext';
+import { useTranslation } from '../../i18n';
 
 interface MarketSessionsPanelProps {
   sessions: MarketSessionState[];
@@ -9,13 +10,35 @@ interface MarketSessionsPanelProps {
 
 export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessions }) => {
   const { currentOption } = useTimezone();
+  const { t } = useTranslation();
 
   return (
     <div className="space-y-3">
       {/* Sessions Grid: 4 distinct cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {sessions.map((session) => {
-          const { config, isOpen, isWeekend, statusText, actionText, formattedLocalHours, formattedUserHours, countdownFormatted, progressPct } = session;
+          const { config, isOpen, isWeekend, formattedLocalHours, formattedUserHours, countdownFormatted, progressPct } = session;
+
+          // Localized session name
+          const sessionName =
+            config.id === 'sydney'
+              ? t('economicCalendar.sydney')
+              : config.id === 'tokyo'
+              ? t('economicCalendar.tokyo')
+              : config.id === 'london'
+              ? t('economicCalendar.london')
+              : t('economicCalendar.newYork');
+
+          // Localized status & action text
+          const statusLabel = isOpen
+            ? t('economicCalendar.sessionOpen')
+            : isWeekend
+            ? t('economicCalendar.sessionWeekend')
+            : t('economicCalendar.sessionClosed');
+
+          const actionLabel = isOpen
+            ? t('economicCalendar.closesIn')
+            : t('economicCalendar.opensIn');
 
           return (
             <div
@@ -39,7 +62,7 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
                   </span>
                   <div>
                     <h3 className="text-sm font-bold text-slate-100 tracking-tight flex items-center gap-1.5">
-                      <span>{config.name}</span>
+                      <span>{sessionName}</span>
                     </h3>
                     <span className="text-[10px] text-slate-400 font-mono">
                       {config.cityName}
@@ -52,7 +75,7 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
                   <span
                     className={`h-2.5 w-2.5 rounded-full ${
                       isOpen
-                        ? 'bg-emerald-400 shadow-sm shadow-emerald-400 animate-pulse'
+                        ? 'bg-emerald-400 shadow-xs shadow-emerald-400 animate-pulse'
                         : isWeekend
                         ? 'bg-amber-500/70'
                         : 'bg-slate-600'
@@ -67,7 +90,7 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
                         : 'bg-slate-800/80 text-slate-400 border-slate-700/60'
                     }`}
                   >
-                    {statusText}
+                    {statusLabel}
                   </span>
                 </div>
               </div>
@@ -77,10 +100,10 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
                 <div className="flex items-center justify-between text-[11px] mb-1">
                   <span className="text-slate-400 font-medium flex items-center gap-1">
                     <Clock className="h-3 w-3 text-slate-400" />
-                    <span>{actionText}</span>
+                    <span>{actionLabel}</span>
                   </span>
                   <span className="text-[10px] font-mono text-slate-500">
-                    Live
+                    {t('economicCalendar.live')}
                   </span>
                 </div>
                 <div
@@ -106,7 +129,7 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
               <div className="mt-2 pt-2 border-t border-slate-800/60 space-y-1.5 text-[11px]">
                 {/* Local City Hours */}
                 <div className="flex items-center justify-between text-slate-400">
-                  <span className="text-slate-400">ساعت محلی بازار:</span>
+                  <span className="text-slate-400">{t('economicCalendar.localMarketHours')}</span>
                   <span className="font-mono text-slate-300 font-medium">
                     {formattedLocalHours}
                   </span>
