@@ -536,9 +536,21 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
               </label>
             </div>
 
-            {trade.screenshots && trade.screenshots.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {trade.screenshots.map((sc) => (
+            {(() => {
+              const uniqueShots = (trade.screenshots || []).filter((sc, idx, arr) => {
+                return (
+                  arr.findIndex(
+                    (other) =>
+                      other.id === sc.id ||
+                      (other.url && sc.url && other.url === sc.url) ||
+                      (other.caption && sc.caption && other.caption === sc.caption && other.type === sc.type)
+                  ) === idx
+                );
+              });
+
+              return uniqueShots.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {uniqueShots.map((sc) => (
                   <div
                     key={sc.id}
                     className="rounded-xl border border-slate-800 bg-slate-950/80 overflow-hidden shadow-sm hover:border-slate-700 transition-all group"
@@ -600,7 +612,8 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                     : 'Screenshots uploaded manually or streamed from MT5 EA will appear here.'}
                 </p>
               </div>
-            )}
+            );
+          })()}
           </div>
         </div>
       </div>

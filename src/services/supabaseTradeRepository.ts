@@ -338,7 +338,15 @@ export class SupabaseTradeRepository implements ITradeRepository {
       for (const item of signedItems) {
         if (!item) continue;
         const existing = screenshotsByTradeId.get(item.tradeId) || [];
-        existing.push(item.meta);
+        const isDuplicate = existing.some(
+          (s) =>
+            s.id === item.meta.id ||
+            (s.url && item.meta.url && s.url === item.meta.url) ||
+            (s.caption && item.meta.caption && s.caption === item.meta.caption && s.type === item.meta.type)
+        );
+        if (!isDuplicate) {
+          existing.push(item.meta);
+        }
         screenshotsByTradeId.set(item.tradeId, existing);
       }
     } catch (err) {

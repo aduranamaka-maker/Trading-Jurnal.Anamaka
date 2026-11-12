@@ -471,17 +471,36 @@ serve(async (req) => {
       );
     }
 
-    const positionTicket = String(payload.position_ticket);
-    const { data: matchedTrades } = await supabase
-      .from("trades")
-      .select("id")
-      .eq("user_id", userId)
-      .eq("mt5_ticket", positionTicket)
-      .limit(1);
-
-    const tradeId = matchedTrades && matchedTrades.length > 0 ? matchedTrades[0].id : null;
+    const positionTicket = String(payload.position_ticket).trim();
     const cleanFilename = (payload.filename || `screenshot_${Date.now()}.png`).replace(/[^a-zA-Z0-9._-]/g, "_");
-    const storagePath = `${userId}/${tradeId || "unmatched"}/${Date.now()}_${cleanFilename}`;
+
+    // Match trade using user_id, mt5_ticket, and connection/account
+    let tradeQuery = supabase
+      .from("trades")
+      .select("id, account_id, created_at")
+      .eq("user_id", userId)
+      .eq("mt5_ticket", positionTicket);
+
+    if (connectionRecord?.account_id) {
+      tradeQuery = tradeQuery.eq("account_id", connectionRecord.account_id);
+    }
+
+    let { data: matchedTrades } = await tradeQuery.order("created_at", { ascending: false }).limit(1);
+    let tradeId = matchedTrades && matchedTrades.length > 0 ? matchedTrades[0].id : null;
+
+    // Retry once after 600ms if trade is concurrently in flight
+    if (!tradeId) {
+      await new Promise((r) => setTimeout(r, 600));
+      const { data: retryTrades } = await tradeQuery.order("created_at", { ascending: false }).limit(1);
+      if (retryTrades && retryTrades.length > 0) {
+        tradeId = retryTrades[0].id;
+      }
+    }
+
+    // Determine target storage path: if tradeId exists, use tradeId; otherwise store under pending_${positionTicket}
+    const storagePath = tradeId
+      ? `${userId}/${tradeId}/${Date.now()}_${cleanFilename}`
+      : `${userId}/pending_${positionTicket}/${Date.now()}_${cleanFilename}`;
 
     const { error: storageErr } = await supabase.storage
       .from("trade-screenshots")
@@ -497,15 +516,32 @@ serve(async (req) => {
       );
     }
 
+    // If tradeId is known, record metadata into trade_screenshots with strict error verification
+    let screenshotId: string | null = null;
     if (tradeId) {
-      await supabase.from("trade_screenshots").insert({
+      const { data: ssRow, error: metaErr } = await supabase.from("trade_screenshots").insert({
         user_id: userId,
         trade_id: tradeId,
         storage_path: storagePath,
         screenshot_type: payload.screenshot_type || "ENTRY",
-        timeframe: "M5",
+        timeframe: payload.timeframe || "M5",
         caption: `MT5 Auto Capture: ${cleanFilename}`,
-      });
+      }).select("id").maybeSingle();
+
+      if (metaErr) {
+        console.error("Failed to insert trade_screenshots metadata:", metaErr);
+        return new Response(
+          JSON.stringify({
+            error: "Failed to store screenshot metadata in trade_screenshots",
+            details: metaErr.message,
+            storage_path: storagePath,
+            uploaded: true,
+            linked: false,
+          }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      screenshotId = ssRow?.id || null;
     }
 
     return new Response(
@@ -514,6 +550,10 @@ serve(async (req) => {
         action: "screenshot_upload",
         storage_path: storagePath,
         trade_id: tradeId,
+        screenshot_id: screenshotId,
+        linked: Boolean(tradeId && screenshotId),
+        status: tradeId ? "LINKED" : "PENDING_TRADE_MATCH",
+        position_ticket: positionTicket,
         timestamp: new Date().toISOString(),
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -813,6 +853,11 @@ serve(async (req) => {
         }
       }
 
+      // Reconcile and link any pending screenshots uploaded prior to trade creation
+      if (tradeId && positionTicket) {
+        await reconcilePendingScreenshotsForTicket(supabase, userId, tradeId, positionTicket);
+      }
+
       processedEventKeys.push(ev.idempotency_key);
     } else {
       duplicateSkippedKeys.push(ev.idempotency_key);
@@ -887,3 +932,56 @@ serve(async (req) => {
     }
   );
 });
+
+/**
+ * Reconciles any pending screenshots uploaded prior to trade creation in the database
+ */
+async function reconcilePendingScreenshotsForTicket(
+  supabase: any,
+  userId: string,
+  tradeId: string,
+  positionTicket: string
+) {
+  try {
+    const folder = `${userId}/pending_${positionTicket}`;
+    const { data: files, error: listErr } = await supabase.storage
+      .from("trade-screenshots")
+      .list(folder);
+
+    if (listErr || !files || files.length === 0) return;
+
+    for (const f of files) {
+      if (!f.name) continue;
+      const oldPath = `${folder}/${f.name}`;
+      const newPath = `${userId}/${tradeId}/${f.name}`;
+
+      const { error: moveErr } = await supabase.storage
+        .from("trade-screenshots")
+        .move(oldPath, newPath);
+
+      const finalStoragePath = moveErr ? oldPath : newPath;
+      const ssType = /exit|close/i.test(f.name) ? "EXIT" : "ENTRY";
+
+      const { data: existing } = await supabase
+        .from("trade_screenshots")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("trade_id", tradeId)
+        .eq("storage_path", finalStoragePath)
+        .maybeSingle();
+
+      if (!existing) {
+        await supabase.from("trade_screenshots").insert({
+          user_id: userId,
+          trade_id: tradeId,
+          storage_path: finalStoragePath,
+          screenshot_type: ssType,
+          timeframe: "M5",
+          caption: `MT5 Auto Reconciled: ${f.name}`,
+        });
+      }
+    }
+  } catch (err) {
+    console.warn(`[reconcilePendingScreenshots] Warning for ticket ${positionTicket}:`, err);
+  }
+}

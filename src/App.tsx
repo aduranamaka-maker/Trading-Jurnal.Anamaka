@@ -108,8 +108,24 @@ export default function App() {
   // Initialize auth listener and MT5 delivery service
   useEffect(() => {
     const startDeliverySync = () => {
-      mt5DeliveryService.start(async (msg) => {
-        await loadData();
+      mt5DeliveryService.start(async (msg, matchedTrade) => {
+        if (matchedTrade) {
+          // Instantly update trades list and analytics state in React without full refetch (Requirement 4)
+          setTrades((prev) => {
+            const exists = prev.some((t) => t.id === matchedTrade.id);
+            if (exists) {
+              return prev.map((t) => (t.id === matchedTrade.id ? matchedTrade : t));
+            }
+            return [matchedTrade, ...prev];
+          });
+
+          // If current trade detail view is open for this trade, update it live
+          setInspectingTrade((current) => (current?.id === matchedTrade.id ? matchedTrade : current));
+        } else {
+          // For ORDER_OPEN or metadata syncs, light refresh
+          await loadData();
+        }
+
         const symbol = msg.payload?.symbol || '';
         const evType = msg.payload?.event_type || 'TRADE';
         setMt5SyncToast(`رویداد MT5 دریافت شد: ${symbol} (${evType})`);
