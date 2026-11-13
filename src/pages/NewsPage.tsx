@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  fetchEconomicCalendar,
+  fetchEconomicCalendarWithMeta,
   subscribeToCalendarUpdates,
   subscribeToEconomicCalendarRealtime,
 } from '../services/calendarService';
-import { EconomicCalendarEvent, CalendarFilterState } from '../types/calendar';
+import { EconomicCalendarEvent, CalendarFilterState, CalendarFetchResult } from '../types/calendar';
 import { MarketSessionsPanel } from '../components/news/MarketSessionsPanel';
 import { TimezoneSelector } from '../components/news/TimezoneSelector';
 import { CalendarFilterBar } from '../components/news/CalendarFilterBar';
@@ -34,7 +34,8 @@ export const NewsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
+  const [providerSyncTime, setProviderSyncTime] = useState<Date | null>(null);
+  const [localRefreshTime, setLocalRefreshTime] = useState<Date | null>(null);
   const [recentlyUpdatedId, setRecentlyUpdatedId] = useState<string | null>(null);
 
   // Filters state with localStorage preservation
@@ -64,16 +65,42 @@ export const NewsPage: React.FC = () => {
     }
   }, [filters]);
 
+  const applyCalendarResult = useCallback((result: CalendarFetchResult) => {
+    setAllEvents((prev) => {
+      if (prev.length > 0) {
+        const prevMap = new Map(prev.map((e) => [e.id, e]));
+        const changed = result.events.find((ev) => {
+          const old = prevMap.get(ev.id);
+          return old && (old.actual !== ev.actual || old.forecast !== ev.forecast || old.status !== ev.status);
+        });
+        if (changed) {
+          setRecentlyUpdatedId(changed.id);
+          setTimeout(() => {
+            setRecentlyUpdatedId((curr) => (curr === changed.id ? null : curr));
+          }, 3500);
+        }
+      }
+      return result.events;
+    });
+
+    if (result.meta.providerLastSyncedAt) {
+      const parsed = new Date(result.meta.providerLastSyncedAt);
+      if (!isNaN(parsed.getTime())) setProviderSyncTime(parsed);
+    }
+    setLocalRefreshTime(new Date(result.meta.localRefreshedAt));
+  }, []);
+
   // Load calendar data
-  const loadCalendar = useCallback(async (force = false) => {
-    if (force) setIsRefreshing(true);
-    else setIsLoading(true);
+  const loadCalendar = useCallback(async (force = false, silent = false) => {
+    if (!silent) {
+      if (force) setIsRefreshing(true);
+      else setIsLoading(true);
+    }
     setFetchError(null);
 
     try {
-      const data = await fetchEconomicCalendar(force);
-      setAllEvents(data);
-      setLastSyncTime(new Date());
+      const result = await fetchEconomicCalendarWithMeta(force);
+      applyCalendarResult(result);
     } catch (err: any) {
       console.error('Failed to load economic calendar:', err);
       setFetchError(err?.message || 'Failed to load economic calendar. Check network connection.');
@@ -81,49 +108,39 @@ export const NewsPage: React.FC = () => {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [applyCalendarResult]);
 
-  // Initial mount load + Supabase Realtime channel subscription + background sync
+  // Initial mount load + Realtime subscription on economic_calendar_feed_meta + background sync
   useEffect(() => {
-    loadCalendar(false);
+    loadCalendar(false, false);
 
-    // 1. Supabase Realtime channel subscription for immediate live updates (e.g. actual releases)
+    // 1. Listen for revision changes on `economic_calendar_feed_meta`
     const unsubscribeRealtime = subscribeToEconomicCalendarRealtime(
-      (updatedEvent) => {
-        setAllEvents((prev) => {
-          const idx = prev.findIndex((e) => e.id === updatedEvent.id);
-          if (idx !== -1) {
-            const next = [...prev];
-            next[idx] = updatedEvent;
-            return next;
-          }
-          return [...prev, updatedEvent].sort((a, b) => a.ts - b.ts);
-        });
-
-        // Trigger row flash highlight
-        setRecentlyUpdatedId(updatedEvent.id);
-        setTimeout(() => {
-          setRecentlyUpdatedId((curr) => (curr === updatedEvent.id ? null : curr));
-        }, 3500);
-
-        setLastSyncTime(new Date());
+      (meta) => {
+        if (meta?.providerLastSyncedAt) {
+          const parsed = new Date(meta.providerLastSyncedAt);
+          if (!isNaN(parsed.getTime())) setProviderSyncTime(parsed);
+        }
+        loadCalendar(true, true);
       },
-      () => {
-        loadCalendar(false);
+      (meta) => {
+        if (meta.providerLastSyncedAt) {
+          const parsed = new Date(meta.providerLastSyncedAt);
+          if (!isNaN(parsed.getTime())) setProviderSyncTime(parsed);
+        }
       }
     );
 
     // 2. Auto-sync fallback every 3 minutes in background when active
-    const unsubscribePolling = subscribeToCalendarUpdates((freshEvents) => {
-      setAllEvents(freshEvents);
-      setLastSyncTime(new Date());
+    const unsubscribePolling = subscribeToCalendarUpdates((result) => {
+      applyCalendarResult(result);
     }, 180000);
 
     return () => {
       unsubscribeRealtime();
       unsubscribePolling();
     };
-  }, [loadCalendar]);
+  }, [loadCalendar, applyCalendarResult]);
 
   // Pure memoized filtering across loaded normalized events
   const filteredEvents = useMemo(() => {
@@ -212,13 +229,23 @@ export const NewsPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Sync status & Manual refresh */}
+          {/* Separate Provider Sync vs Local App Refresh Timestamps & Refresh Button */}
           <div className="flex items-center gap-3 shrink-0">
-            {lastSyncTime && (
-              <span className="text-[11px] font-mono text-slate-400 hidden sm:inline">
-                {t('economicCalendar.lastSynced')} {formatTime24(lastSyncTime, timeZone)}
+            <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-slate-400">
+              <span>
+                {t('economicCalendar.providerSynced')}{' '}
+                <strong className="text-slate-300">
+                  {providerSyncTime ? formatTime24(providerSyncTime, timeZone) : '—'}
+                </strong>
               </span>
-            )}
+              <span className="text-slate-600">·</span>
+              <span>
+                {t('economicCalendar.appRefreshed')}{' '}
+                <strong className="text-slate-300">
+                  {localRefreshTime ? formatTime24(localRefreshTime, timeZone) : '—'}
+                </strong>
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => loadCalendar(true)}

@@ -14,16 +14,19 @@ import {
   Wifi,
   Sparkles,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
 } from 'lucide-react';
-import { CandleBar, ReplayPlaybackSpeed, ReplayTimeframe, Trade } from '../../types';
+import { CandleBar, CandleRangeCompleteness, ReplayPlaybackSpeed, ReplayTimeframe, Trade } from '../../types';
 import { formatCurrency, formatPrice, formatRMultiple } from '../../utils/calculations';
 import {
   findInitialReplayCandleIndex,
   findExitCandleIndex,
+  formatUtcDateTime,
   getCandleCloseTime,
   getPlaybackIntervalMs,
   getProgressiveVisibleBars,
+  parseUtcTimestampSec,
 } from '../../utils/replayEngine';
 import { historicalCandleService } from '../../services/historicalCandleService';
 import { ReplayCandleChart } from './ReplayCandleChart';
@@ -56,6 +59,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
   const [dataSource, setDataSource] = useState<'INDEXED_DB' | 'MT5_CLOUD' | 'DEMO_SEED'>('DEMO_SEED');
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [completeness, setCompleteness] = useState<CandleRangeCompleteness | null>(null);
 
   const playbackTimerRef = useRef<number | null>(null);
 
@@ -78,6 +82,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
     let isMounted = true;
     setLoading(true);
     setFetchError(null);
+    setCompleteness(null);
     setIsPlaying(false);
     setStepOffset(0);
 
@@ -85,6 +90,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
       .getCandlesForTrade(trade, selectedTimeframe, userId)
       .then((res) => {
         if (!isMounted) return;
+        setCompleteness(res.completeness);
         if (res.error === 'NO_LIVE_CANDLES' || res.dataset.bars.length === 0) {
           setAllBars([]);
           setDataSource(res.source);
@@ -109,13 +115,13 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
     };
   }, [isOpen, trade, selectedTimeframe, userId]);
 
-  // Candle timing calculations
+  // Candle timing calculations strictly in UTC
   const entryTimeSec = useMemo(() => {
-    return trade ? Math.floor(new Date(trade.entryTime).getTime() / 1000) : 0;
+    return trade ? parseUtcTimestampSec(trade.entryTime) : 0;
   }, [trade]);
 
   const exitTimeSec = useMemo(() => {
-    return trade?.exitTime ? Math.floor(new Date(trade.exitTime).getTime() / 1000) : 0;
+    return trade?.exitTime ? parseUtcTimestampSec(trade.exitTime) : 0;
   }, [trade]);
 
   // Initial candle index: last fully closed candle before/at trade entry
@@ -278,14 +284,14 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
 
         {/* Timing Rule Informational Strip */}
         <div className="px-6 py-2 bg-slate-900/40 border-b border-slate-800 flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-400 gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Clock className="h-3.5 w-3.5 text-slate-500" />
             <span>
-              {t('replay.entryTime')}: <strong className="text-slate-200">{new Date(trade.entryTime).toLocaleString()}</strong>
+              {t('replay.entryTime')}: <strong className="text-slate-200">{formatUtcDateTime(entryTimeSec)}</strong>
             </span>
             <span className="text-slate-600">|</span>
             <span>
-              {t('replay.replayCursor')}: <strong className="text-cyan-400">{new Date(currentReplayTime * 1000).toLocaleString()}</strong>
+              {t('replay.replayCursor')}: <strong className="text-cyan-400">{formatUtcDateTime(currentReplayTime)}</strong>
             </span>
           </div>
 
@@ -296,6 +302,11 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
                 {stepOffset} / {maxAvailableSteps}
               </strong>
             </span>
+            {completeness && !completeness.isComplete && (
+              <span className="flex items-center gap-1 text-amber-300 font-semibold text-[10px] bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
+                <AlertTriangle className="h-3 w-3" /> {t('replay.incompleteBadge')} ({completeness.coveragePct}%)
+              </span>
+            )}
             {exitTimeSec > 0 && currentReplayTime >= exitTimeSec && (
               <span className="flex items-center gap-1 text-emerald-400 font-semibold text-[10px] bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                 <CheckCircle2 className="h-3 w-3" /> {t('replay.tradeExitReached')}
@@ -303,6 +314,20 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
             )}
           </div>
         </div>
+
+        {/* Incomplete Historical Candle Range Warning */}
+        {!loading && !fetchError && completeness && !completeness.isComplete && (
+          <div className="px-6 py-2 bg-amber-950/40 border-b border-amber-500/30 flex items-center gap-2 text-xs text-amber-200">
+            <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+            <span>
+              {t('replay.incompleteDataWarning', {
+                coverage: completeness.coveragePct,
+                actual: completeness.actualBars,
+                expected: completeness.expectedBars,
+              })}
+            </span>
+          </div>
+        )}
 
         {/* Center Canvas Area */}
         <div className="relative flex-1 bg-[#070A0F] p-4 flex flex-col overflow-hidden">
@@ -324,6 +349,14 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
               <AlertCircle className="h-8 w-8 text-rose-400" />
               <h3 className="text-sm font-semibold text-slate-200">{t('replay.historyError')}</h3>
               <p className="text-xs text-slate-400 max-w-md">{fetchError}</p>
+            </div>
+          ) : initialIndex < 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3 font-sans">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                <AlertTriangle className="h-6 w-6" />
+              </div>
+              <h3 className="text-sm font-semibold text-slate-200">{t('replay.missingEntryCandlesTitle')}</h3>
+              <p className="text-xs text-slate-400 max-w-md leading-relaxed">{t('replay.missingEntryCandlesDesc')}</p>
             </div>
           ) : (
             <div className="flex-1 w-full h-full">

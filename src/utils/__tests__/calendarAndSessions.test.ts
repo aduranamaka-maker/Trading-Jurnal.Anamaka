@@ -135,6 +135,9 @@ export function runCalendarAndSessionsTests(): { passed: number; total: number; 
   const normPublished = normalizeEvent(rawPublishedEvent);
   assert(normPublished.actual === '0.3%', 'Preserves newly published actual value "0.3%"');
 
+  const normZeroActual = normalizeEvent({ ...rawPublishedEvent, actual: '0%' });
+  assert(normZeroActual.actual === '0%', 'Preserves legitimate numeric zero release "0%" without stripping it');
+
   const rawMovedEvent = {
     id: 'jpy-ip.20261116T0430',
     time: '2026-11-16T04:30:00Z',

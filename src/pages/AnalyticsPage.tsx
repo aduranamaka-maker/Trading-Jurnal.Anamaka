@@ -249,7 +249,14 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         <MetricCard
           title={t('analytics.avgWinLoss')}
           value={`${formatCurrency(metrics.avgWin)} / -${formatCurrency(metrics.avgLoss)}`}
-          subtitle={t('analytics.ratioLabel', { ratio: (metrics.avgLoss > 0 ? metrics.avgWin / metrics.avgLoss : 0).toFixed(2) })}
+          subtitle={t('analytics.ratioLabel', {
+            ratio:
+              metrics.closedTrades === 0 || (metrics.winningTrades === 0 && metrics.losingTrades === 0)
+                ? 'N/A'
+                : metrics.losingTrades === 0 && metrics.avgWin > 0
+                ? '∞'
+                : metrics.winLossRatio.toFixed(2),
+          })}
         />
         <MetricCard
           title={t('overview.maxDrawdown')}

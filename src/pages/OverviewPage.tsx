@@ -185,12 +185,28 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           subtitle={`${metrics.closedTrades} ${t('trades.closed')} · ${metrics.openTrades} ${t('trades.open')}`}
         />
 
-        {/* R/R (Risk to Reward / Avg R-Multiple) */}
+        {/* R/R (Win/Loss Ratio = Avg Win / |Avg Loss|, keeping Average R Multiple separate) */}
         <MetricCard
           title="R/R"
-          value={formatRMultiple(metrics.avgRMultiple)}
-          trend={metrics.avgRMultiple >= 1.5 ? 'positive' : metrics.avgRMultiple >= 1 ? 'neutral' : 'negative'}
-          subtitle={t('overview.avgRMultiple')}
+          value={
+            metrics.closedTrades === 0 || (metrics.winningTrades === 0 && metrics.losingTrades === 0)
+              ? 'N/A'
+              : metrics.losingTrades === 0 && metrics.avgWin > 0
+              ? '∞'
+              : metrics.winLossRatio.toFixed(2)
+          }
+          trend={
+            metrics.closedTrades === 0 || (metrics.winningTrades === 0 && metrics.losingTrades === 0)
+              ? 'neutral'
+              : metrics.losingTrades === 0 && metrics.avgWin > 0
+              ? 'positive'
+              : metrics.winLossRatio >= 1.5
+              ? 'positive'
+              : metrics.winLossRatio >= 1
+              ? 'neutral'
+              : 'negative'
+          }
+          subtitle={`${t('overview.avgRMultiple')}: ${metrics.avgRMultiple !== 0 ? formatRMultiple(metrics.avgRMultiple) : '—'}`}
         />
       </div>
 

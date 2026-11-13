@@ -147,12 +147,10 @@ export function calculateMetrics(
   const winRate = (winningTrades / closedTrades.length) * 100;
   const avgWin = winningTrades > 0 ? totalProfit / winningTrades : 0;
   const avgLoss = losingTrades > 0 ? totalLoss / losingTrades : 0;
-  const winLossRatio = avgLoss > 0 ? avgWin / avgLoss : avgWin > 0 ? 999 : 0;
+  const winLossRatio = avgLoss > 0 ? avgWin / Math.abs(avgLoss) : avgWin > 0 ? Infinity : 0;
   const profitFactor =
     totalLoss > 0 ? totalProfit / totalLoss : totalProfit > 0 ? 99.99 : 0;
-  const avgRMultiple = rCount > 0
-    ? totalRMultiple / rCount
-    : (avgLoss > 0 ? avgWin / avgLoss : 0);
+  const avgRMultiple = rCount > 0 ? totalRMultiple / rCount : 0;
 
   // Expectancy = (Win% * AvgWin) - (Loss% * AvgLoss)
   const winProb = winningTrades / closedTrades.length;

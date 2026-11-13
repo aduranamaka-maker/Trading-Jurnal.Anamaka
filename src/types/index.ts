@@ -241,6 +241,15 @@ export interface CandleBar {
   isClosed?: boolean;
 }
 
+export interface CandleRangeCompleteness {
+  isComplete: boolean;
+  coveragePct: number;
+  expectedBars: number;
+  actualBars: number;
+  missingBars: number;
+  missingReasons: string[];
+}
+
 export interface ReplayDataset {
   id: string;
   userId?: string;
@@ -251,6 +260,5 @@ export interface ReplayDataset {
   bars: CandleBar[];
   source: 'MT5_CLOUD' | 'INDEXED_DB' | 'DEMO_SEED';
   cachedAt?: string;
+  completeness?: CandleRangeCompleteness;
 }
-
-

@@ -3,6 +3,7 @@ import { EconomicCalendarEvent, EventImpact } from '../../types/calendar';
 import { useTimezone } from '../../contexts/TimezoneContext';
 import { getDateStringInTimezone, formatDayHeader, formatTime24 } from '../../utils/timezoneUtils';
 import { useTranslation } from '../../i18n';
+import { resolveEventTitle } from '../../utils/economicEventAbbreviations';
 import { AlertTriangle, Calendar as CalendarIcon, Info } from 'lucide-react';
 
 interface EconomicCalendarTableProps {
@@ -203,9 +204,15 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
                   const actualClass = getActualComparisonClass(event.actual, event.forecast);
                   const isRecentlyUpdated = recentlyUpdatedId === event.id;
 
-                  // Prominent abbreviation vs full subtitle
-                  const displayAbbr = event.abbreviation || event.title;
-                  const isAbbrDistinct = event.fullTitle && event.fullTitle !== displayAbbr;
+                  const resolved = resolveEventTitle(event.fullTitle || event.title, event.currency);
+                  const displayAbbr = event.abbreviation || resolved.abbreviation || event.title;
+                  const fullSubtitle = event.fullTitle || resolved.fullTitle;
+                  const isAbbrDistinct = Boolean(fullSubtitle && fullSubtitle !== displayAbbr);
+                  const displayPeriod = event.period || resolved.periodSuffix;
+                  const displayActual =
+                    event.actual !== undefined && event.actual !== null && String(event.actual).trim() !== ''
+                      ? String(event.actual).trim()
+                      : '';
 
                   return (
                     <div
@@ -238,14 +245,14 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
                       </div>
 
                       {/* Prominent Standard Abbreviation & Subtitle */}
-                      <div className="col-span-5 flex flex-col min-w-0 pr-1" title={event.fullTitle || event.title}>
+                      <div className="col-span-5 flex flex-col min-w-0 pr-1" title={fullSubtitle || event.title}>
                         <div className="flex items-baseline gap-2 flex-wrap">
                           <span className="font-bold text-slate-100 text-[13px] tracking-tight group-hover:text-emerald-300 transition-colors">
                             {displayAbbr}
                           </span>
-                          {event.period && (
+                          {displayPeriod && (
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 font-mono border border-slate-700/60">
-                              {event.period}
+                              {displayPeriod}
                             </span>
                           )}
                         </div>
@@ -253,7 +260,7 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
                         {/* Full descriptive title under abbreviation */}
                         {isAbbrDistinct && (
                           <span className="text-[11px] text-slate-400 leading-tight truncate mt-0.5 font-normal">
-                            {event.fullTitle}
+                            {fullSubtitle}
                           </span>
                         )}
 
@@ -286,7 +293,7 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
                       <div className="col-span-1 flex md:justify-center items-center gap-1.5">
                         <span className="md:hidden text-slate-400 text-[10px]">{t('economicCalendar.actual')}:</span>
                         <span className={actualClass}>
-                          {event.actual ? event.actual : '—'}
+                          {displayActual !== '' ? displayActual : '—'}
                         </span>
                       </div>
 

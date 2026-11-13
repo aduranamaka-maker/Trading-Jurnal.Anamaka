@@ -3,7 +3,70 @@
  * Implements strict candle open/close boundary math, progressive reveal, and zero-lookahead bias.
  */
 
-import { CandleBar, ReplayPlaybackSpeed, ReplayTimeframe } from '../types';
+import { CandleBar, CandleRangeCompleteness, ReplayPlaybackSpeed, ReplayTimeframe } from '../types';
+
+/**
+ * Parses an ISO string, DB timestamp string, Date, or epoch seconds/ms strictly in UTC
+ * and returns whole Unix epoch seconds.
+ */
+export function parseUtcTimestampSec(value: string | number | Date | null | undefined): number {
+  if (value === null || value === undefined || value === '') return 0;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value <= 0) return 0;
+    return value > 1e12 ? Math.floor(value / 1000) : Math.floor(value);
+  }
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+  }
+  const raw = String(value).trim();
+  if (!raw) return 0;
+  if (/^\d+(\.\d+)?$/.test(raw)) {
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0
+      ? (num > 1e12 ? Math.floor(num / 1000) : Math.floor(num))
+      : 0;
+  }
+  // If string omits timezone offset / Z (e.g. "2026-11-10 12:30:00"), treat strictly as UTC
+  let isoCandidate = raw.includes('T') ? raw : raw.replace(' ', 'T');
+  if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(isoCandidate)) {
+    isoCandidate = `${isoCandidate}Z`;
+  }
+  const parsedMs = Date.parse(isoCandidate);
+  return Number.isFinite(parsedMs) && parsedMs > 0 ? Math.floor(parsedMs / 1000) : 0;
+}
+
+/**
+ * Formats a Unix epoch (seconds) or ISO string strictly in UTC: "YYYY-MM-DD HH:mm:ss UTC".
+ */
+export function formatUtcDateTime(value: string | number | Date | null | undefined): string {
+  const sec = parseUtcTimestampSec(value);
+  if (!sec) return '—';
+  const iso = new Date(sec * 1000).toISOString();
+  return `${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
+}
+
+/**
+ * Formats a Unix epoch (seconds) strictly in UTC time: "HH:mm:ss UTC".
+ */
+export function formatUtcTime(epochSec: number | null | undefined): string {
+  if (!epochSec || !Number.isFinite(epochSec) || epochSec <= 0) return '—';
+  return `${new Date(epochSec * 1000).toISOString().slice(11, 19)} UTC`;
+}
+
+/**
+ * Returns true if the given UTC epoch second falls inside the standard Forex weekend closure
+ * (Friday 22:00 UTC through Sunday 21:00 UTC).
+ */
+export function isForexWeekendUtc(epochSec: number): boolean {
+  const d = new Date(epochSec * 1000);
+  const day = d.getUTCDay();
+  const hour = d.getUTCHours();
+  if (day === 6) return true;
+  if (day === 5 && hour >= 22) return true;
+  if (day === 0 && hour < 21) return true;
+  return false;
+}
 
 /**
  * Returns timeframe duration in seconds.
@@ -84,6 +147,108 @@ export function findExitCandleIndex(
   }
 
   return bars.length - 1;
+}
+
+/**
+ * Assesses whether the historical candle dataset covers the entire trade interval
+ * (entry context, trade hold duration, and exit candle for closed trades) without unflagged gaps.
+ */
+export function assessCandleRangeCompleteness(
+  bars: CandleBar[],
+  entryTimeSec: number,
+  exitTimeSec: number,
+  tf: ReplayTimeframe,
+  isOpenTrade: boolean = false
+): CandleRangeCompleteness {
+  const duration = getTimeframeDurationSeconds(tf);
+  if (!bars || bars.length === 0) {
+    return {
+      isComplete: false,
+      coveragePct: 0,
+      expectedBars: 1,
+      actualBars: 0,
+      missingBars: 1,
+      missingReasons: ['NO_BARS'],
+    };
+  }
+
+  const reasons = new Set<string>();
+  const alignedEntryBarSec = Math.floor(entryTimeSec / duration) * duration;
+  const entryClosedBarSec = alignedEntryBarSec - duration;
+  const effectiveExitSec = !isOpenTrade && exitTimeSec > entryTimeSec ? exitTimeSec : entryTimeSec;
+  const alignedExitBarSec = Math.floor(effectiveExitSec / duration) * duration;
+
+  const initialIdx = findInitialReplayCandleIndex(bars, entryTimeSec, tf);
+  if (initialIdx < 0 || bars[0].time > entryClosedBarSec) {
+    reasons.add('MISSING_ENTRY_CONTEXT');
+  }
+
+  if (!isOpenTrade && exitTimeSec > entryTimeSec) {
+    const lastBarCloseSec = getCandleCloseTime(bars[bars.length - 1].time, tf);
+    if (lastBarCloseSec < exitTimeSec) {
+      reasons.add('MISSING_EXIT_RANGE');
+    }
+  }
+
+  const bucketSet = new Set<number>();
+  for (const b of bars) {
+    bucketSet.add(Math.floor(b.time / duration) * duration);
+  }
+
+  let expectedBars = 0;
+  let actualBarsInRange = 0;
+  let missingBars = 0;
+
+  const spanBars = Math.floor((alignedExitBarSec - alignedEntryBarSec) / duration) + 1;
+  if (spanBars <= 20000) {
+    for (let t = alignedEntryBarSec; t <= alignedExitBarSec; t += duration) {
+      if (isForexWeekendUtc(t)) continue;
+      expectedBars++;
+      if (bucketSet.has(t)) {
+        actualBarsInRange++;
+      } else {
+        missingBars++;
+      }
+    }
+  } else {
+    // Fast consecutive gap scan for ultra-long multi-month trades
+    const inRangeBars = bars.filter((b) => b.time >= alignedEntryBarSec && b.time <= alignedExitBarSec);
+    actualBarsInRange = inRangeBars.length;
+    let gapMissing = 0;
+    for (let i = 1; i < inRangeBars.length; i++) {
+      const prev = Math.floor(inRangeBars[i - 1].time / duration) * duration;
+      const curr = Math.floor(inRangeBars[i].time / duration) * duration;
+      if (curr - prev > duration) {
+        for (let step = prev + duration; step < curr; step += duration) {
+          if (!isForexWeekendUtc(step)) gapMissing++;
+        }
+      }
+    }
+    missingBars = gapMissing;
+    expectedBars = Math.max(1, actualBarsInRange + missingBars);
+  }
+
+  // Flag internal gaps if more than 1 bar or >5% of active-session bars inside the trade are missing
+  if (missingBars > 0 && (missingBars > 2 || (expectedBars > 0 && missingBars / expectedBars > 0.05))) {
+    reasons.add('INTERNAL_GAPS');
+  }
+
+  if (expectedBars === 0) {
+    expectedBars = 1;
+    actualBarsInRange = bars.length > 0 ? 1 : 0;
+  }
+
+  const coveragePct = Math.max(0, Math.min(100, Math.round((actualBarsInRange / expectedBars) * 100)));
+  const isComplete = reasons.size === 0;
+
+  return {
+    isComplete,
+    coveragePct,
+    expectedBars,
+    actualBars: actualBarsInRange,
+    missingBars,
+    missingReasons: Array.from(reasons),
+  };
 }
 
 /**

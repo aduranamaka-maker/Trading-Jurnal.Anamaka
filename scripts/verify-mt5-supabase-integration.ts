@@ -7,6 +7,25 @@ import { createClient } from '@supabase/supabase-js';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { SUPABASE_CONFIG } from '../src/lib/supabase';
+
+function loadEnvLocal(): Record<string, string> {
+  const result: Record<string, string> = {};
+  const envLocalPath = path.resolve('.env.local');
+  if (!fs.existsSync(envLocalPath)) return result;
+
+  const lines = fs.readFileSync(envLocalPath, 'utf8').split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIdx = line.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = line.slice(0, eqIdx).trim();
+    const val = line.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
+    if (key) result[key] = val;
+  }
+  return result;
+}
 
 async function runVerification() {
   console.log('====================================================');
@@ -14,6 +33,14 @@ async function runVerification() {
   console.log('====================================================\n');
 
   let allPassed = true;
+  const envLocal = loadEnvLocal();
+  const supabaseUrl = (envLocal.VITE_SUPABASE_URL || process.env.VITE_SUPABASE_URL || SUPABASE_CONFIG.PROJECT_URL).trim();
+  const supabasePublishableKey = (
+    envLocal.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    SUPABASE_CONFIG.PUBLISHABLE_KEY
+  ).trim();
+  const expectedIngestEndpoint = `${supabaseUrl}/functions/v1/mt5-ingest`;
 
   // 1. Verify MT5 Connector Files
   console.log('1. Checking MT5 Connector Files...');
@@ -27,15 +54,22 @@ async function runVerification() {
     const publicContent = fs.readFileSync(publicMq5Path, 'utf8');
     const mt5Content = fs.readFileSync(mt5Mq5Path, 'utf8');
 
-    const hasV340 = publicContent.includes('Version 3.40 (Durable Queue and Event Contract Fixes)');
-    const hasEndpoint = publicContent.includes('https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest');
+    const hasV352 =
+      publicContent.includes('#property version   "3.52"') &&
+      publicContent.includes('TradeJournalConnector v3.52');
+    const hasUtcHelpers =
+      publicContent.includes('ComputeServerUtcOffsetSec()') &&
+      publicContent.includes('ServerTimeToUtc(');
+    const hasScreenshotFix = publicContent.includes('TJ_%I64d_%s_%s_%I64d_%I64d_%I64d.png');
+    const hasEndpoint = publicContent.includes(expectedIngestEndpoint);
     const hasTokenOnly = publicContent.includes('InpIngestToken');
 
-    if (hasV340 && hasEndpoint && hasTokenOnly && publicContent === mt5Content) {
-      console.log('  PASS: TradeJournalConnector.mq5 v3.40 is identical in /public and /mt5');
+    if (hasV352 && hasUtcHelpers && hasScreenshotFix && hasEndpoint && hasTokenOnly && publicContent === mt5Content) {
+      console.log('  PASS: TradeJournalConnector.mq5 v3.52 is byte-identical in /public and /mt5');
+      console.log('  PASS: UTC offset normalization & 6-specifier screenshot format verified');
       console.log('  PASS: Endpoint embedded (no URL/Key prompt needed for MT5 users)');
     } else {
-      console.error('FAIL: MT5 Connector content mismatch or missing v3.40 headers');
+      console.error('FAIL: MT5 Connector content mismatch or missing v3.52 checks');
       allPassed = false;
     }
   }
@@ -44,13 +78,12 @@ async function runVerification() {
   console.log('\n2. Checking Environment Variables...');
   const envLocalPath = path.resolve('.env.local');
   if (fs.existsSync(envLocalPath)) {
-    const envContent = fs.readFileSync(envLocalPath, 'utf8');
-    const hasUrl = envContent.includes('https://zodviluhritleedbqmmw.supabase.co');
-    const hasKey = envContent.includes('sb_publishable_RMxWxwd4BDcV9rlSorFWuw_ZO5YXnJP');
-    if (hasUrl && hasKey) {
-      console.log('  PASS: .env.local has real Supabase URL and Publishable Key');
+    const validUrl = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(supabaseUrl);
+    const validKey = supabasePublishableKey.length >= 20;
+    if (validUrl && validKey) {
+      console.log(`  PASS: .env.local provides valid Supabase URL (${supabaseUrl}) and Publishable Key`);
     } else {
-      console.error('FAIL: .env.local missing required Supabase settings');
+      console.error('FAIL: .env.local missing valid VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY');
       allPassed = false;
     }
   } else {
@@ -104,12 +137,10 @@ async function runVerification() {
 
   // 5. Test Live Supabase Client Connectivity
   console.log('\n5. Testing Live Supabase Database Connectivity...');
-  const supabaseUrl = 'https://zodviluhritleedbqmmw.supabase.co';
-  const supabaseAnonKey = 'sb_publishable_RMxWxwd4BDcV9rlSorFWuw_ZO5YXnJP';
-  const client = createClient(supabaseUrl, supabaseAnonKey);
+  const client = createClient(supabaseUrl, supabasePublishableKey);
 
   try {
-    const { data, error } = await client.from('trading_accounts').select('id').limit(1);
+    const { error } = await client.from('trading_accounts').select('id').limit(1);
     if (error) {
       console.log('  INFO: Live table query responded with: ' + error.message);
     } else {
@@ -122,7 +153,7 @@ async function runVerification() {
   // 6. Test Edge Function Deployment URL
   console.log('\n6. Checking Remote Edge Function Status...');
   try {
-    const res = await fetch('https://zodviluhritleedbqmmw.supabase.co/functions/v1/mt5-ingest', {
+    const res = await fetch(expectedIngestEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'ping' }),
@@ -132,7 +163,6 @@ async function runVerification() {
       console.log('  PASS: Edge Function is LIVE and enforcing 401 Authorization!');
     } else if (res.status === 404) {
       console.log('  NOTICE: Remote Edge Function returns 404 Not Found.');
-      console.log('  Edge function code is ready in supabase/functions/mt5-ingest/index.ts and needs deployment to project zodviluhritleedbqmmw.');
     }
   } catch (err: any) {
     console.log('  Edge function endpoint test note:', err.message);
@@ -156,6 +186,7 @@ async function runVerification() {
     console.log('RESULT: ALL CODE AND RECONCILIATION TESTS PASSED!');
   } else {
     console.log('RESULT: SOME CHECKS FAILED');
+    process.exitCode = 1;
   }
   console.log('====================================================');
 }

@@ -1,6 +1,7 @@
-import { sanitizeAccountType, calculateTradeNetPnl } from '../../services/supabaseTradeRepository';
-import { AccountType } from '../../types';
-import { calculateTradeRMultiple, formatRMultiple } from '../calculations';
+import { sanitizeAccountType, calculateTradeNetPnl, resolveTradeFinancials } from '../../services/supabaseTradeRepository';
+import { AccountType, CandleBar, Trade } from '../../types';
+import { calculateMetrics, calculateTradeRMultiple, formatRMultiple } from '../calculations';
+import { assessCandleRangeCompleteness, parseUtcTimestampSec } from '../replayEngine';
 
 function runAssertions() {
   console.log('======================================================');
@@ -129,6 +130,90 @@ function runAssertions() {
   const parsed = serialized.split(',').map((s: string) => s.trim()).filter(Boolean);
   assert(parsed.length === 3, 'Multiple emotions correctly parsed from comma string');
   assert(parsed[1] === 'Patient', 'Second emotion correctly preserved');
+
+  // 7. MT5 Financial Resolution & Accounting Accuracy
+  console.log('\n--- 7. MT5 Financial Resolution & Zero-Loss R/R ---');
+  const mt5Resolved = resolveTradeFinancials(
+    {
+      source: 'MT5',
+      mt5_ticket: 551234,
+      gross_pnl_usd: 150.0,
+      net_pnl_usd: 145.3,
+      fees_usd: -3.5,
+      commission: 0, // DB default 0 must not shadow fees_usd
+      swap_usd: -1.2,
+      swap: 0,
+      entry_price: 1.08,
+      exit_price: 1.0815,
+      quantity: 1.0,
+    },
+    'CLOSED',
+    'LONG'
+  );
+  assert(mt5Resolved.grossPnl === 150.0, `MT5 grossPnl read from gross_pnl_usd: ${mt5Resolved.grossPnl}`);
+  assert(mt5Resolved.netPnl === 145.3, `MT5 netPnl read from net_pnl_usd: ${mt5Resolved.netPnl}`);
+  assert(mt5Resolved.commission === 3.5, `MT5 commission magnitude resolved from fees_usd: ${mt5Resolved.commission}`);
+  assert(mt5Resolved.swap === -1.2, `MT5 signed swap resolved from swap_usd: ${mt5Resolved.swap}`);
+
+  const zeroLossTrades: Trade[] = [
+    {
+      id: 't-rr-1',
+      journalId: 'j-1',
+      symbol: 'EURUSD',
+      direction: 'LONG',
+      status: 'CLOSED',
+      entryTime: '2026-11-10T10:00:00Z',
+      entryPrice: 1.08,
+      volume: 1,
+      commission: 0,
+      swap: 0,
+      grossPnl: 250,
+      netPnl: 250,
+      source: 'MT5_EA',
+      events: [],
+      screenshots: [],
+      review: {
+        isComplete: true,
+        strategy: 'Breakout',
+        entryRationale: '',
+        marketConditions: 'Trending Bullish',
+        emotionalState: ['Disciplined'],
+        ruleAdherence: 'Strictly Followed',
+        mistakes: '',
+        lessonsLearned: '',
+        followUpNotes: '',
+      },
+      createdAt: '2026-11-10T10:00:00Z',
+      updatedAt: '2026-11-10T11:00:00Z',
+    },
+  ];
+  const zeroLossMetrics = calculateMetrics(zeroLossTrades, 10000);
+  assert(zeroLossMetrics.winLossRatio === Infinity, 'Zero losses with positive wins yields Infinity winLossRatio');
+  assert(zeroLossMetrics.avgRMultiple === 0, 'Missing stopLoss keeps avgRMultiple at 0 instead of masquerading as R/R');
+
+  // 8. Replay Candle Completeness & Strict UTC Parsing
+  console.log('\n--- 8. Replay Candle Completeness & UTC Parsing ---');
+  assert(
+    parseUtcTimestampSec('2026-11-10 10:00:00') === parseUtcTimestampSec('2026-11-10T10:00:00Z'),
+    'Naive timestamps are parsed strictly as UTC'
+  );
+  const entryTs = parseUtcTimestampSec('2026-11-10T10:05:00Z');
+  const exitTs = parseUtcTimestampSec('2026-11-10T10:15:00Z');
+  // Provide 10 bars AFTER entry only (missing entry context bars before 10:05)
+  const postEntryOnlyBars: CandleBar[] = Array.from({ length: 12 }, (_, idx) => ({
+    time: entryTs + idx * 60,
+    open: 1.08,
+    high: 1.081,
+    low: 1.079,
+    close: 1.0805,
+    volume: 10,
+  }));
+  const incompleteRes = assessCandleRangeCompleteness(postEntryOnlyBars, entryTs, exitTs, 'M1', false);
+  assert(!incompleteRes.isComplete, 'Detects incomplete range when entry context bars are missing despite >= 10 bars');
+  assert(
+    incompleteRes.missingReasons.includes('MISSING_ENTRY_CONTEXT'),
+    'Flags MISSING_ENTRY_CONTEXT when bars start after entry candle close'
+  );
 
   console.log('\n======================================================');
   console.log(`Synchronization Tests Summary: ${passed}/${total} passed`);

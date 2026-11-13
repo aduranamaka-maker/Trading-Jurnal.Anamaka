@@ -58,6 +58,126 @@ export function calculateTradeNetPnl(
   return Number((diff * quantity * multiplier).toFixed(2));
 }
 
+function toFiniteNumberOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+export interface ResolvedTradeFinancials {
+  netPnl: number;
+  grossPnl: number;
+  commission: number; // Always positive cost magnitude for display (-commission in UI)
+  swap: number; // Signed swap value
+}
+
+/**
+ * Resolves trade accounting values accurately from a Supabase `trades` record.
+ * - Uses `net_pnl_usd` first, then `net_pnl`, then theoretical fallback for CLOSED trades.
+ * - Reads `gross_pnl_usd` / `gross_pnl` directly (never `netPnl + commission + swap`).
+ * - Resolves MT5 `fees_usd` cleanly (overcoming DB default 0 on `commission`) as a positive cost (`Math.abs`).
+ * - Resolves `swap` / `swap_usd` preserving its real sign.
+ */
+export function resolveTradeFinancials(
+  t: any,
+  status: 'OPEN' | 'CLOSED',
+  direction: 'LONG' | 'SHORT',
+  fallback?: {
+    netPnl?: number;
+    grossPnl?: number;
+    commission?: number;
+    swap?: number;
+  }
+): ResolvedTradeFinancials {
+  const isMt5 = String(t.source || '').toUpperCase() === 'MT5' || Boolean(t.mt5_ticket);
+
+  const netUsd = toFiniteNumberOrNull(t.net_pnl_usd);
+  const netCol = toFiniteNumberOrNull(t.net_pnl);
+  const grossUsd = toFiniteNumberOrNull(t.gross_pnl_usd);
+  const grossCol = toFiniteNumberOrNull(t.gross_pnl);
+  const feesUsd = toFiniteNumberOrNull(t.fees_usd);
+  const commCol = toFiniteNumberOrNull(t.commission);
+  const swapUsd = toFiniteNumberOrNull(t.swap_usd);
+  const swapCol = toFiniteNumberOrNull(t.swap);
+
+  let rawCommission = 0;
+  if (isMt5) {
+    if (feesUsd !== null && (feesUsd !== 0 || commCol === null || commCol === 0)) {
+      rawCommission = feesUsd;
+    } else if (commCol !== null) {
+      rawCommission = commCol;
+    } else if (fallback?.commission !== undefined) {
+      rawCommission = fallback.commission;
+    }
+  } else {
+    if (commCol !== null && (commCol !== 0 || feesUsd === null || feesUsd === 0)) {
+      rawCommission = commCol;
+    } else if (feesUsd !== null) {
+      rawCommission = feesUsd;
+    } else if (fallback?.commission !== undefined) {
+      rawCommission = fallback.commission;
+    }
+  }
+  const commission = Math.abs(Number(rawCommission) || 0);
+
+  let swap = 0;
+  if (isMt5) {
+    if (swapUsd !== null && (swapUsd !== 0 || swapCol === null || swapCol === 0)) {
+      swap = swapUsd;
+    } else if (swapCol !== null) {
+      swap = swapCol;
+    } else if (fallback?.swap !== undefined) {
+      swap = fallback.swap;
+    }
+  } else {
+    if (swapCol !== null && (swapCol !== 0 || swapUsd === null || swapUsd === 0)) {
+      swap = swapCol;
+    } else if (swapUsd !== null) {
+      swap = swapUsd;
+    } else if (fallback?.swap !== undefined) {
+      swap = fallback.swap;
+    }
+  }
+  swap = Number(swap) || 0;
+
+  let netPnl = 0;
+  if (netUsd !== null) {
+    netPnl = netUsd;
+  } else if (netCol !== null) {
+    netPnl = netCol;
+  } else if (fallback?.netPnl !== undefined) {
+    netPnl = fallback.netPnl;
+  } else if (status === 'CLOSED' && t.exit_price) {
+    netPnl = calculateTradeNetPnl(
+      direction,
+      Number(t.entry_price),
+      Number(t.exit_price),
+      Number(t.quantity || 1)
+    );
+  }
+
+  let grossPnl = netPnl;
+  if (isMt5) {
+    if (grossUsd !== null) {
+      grossPnl = grossUsd;
+    } else if (grossCol !== null) {
+      grossPnl = grossCol;
+    } else if (fallback?.grossPnl !== undefined) {
+      grossPnl = fallback.grossPnl;
+    }
+  } else {
+    if (grossCol !== null) {
+      grossPnl = grossCol;
+    } else if (grossUsd !== null) {
+      grossPnl = grossUsd;
+    } else if (fallback?.grossPnl !== undefined) {
+      grossPnl = fallback.grossPnl;
+    }
+  }
+
+  return { netPnl, grossPnl, commission, swap };
+}
+
 /**
  * Supabase-backed implementation of ITradeRepository.
  * Synchronized with the real Supabase schema:
@@ -357,9 +477,79 @@ export class SupabaseTradeRepository implements ITradeRepository {
   }
 
   /**
+   * Loads deduplicated chronological execution events for given trade IDs strictly for Order Timeline display.
+   * Never summed into trade PnL/commission/swap (authoritative totals live on `trades`).
+   */
+  private async fetchEventsForTrades(
+    userId: string,
+    tradeIds: string[]
+  ): Promise<Map<string, TradeEvent[]>> {
+    const eventsByTradeId = new Map<string, TradeEvent[]>();
+    if (!tradeIds || tradeIds.length === 0) {
+      return eventsByTradeId;
+    }
+
+    try {
+      const { data: rows, error: evError } = await this.client
+        .from('trade_events')
+        .select('id, trade_id, event_type, timestamp, price, volume, sl, tp, realized_pnl, note, mt5_deal_ticket, idempotency_key')
+        .eq('user_id', userId)
+        .in('trade_id', tradeIds)
+        .order('timestamp', { ascending: true });
+
+      if (evError || !rows || rows.length === 0) {
+        return eventsByTradeId;
+      }
+
+      const seenKeysByTrade = new Map<string, Set<string>>();
+
+      for (const row of rows as any[]) {
+        if (!row?.trade_id) continue;
+        const tradeId = String(row.trade_id);
+        let seen = seenKeysByTrade.get(tradeId);
+        if (!seen) {
+          seen = new Set<string>();
+          seenKeysByTrade.set(tradeId, seen);
+        }
+
+        const dedupKey = row.idempotency_key
+          ? `idemp:${row.idempotency_key}`
+          : row.mt5_deal_ticket
+          ? `deal:${row.mt5_deal_ticket}:${row.event_type}`
+          : `id:${row.id}`;
+
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+
+        const list = eventsByTradeId.get(tradeId) || [];
+        list.push({
+          id: String(row.id),
+          timestamp: row.timestamp,
+          type: (row.event_type || 'POSITION_FILLED') as TradeEvent['type'],
+          price: toFiniteNumberOrNull(row.price) ?? undefined,
+          volume: toFiniteNumberOrNull(row.volume) ?? undefined,
+          sl: toFiniteNumberOrNull(row.sl) ?? undefined,
+          tp: toFiniteNumberOrNull(row.tp) ?? undefined,
+          realizedPnl: toFiniteNumberOrNull(row.realized_pnl) ?? undefined,
+          note: row.note || undefined,
+        });
+        eventsByTradeId.set(tradeId, list);
+      }
+    } catch (err) {
+      console.warn('Could not load trade_events timeline:', err);
+    }
+
+    return eventsByTradeId;
+  }
+
+  /**
    * Maps a database trade record to the application's domain Trade model.
    */
-  private mapTradeRecordToTrade(t: any, screenshots: ScreenshotMeta[] = []): Trade {
+  private mapTradeRecordToTrade(
+    t: any,
+    screenshots: ScreenshotMeta[] = [],
+    loadedEvents?: TradeEvent[]
+  ): Trade {
     // Harmonize direction: DB is 'long' | 'short' -> UI expects 'LONG' | 'SHORT'
     const rawDir = String(t.direction || 'long').toUpperCase();
     const direction: 'LONG' | 'SHORT' = rawDir === 'SHORT' ? 'SHORT' : 'LONG';
@@ -368,18 +558,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const rawStatus = String(t.status || 'closed').toUpperCase();
     const status: 'OPEN' | 'CLOSED' = rawStatus === 'OPEN' ? 'OPEN' : 'CLOSED';
 
-    // PnL: Prefer net_pnl_usd first, then net_pnl, then calculate theoretical value if CLOSED with exit_price.
-    let netPnl = 0;
-    if (t.net_pnl_usd !== null && t.net_pnl_usd !== undefined) {
-      netPnl = Number(t.net_pnl_usd);
-    } else if (t.net_pnl !== null && t.net_pnl !== undefined) {
-      netPnl = Number(t.net_pnl);
-    } else if (status === 'CLOSED' && t.exit_price) {
-      netPnl = calculateTradeNetPnl(direction, Number(t.entry_price), Number(t.exit_price), Number(t.quantity || 1));
-    }
-
-    const commission = Number(t.commission ?? t.fees_usd ?? 0);
-    const swap = Number(t.swap ?? t.swap_usd ?? 0);
+    const { netPnl, grossPnl, commission, swap } = resolveTradeFinancials(t, status, direction);
 
     const isReviewComplete = t.review_complete !== undefined && t.review_complete !== null
       ? Boolean(t.review_complete)
@@ -415,27 +594,32 @@ export class SupabaseTradeRepository implements ITradeRepository {
       exitReason: exitReasonStr,
     };
 
-    const events: TradeEvent[] = [
-      {
-        id: `ev-open-${t.id}`,
-        timestamp: t.opened_at,
-        type: 'ORDER_OPEN',
-        price: numEntry,
-        volume: Number(t.quantity),
-        sl: numSl,
-        tp: numTp,
-      },
-    ];
+    let events: TradeEvent[];
+    if (loadedEvents && loadedEvents.length > 0) {
+      events = loadedEvents;
+    } else {
+      events = [
+        {
+          id: `ev-open-${t.id}`,
+          timestamp: t.opened_at,
+          type: 'ORDER_OPEN',
+          price: numEntry,
+          volume: Number(t.quantity),
+          sl: numSl,
+          tp: numTp,
+        },
+      ];
 
-    if (status === 'CLOSED' && t.closed_at) {
-      events.push({
-        id: `ev-close-${t.id}`,
-        timestamp: t.closed_at,
-        type: 'POSITION_CLOSED',
-        price: numExit,
-        volume: Number(t.quantity),
-        realizedPnl: netPnl,
-      });
+      if (status === 'CLOSED' && t.closed_at) {
+        events.push({
+          id: `ev-close-${t.id}`,
+          timestamp: t.closed_at,
+          type: 'POSITION_CLOSED',
+          price: numExit,
+          volume: Number(t.quantity),
+          realizedPnl: netPnl,
+        });
+      }
     }
 
     return {
@@ -453,7 +637,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       takeProfit: numTp,
       commission,
       swap,
-      grossPnl: netPnl + commission + swap,
+      grossPnl,
       netPnl,
       rMultiple,
       mt5Ticket: t.mt5_ticket ? String(t.mt5_ticket) : undefined,
@@ -486,10 +670,17 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
     const tradeList = tradesData || [];
     const tradeIds = tradeList.map((t: any) => t.id).filter(Boolean);
-    const screenshotsByTradeId = await this.fetchScreenshotsForTrades(userId, tradeIds);
+    const [screenshotsByTradeId, eventsByTradeId] = await Promise.all([
+      this.fetchScreenshotsForTrades(userId, tradeIds),
+      this.fetchEventsForTrades(userId, tradeIds),
+    ]);
 
     return tradeList.map((t: any) =>
-      this.mapTradeRecordToTrade(t, screenshotsByTradeId.get(t.id) || [])
+      this.mapTradeRecordToTrade(
+        t,
+        screenshotsByTradeId.get(t.id) || [],
+        eventsByTradeId.get(t.id)
+      )
     );
   }
 
@@ -509,8 +700,11 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
     if (!t) return null;
 
-    const screenshotsMap = await this.fetchScreenshotsForTrades(userId, [t.id]);
-    return this.mapTradeRecordToTrade(t, screenshotsMap.get(t.id) || []);
+    const [screenshotsMap, eventsMap] = await Promise.all([
+      this.fetchScreenshotsForTrades(userId, [t.id]),
+      this.fetchEventsForTrades(userId, [t.id]),
+    ]);
+    return this.mapTradeRecordToTrade(t, screenshotsMap.get(t.id) || [], eventsMap.get(t.id));
   }
 
   async createTrade(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>): Promise<Trade> {
@@ -581,19 +775,19 @@ export class SupabaseTradeRepository implements ITradeRepository {
       insertedTrade = res2;
     }
 
-    const netPnl = insertedTrade.net_pnl_usd !== null && insertedTrade.net_pnl_usd !== undefined
-      ? Number(insertedTrade.net_pnl_usd)
-      : (insertedTrade.net_pnl !== null && insertedTrade.net_pnl !== undefined
-        ? Number(insertedTrade.net_pnl)
-        : (data.netPnl !== undefined ? data.netPnl : calculateTradeNetPnl(
-            insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
-            Number(insertedTrade.entry_price),
-            insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined,
-            Number(insertedTrade.quantity)
-          )));
-
-    const commission = Number(insertedTrade.commission ?? data.commission ?? 0);
-    const swap = Number(insertedTrade.swap ?? data.swap ?? 0);
+    const insStatus = insertedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
+    const insDirection = insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
+    const { netPnl, grossPnl, commission, swap } = resolveTradeFinancials(
+      insertedTrade,
+      insStatus,
+      insDirection,
+      {
+        netPnl: data.netPnl,
+        grossPnl: data.grossPnl,
+        commission: data.commission,
+        swap: data.swap,
+      }
+    );
     const isReviewComplete = insertedTrade.review_complete !== undefined && insertedTrade.review_complete !== null
       ? Boolean(insertedTrade.review_complete)
       : Boolean(insertedTrade.notes || insertedTrade.setup);
@@ -613,8 +807,6 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const numExit = insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined;
     const numSl = insertedTrade.stop_loss ? Number(insertedTrade.stop_loss) : undefined;
     const numTp = insertedTrade.take_profit ? Number(insertedTrade.take_profit) : undefined;
-    const insStatus = insertedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
-    const insDirection = insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
 
     const rMultiple = data.rMultiple !== undefined
       ? data.rMultiple
@@ -635,7 +827,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       takeProfit: numTp,
       commission,
       swap,
-      grossPnl: netPnl + commission + swap,
+      grossPnl,
       netPnl,
       rMultiple,
       mt5Ticket: insertedTrade.mt5_ticket ? String(insertedTrade.mt5_ticket) : undefined,
@@ -738,19 +930,19 @@ export class SupabaseTradeRepository implements ITradeRepository {
       updatedTrade = res2;
     }
 
-    const netPnl = updatedTrade.net_pnl_usd !== null && updatedTrade.net_pnl_usd !== undefined
-      ? Number(updatedTrade.net_pnl_usd)
-      : (updatedTrade.net_pnl !== null && updatedTrade.net_pnl !== undefined
-        ? Number(updatedTrade.net_pnl)
-        : (updates.netPnl !== undefined ? updates.netPnl : calculateTradeNetPnl(
-            updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT',
-            Number(updatedTrade.entry_price),
-            updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined,
-            Number(updatedTrade.quantity)
-          )));
-
-    const commission = Number(updatedTrade.commission ?? updates.commission ?? 0);
-    const swap = Number(updatedTrade.swap ?? updates.swap ?? 0);
+    const updStatus = updatedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
+    const updDirection = updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
+    const { netPnl, grossPnl, commission, swap } = resolveTradeFinancials(
+      updatedTrade,
+      updStatus,
+      updDirection,
+      {
+        netPnl: updates.netPnl,
+        grossPnl: updates.grossPnl,
+        commission: updates.commission,
+        swap: updates.swap,
+      }
+    );
     const isReviewComplete = updatedTrade.review_complete !== undefined && updatedTrade.review_complete !== null
       ? Boolean(updatedTrade.review_complete)
       : Boolean(updatedTrade.notes || updatedTrade.setup);
@@ -770,15 +962,17 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const numExit = updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined;
     const numSl = updatedTrade.stop_loss ? Number(updatedTrade.stop_loss) : undefined;
     const numTp = updatedTrade.take_profit ? Number(updatedTrade.take_profit) : undefined;
-    const updStatus = updatedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
-    const updDirection = updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
 
     const rMultiple = updates.rMultiple !== undefined
       ? updates.rMultiple
       : calculateTradeRMultiple(updDirection, numEntry, numExit, numSl, numTp, updStatus);
 
-    const screenshotsMap = await this.fetchScreenshotsForTrades(userId, [id]);
+    const [screenshotsMap, eventsMap] = await Promise.all([
+      this.fetchScreenshotsForTrades(userId, [id]),
+      this.fetchEventsForTrades(userId, [id]),
+    ]);
     const screenshots = updates.screenshots || screenshotsMap.get(id) || [];
+    const events = eventsMap.get(id) || updates.events || [];
 
     return {
       id: updatedTrade.id,
@@ -795,12 +989,12 @@ export class SupabaseTradeRepository implements ITradeRepository {
       takeProfit: numTp,
       commission,
       swap,
-      grossPnl: netPnl + commission + swap,
+      grossPnl,
       netPnl,
       rMultiple,
       mt5Ticket: updatedTrade.mt5_ticket ? String(updatedTrade.mt5_ticket) : undefined,
       source: (updatedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
-      events: [],
+      events,
       screenshots,
       review: {
         isComplete: isReviewComplete,

@@ -11,6 +11,7 @@ import {
 } from 'lightweight-charts';
 import { CandleBar, Trade } from '../../types';
 import { formatCurrency, formatPrice } from '../../utils/calculations';
+import { formatUtcTime } from '../../utils/replayEngine';
 
 interface ReplayCandleChartProps {
   bars: CandleBar[];
@@ -288,7 +289,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       });
     }
 
-    if (markers.length > 0 && (candleSeriesRef.current as any).setMarkers) {
+    if ((candleSeriesRef.current as any).setMarkers) {
       (candleSeriesRef.current as any).setMarkers(markers);
     }
   }, [bars, entryCandleTime, exitCandleTime, trade]);
@@ -323,11 +324,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
               </strong>
             </span>
             <span className="text-slate-500">
-              {new Date(activeBar.time * 1000).toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              })}
+              {formatUtcTime(activeBar.time)}
             </span>
           </div>
         )}
@@ -340,7 +337,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       <div className="flex flex-wrap items-center justify-between px-3 py-1 bg-slate-950/90 border-t border-slate-900 text-[10px] text-slate-500 font-mono gap-2">
         <span>
           Replay: {bars.length} visible bars
-          {currentReplayTime && ` · Cursor: ${new Date(currentReplayTime * 1000).toLocaleTimeString()}`}
+          {currentReplayTime && ` · Cursor: ${formatUtcTime(currentReplayTime)}`}
         </span>
         <span className="hidden sm:inline">Powered by Lightweight Charts™</span>
       </div>

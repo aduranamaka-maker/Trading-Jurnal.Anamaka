@@ -1,11 +1,11 @@
 //+------------------------------------------------------------------+
 //|                                       TradeJournalConnector.mq5  |
 //|                   TradeJournal - Professional Trading Analytics  |
-//|                         Version 3.40 (Durable Queue and Event Contract Fixes)         |
+//|                         Version 3.52 (UTC Alignment, Complete Replay Bars & Screenshot Format Fix) |
 //+------------------------------------------------------------------+
 #property copyright "TradeJournal Platform"
 #property link      "https://tradejournal.io"
-#property version   "3.40"
+#property version   "3.52"
 #property description "Sends trade events, SL/TP changes, close data and chart screenshots to TradeJournal via Supabase."
 #property description "Uses per-user Ingest Token. Durable per-account event and screenshot queues."
 #property strict
@@ -77,10 +77,10 @@ int OnInit()
    g_brokerServer  = AccountInfoString(ACCOUNT_SERVER);
 
    Print("==========================================================");
-   Print("TradeJournalConnector v3.40 starting...");
+   Print("TradeJournalConnector v3.52 starting...");
    g_queueFilename = QUEUE_PREFIX + IntegerToString(g_accountNumber) + ".txt";
    g_screenshotQueueFilename = SCREENSHOT_QUEUE_PREFIX + IntegerToString(g_accountNumber) + ".txt";
-   Print("Account: ", g_accountNumber, " | Server: ", g_brokerServer);
+   Print("Account: ", g_accountNumber, " | Server: ", g_brokerServer, " | Server UTC offset (sec): ", ComputeServerUtcOffsetSec());
 
    if(StringLen(InpIngestToken) < 20)
    {
@@ -168,7 +168,8 @@ void HandleDealAdd(const ulong dealTicket)
    double profit  = HistoryDealGetDouble(dealTicket, DEAL_PROFIT);
    double comm    = HistoryDealGetDouble(dealTicket, DEAL_COMMISSION);
    double swap    = HistoryDealGetDouble(dealTicket, DEAL_SWAP);
-   datetime time  = (datetime)HistoryDealGetInteger(dealTicket, DEAL_TIME);
+   datetime serverTime = (datetime)HistoryDealGetInteger(dealTicket, DEAL_TIME);
+   datetime time       = ServerTimeToUtc(serverTime);
 
    if(dealType != DEAL_TYPE_BUY && dealType != DEAL_TYPE_SELL) return;
 
@@ -205,7 +206,7 @@ void HandleDealAdd(const ulong dealTicket)
       ev.eventType = "POSITION_FILLED";
 
       if(InpSyncHistoryBars)
-         SyncTradeHistoricalCandles(sym, time, posId);
+         SyncTradeHistoricalCandles(sym, serverTime, posId);
 
       if(InpVerboseLogging)
          Print("ENTRY recorded | Pos #", posId, " | ", sym, " | Vol: ", vol, " | Price: ", price);
@@ -229,7 +230,7 @@ void HandleDealAdd(const ulong dealTicket)
          ev.eventType = "POSITION_CLOSED";
 
          if(InpSyncHistoryBars)
-            SyncTradeHistoricalCandles(sym, time, posId);
+            SyncTradeHistoricalCandles(sym, serverTime, posId);
 
          if(InpVerboseLogging)
             Print("FULL CLOSE | Pos #", posId, " | Profit: ", profit);
@@ -327,7 +328,7 @@ void HandlePositionOrOrderChange(const MqlTradeTransaction &trans)
    double volume = PositionGetDouble(POSITION_VOLUME);
    double openPrice = PositionGetDouble(POSITION_PRICE_OPEN);
    string direction = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY) ? "LONG" : "SHORT";
-   datetime eventTime = TimeCurrent();
+   datetime eventTime = ServerTimeToUtc(TimeCurrent());
    long tick = (long)GetTickCount();
    double point = MathMax(SymbolInfoDouble(sym, SYMBOL_POINT), 0.00000001);
 
@@ -381,9 +382,9 @@ string CaptureChartScreenshotToFile(string tag, long positionId, string symbol)
    StringReplace(safeSymbol, "\\", "_");
    StringReplace(safeSymbol, "|", "_");
 
-   string filename = StringFormat("TJ_%I64d_%s_%s_%I64d_%I64d.png",
+   string filename = StringFormat("TJ_%I64d_%s_%s_%I64d_%I64d_%I64d.png",
                                   g_accountNumber, safeSymbol, tag, positionId,
-                                  (long)TimeCurrent(), (long)GetTickCount());
+                                  (long)ServerTimeToUtc(TimeCurrent()), (long)GetTickCount());
    if(!ChartScreenShot(0, filename, InpScreenshotWidth, InpScreenshotHeight, ALIGN_RIGHT))
    {
       if(InpVerboseLogging) Print("Screenshot failed for ", filename, "; error=", GetLastError());
@@ -506,7 +507,7 @@ bool UploadScreenshotFile(string filename, string tag, long positionId, string s
    json += "\"screenshot_type\":\"" + tag + "\",";
    json += "\"filename\":\"" + JsonEscape(filename) + "\",";
    json += "\"image_base64\":\"" + base64 + "\",";
-   json += "\"timestamp\":" + IntegerToString((long)TimeCurrent());
+   json += "\"timestamp\":" + IntegerToString((long)ServerTimeToUtc(TimeCurrent()));
    json += "}";
 
    return SendHttpRequest(json);
@@ -573,7 +574,7 @@ void SyncTradeHistoricalCandles(string symbol, datetime tradeTime, long position
          if(i > 0) json += ",";
 
          json += "{";
-         json += "\"time\":" + IntegerToString((long)rates[i].time) + ",";
+         json += "\"time\":" + IntegerToString((long)ServerTimeToUtc(rates[i].time)) + ",";
          json += "\"open\":" + DoubleToString(rates[i].open, digits) + ",";
          json += "\"high\":" + DoubleToString(rates[i].high, digits) + ",";
          json += "\"low\":" + DoubleToString(rates[i].low, digits) + ",";
@@ -885,3 +886,20 @@ string JsonEscape(string value)
 
    return value;
 }
+
+//+------------------------------------------------------------------+
+//| Broker server time -> UTC conversion helpers                     |
+//+------------------------------------------------------------------+
+int ComputeServerUtcOffsetSec()
+{
+   long diff = (long)TimeTradeServer() - (long)TimeGMT();
+   // Round to nearest 15 minutes (900 sec) to absorb millisecond boundary drift
+   return (int)(MathRound((double)diff / 900.0) * 900);
+}
+
+datetime ServerTimeToUtc(datetime serverTime)
+{
+   if(serverTime <= 0) return serverTime;
+   return (datetime)((long)serverTime - ComputeServerUtcOffsetSec());
+}
+

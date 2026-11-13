@@ -107,10 +107,10 @@ export default function App() {
 
   // Initialize auth listener and MT5 delivery service
   useEffect(() => {
-    const startDeliverySync = () => {
-      mt5DeliveryService.start(async (msg, matchedTrade) => {
+    const startDeliverySync = (userId: string) => {
+      mt5DeliveryService.start(userId, async (msg, matchedTrade) => {
         if (matchedTrade) {
-          // Instantly update trades list and analytics state in React without full refetch (Requirement 4)
+          // Instantly update trades list and analytics state in React without full refetch
           setTrades((prev) => {
             const exists = prev.some((t) => t.id === matchedTrade.id);
             if (exists) {
@@ -121,9 +121,15 @@ export default function App() {
 
           // If current trade detail view is open for this trade, update it live
           setInspectingTrade((current) => (current?.id === matchedTrade.id ? matchedTrade : current));
-        } else {
-          // For ORDER_OPEN or metadata syncs, light refresh
-          await loadData();
+
+          // Silently refresh account balances in background on close/partial close without locking UI
+          const evType = msg.payload?.event_type;
+          if (evType === 'POSITION_CLOSED' || evType === 'PARTIAL_CLOSE') {
+            tradeRepository
+              .getJournals()
+              .then((freshJournals) => setJournals(freshJournals))
+              .catch(() => {});
+          }
         }
 
         const symbol = msg.payload?.symbol || '';
@@ -140,7 +146,7 @@ export default function App() {
         setupRepositoryForUser(user);
         if (user) {
           loadData();
-          startDeliverySync();
+          startDeliverySync(user.id);
         } else {
           mt5DeliveryService.stop();
           setLoading(false);
@@ -154,7 +160,7 @@ export default function App() {
           setupRepositoryForUser(user);
           if (user) {
             loadData();
-            startDeliverySync();
+            startDeliverySync(user.id);
           } else {
             mt5DeliveryService.stop();
             setJournals([]);
@@ -176,6 +182,7 @@ export default function App() {
 
   // Sign out handler
   const handleSignOut = async () => {
+    mt5DeliveryService.stop();
     if (supabase) {
       await supabase.auth.signOut();
     }

@@ -4,17 +4,32 @@
  * and high-fidelity deterministic candle generation for offline demo trades.
  */
 
-import { CandleBar, ReplayDataset, ReplayTimeframe, Trade } from '../types';
+import { CandleBar, CandleRangeCompleteness, ReplayDataset, ReplayTimeframe, Trade } from '../types';
 import { replayCacheService } from './replayCacheService';
-import { getTimeframeDurationSeconds, validateCandleBars } from '../utils/replayEngine';
+import {
+  assessCandleRangeCompleteness,
+  getTimeframeDurationSeconds,
+  parseUtcTimestampSec,
+  validateCandleBars,
+} from '../utils/replayEngine';
 import { supabase } from '../lib/supabase';
 
 export interface CandleFetchResult {
   dataset: ReplayDataset;
   source: 'INDEXED_DB' | 'MT5_CLOUD' | 'DEMO_SEED';
   isOffline: boolean;
+  completeness: CandleRangeCompleteness;
   error?: string;
 }
+
+const EMPTY_COMPLETENESS: CandleRangeCompleteness = {
+  isComplete: false,
+  coveragePct: 0,
+  expectedBars: 1,
+  actualBars: 0,
+  missingBars: 1,
+  missingReasons: ['NO_BARS'],
+};
 
 class HistoricalCandleService {
   /**
@@ -25,17 +40,19 @@ class HistoricalCandleService {
     timeframe: ReplayTimeframe,
     userId: string = 'demo_local'
   ): Promise<CandleFetchResult> {
-    const entrySec = Math.floor(new Date(trade.entryTime).getTime() / 1000);
-    const exitSec = trade.exitTime
-      ? Math.floor(new Date(trade.exitTime).getTime() / 1000)
-      : entrySec + 3600;
+    const entrySec = parseUtcTimestampSec(trade.entryTime);
+    const isOpenTrade = trade.status === 'OPEN' || !trade.exitTime;
+    const rawExitSec = trade.exitTime ? parseUtcTimestampSec(trade.exitTime) : 0;
+    const exitSec = !isOpenTrade && rawExitSec > entrySec ? rawExitSec : Math.max(entrySec + 3600, Math.floor(Date.now() / 1000));
 
     const durationSec = getTimeframeDurationSeconds(timeframe);
     // Request 50 context bars before entry and 20 bars after exit
     const startSec = entrySec - 50 * durationSec;
-    const endSec = exitSec + 20 * durationSec;
+    const endSec = (!isOpenTrade && rawExitSec > entrySec ? rawExitSec : entrySec + 3600) + 20 * durationSec;
 
-    // 1. Try IndexedDB offline cache first
+    let cachedFallback: { bars: CandleBar[]; completeness: CandleRangeCompleteness } | null = null;
+
+    // 1. Try IndexedDB offline cache first — ONLY short-circuit if dataset passes full range completeness or user is offline/demo
     try {
       const cachedBars = await replayCacheService.getCachedCandles(
         userId,
@@ -48,56 +65,101 @@ class HistoricalCandleService {
       if (cachedBars && cachedBars.length > 0) {
         const validation = validateCandleBars(cachedBars);
         if (validation.valid) {
-          return {
-            dataset: {
-              id: `cached_${trade.symbol}_${timeframe}_${trade.id}`,
-              userId,
-              symbol: trade.symbol,
-              timeframe,
-              startTime: cachedBars[0].time,
-              endTime: cachedBars[cachedBars.length - 1].time,
-              bars: cachedBars,
+          const completeness = assessCandleRangeCompleteness(
+            cachedBars,
+            entrySec,
+            rawExitSec,
+            timeframe,
+            isOpenTrade
+          );
+          cachedFallback = { bars: cachedBars, completeness };
+
+          if (completeness.isComplete || !navigator.onLine || userId === 'demo_local') {
+            return {
+              dataset: {
+                id: `cached_${trade.symbol}_${timeframe}_${trade.id}`,
+                userId,
+                symbol: trade.symbol,
+                timeframe,
+                startTime: cachedBars[0].time,
+                endTime: cachedBars[cachedBars.length - 1].time,
+                bars: cachedBars,
+                source: 'INDEXED_DB',
+                cachedAt: new Date().toISOString(),
+                completeness,
+              },
               source: 'INDEXED_DB',
-              cachedAt: new Date().toISOString(),
-            },
-            source: 'INDEXED_DB',
-            isOffline: !navigator.onLine,
-          };
+              isOffline: !navigator.onLine,
+              completeness,
+            };
+          }
         }
       }
     } catch (e) {
       console.warn('Cache lookup failed, proceeding to cloud/generator:', e);
     }
 
-    // 2. If online and Supabase is configured, attempt cloud database fetch
+    // 2. If online and Supabase is configured, fetch paginated historical bars from mt5_candle_bars
     if (navigator.onLine && supabase && userId !== 'demo_local') {
       try {
         const startDateIso = new Date(startSec * 1000).toISOString();
         const endDateIso = new Date(endSec * 1000).toISOString();
+        const normalizedSymbol = trade.symbol.toUpperCase().trim();
 
-        const { data, error } = await supabase
-          .from('mt5_candle_bars')
-          .select('bar_time, open, high, low, close, volume')
-          .eq('user_id', userId)
-          .eq('symbol', trade.symbol.toUpperCase().trim())
-          .eq('timeframe', timeframe)
-          .gte('bar_time', startDateIso)
-          .lte('bar_time', endDateIso)
-          .order('bar_time', { ascending: true });
+        const rawRows: any[] = [];
+        const pageSize = 1000;
+        const maxRows = 5000;
 
-        if (!error && data && data.length >= 10) {
-          const cloudBars: CandleBar[] = data.map((d) => ({
-            time: Math.floor(new Date(d.bar_time).getTime() / 1000),
-            open: Number(d.open),
-            high: Number(d.high),
-            low: Number(d.low),
-            close: Number(d.close),
-            volume: Number(d.volume) || 0,
-            isClosed: true,
-          }));
+        for (let offset = 0; offset < maxRows; offset += pageSize) {
+          const { data, error } = await supabase
+            .from('mt5_candle_bars')
+            .select('bar_time, open, high, low, close, volume')
+            .eq('user_id', userId)
+            .eq('symbol', normalizedSymbol)
+            .eq('timeframe', timeframe)
+            .gte('bar_time', startDateIso)
+            .lte('bar_time', endDateIso)
+            .order('bar_time', { ascending: true })
+            .range(offset, offset + pageSize - 1);
 
+          if (error) {
+            console.warn('Supabase mt5_candle_bars query error:', error.message);
+            break;
+          }
+          if (!data || data.length === 0) break;
+          rawRows.push(...data);
+          if (data.length < pageSize) break;
+        }
+
+        if (rawRows.length > 0) {
+          // Deduplicate and normalize strictly in UTC ascending order
+          const barByTime = new Map<number, CandleBar>();
+          for (const d of rawRows) {
+            const barTimeSec = parseUtcTimestampSec(d.bar_time);
+            if (!barTimeSec) continue;
+            barByTime.set(barTimeSec, {
+              time: barTimeSec,
+              open: Number(d.open),
+              high: Number(d.high),
+              low: Number(d.low),
+              close: Number(d.close),
+              volume: Number(d.volume) || 0,
+              isClosed: true,
+            });
+          }
+
+          const cloudBars = Array.from(barByTime.values()).sort((a, b) => a.time - b.time);
           const validation = validateCandleBars(cloudBars);
+
           if (validation.valid) {
+            const completeness = assessCandleRangeCompleteness(
+              cloudBars,
+              entrySec,
+              rawExitSec,
+              timeframe,
+              isOpenTrade
+            );
+
             // Persist into IndexedDB cache for offline access
             await replayCacheService.saveCandles(
               userId,
@@ -118,25 +180,54 @@ class HistoricalCandleService {
                 endTime: cloudBars[cloudBars.length - 1].time,
                 bars: cloudBars,
                 source: 'MT5_CLOUD',
+                completeness,
               },
               source: 'MT5_CLOUD',
               isOffline: false,
+              completeness,
             };
           }
         }
       } catch (cloudErr) {
-        console.warn('Cloud candle fetch failed, fallback to deterministic data:', cloudErr);
+        console.warn('Cloud candle fetch failed:', cloudErr);
       }
     }
 
-    // 3. Fallback: High-fidelity deterministic candle generation matching trade facts
-    // Used ONLY for local demo trades and prototype datasets.
-    const isDemoTrade = userId === 'demo_local' || trade.id.startsWith('trade-') || (trade as any).accountType === 'demo';
+    // If cloud returned nothing new but we have a partial cached dataset, surface it with its incomplete flag
+    if (cachedFallback && cachedFallback.bars.length > 0) {
+      return {
+        dataset: {
+          id: `cached_${trade.symbol}_${timeframe}_${trade.id}`,
+          userId,
+          symbol: trade.symbol,
+          timeframe,
+          startTime: cachedFallback.bars[0].time,
+          endTime: cachedFallback.bars[cachedFallback.bars.length - 1].time,
+          bars: cachedFallback.bars,
+          source: 'INDEXED_DB',
+          cachedAt: new Date().toISOString(),
+          completeness: cachedFallback.completeness,
+        },
+        source: 'INDEXED_DB',
+        isOffline: !navigator.onLine,
+        completeness: cachedFallback.completeness,
+      };
+    }
+
+    // 3. Fallback: Deterministic synthetic candles STRICTLY ONLY for local unauthenticated demo workspace trades
+    // NEVER generate synthetic candles for real users or MT5 trades
+    const isDemoTrade = userId === 'demo_local' && trade.source !== 'MT5_EA' && !trade.mt5Ticket;
 
     if (isDemoTrade) {
       const generatedBars = this.generateRealisticHistoricalBars(trade, timeframe, startSec, endSec);
+      const completeness = assessCandleRangeCompleteness(
+        generatedBars,
+        entrySec,
+        rawExitSec,
+        timeframe,
+        isOpenTrade
+      );
 
-      // Save to IndexedDB cache
       await replayCacheService.saveCandles(
         userId,
         trade.symbol,
@@ -148,7 +239,7 @@ class HistoricalCandleService {
 
       return {
         dataset: {
-          id: `demo_${trade.symbol}_${timeframe}_trade.id`,
+          id: `demo_${trade.symbol}_${timeframe}_${trade.id}`,
           userId,
           symbol: trade.symbol,
           timeframe,
@@ -156,9 +247,11 @@ class HistoricalCandleService {
           endTime: generatedBars[generatedBars.length - 1].time,
           bars: generatedBars,
           source: 'DEMO_SEED',
+          completeness,
         },
         source: 'DEMO_SEED',
         isOffline: !navigator.onLine,
+        completeness,
       };
     }
 
@@ -173,9 +266,11 @@ class HistoricalCandleService {
         endTime: 0,
         bars: [],
         source: 'MT5_CLOUD',
+        completeness: EMPTY_COMPLETENESS,
       },
       source: 'MT5_CLOUD',
       isOffline: !navigator.onLine,
+      completeness: EMPTY_COMPLETENESS,
       error: 'NO_LIVE_CANDLES',
     };
   }
@@ -191,9 +286,9 @@ class HistoricalCandleService {
     endSec: number
   ): CandleBar[] {
     const duration = getTimeframeDurationSeconds(tf);
-    const entrySec = Math.floor(new Date(trade.entryTime).getTime() / 1000);
+    const entrySec = parseUtcTimestampSec(trade.entryTime);
     const exitSec = trade.exitTime
-      ? Math.floor(new Date(trade.exitTime).getTime() / 1000)
+      ? parseUtcTimestampSec(trade.exitTime)
       : entrySec + 3600;
 
     // Align startSec to clean timeframe boundary

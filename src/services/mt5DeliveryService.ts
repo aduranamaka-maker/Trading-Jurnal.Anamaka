@@ -1,19 +1,18 @@
 /**
- * MT5 Durable Delivery & Acknowledgment Service (v4)
+ * MT5 Durable Delivery & Acknowledgment Service (v5)
  *
  * Implements high-throughput, resilient downstream sync from Supabase `mt5-delivery` Edge Function:
- * 1. Active polling interval at ~2 seconds (with automatic pause on tab blur / offline).
- * 2. Immediate wake-up on network reconnect ('online') and tab focus ('visibilitychange').
- * 3. Strict single-flight polling cycle protection (prevents overlapping concurrent poll runs).
- * 4. Idempotency protection with delivery_id and idempotency_key deduplication.
- * 5. Batch-level caching: fetches trade repository state once per batch, eliminating redundant DB queries.
- * 6. Worker-pool concurrency limit (5 concurrent messages) with complete error isolation.
- * 7. Comprehensive event-type reconciliation (POSITION_FILLED, POSITION_CLOSED, PARTIAL_CLOSE,
- *    SL_MODIFIED, TP_MODIFIED, and ORDER_OPEN without fake trade creation).
- * 8. Real-time UI notification passing matched trade entities directly to avoid full-database refetches.
- * 9. Strict conditional ACK contract: sends ACK ONLY after confirmed repository storage.
+ * 1. Private Realtime channel `mt5-delivery:${userId}` listening for `mt5_delivery_available` signal.
+ * 2. Adaptive backup polling with random jitter (only backup; pauses on tab blur / offline).
+ * 3. Immediate wake-up on network reconnect ('online') and tab focus ('visibilitychange').
+ * 4. Strict single-flight polling cycle protection (prevents overlapping concurrent poll runs).
+ * 5. Idempotency protection with delivery_id and idempotency_key deduplication (preserves existing queue).
+ * 6. Batch-level caching: fetches trade repository state once per batch, checking both position_ticket & trade_id.
+ * 7. Worker-pool concurrency limit (5 concurrent messages) with complete error isolation.
+ * 8. Strict conditional ACK contract: sends ACK ONLY after confirmed repository verification AND app state update.
  */
 
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase, SUPABASE_CONFIG } from '../lib/supabase';
 import { tradeRepository } from './tradeRepository';
 import { Trade } from '../types';
@@ -76,25 +75,28 @@ export type MT5ReconciliationHandler = (
 ) => Promise<void> | void;
 
 class MT5DeliveryService {
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  private realtimeChannel: RealtimeChannel | null = null;
+  private currentUserId: string | null = null;
   private isPolling = false;
   private isPollingCycleRunning = false;
+  private isRealtimeConnected = false;
+  private consecutiveEmptyPolls = 0;
   private inFlightDeliveryIds = new Set<string>();
   private processedDeliveryIds = new Set<string>();
   private processedIdempotencyKeys = new Set<string>();
   private listeners: Set<MT5DeliveryListener> = new Set();
-  private pollIntervalMs = 2000; // ~2 seconds for high responsiveness (Requirement 1)
   private onDataReconciledCallback: MT5ReconciliationHandler | null = null;
   private isNetworkOnline: boolean = typeof navigator !== 'undefined' ? navigator.onLine : true;
-  private concurrencyLimit = 5; // Controlled concurrency (Requirement 7)
+  private concurrencyLimit = 5;
 
   constructor() {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
         this.isNetworkOnline = true;
         this.notify({ type: 'reconciled', timestamp: Date.now() });
-        // Immediately trigger claim when internet reconnects (Requirement 3)
         if (this.isPolling) {
+          this.consecutiveEmptyPolls = 0;
           this.pollOnce().catch(() => {});
         }
       });
@@ -104,9 +106,9 @@ class MT5DeliveryService {
         this.notify({ type: 'offline', timestamp: Date.now() });
       });
 
-      // Resume immediately when user switches back to tab (Requirement 2)
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && this.isPolling && this.isNetworkOnline) {
+          this.consecutiveEmptyPolls = 0;
           this.pollOnce().catch(() => {});
         }
       });
@@ -131,63 +133,177 @@ class MT5DeliveryService {
     });
   }
 
-  /**
-   * Start polling for messages when user is authenticated
-   */
-  public start(onDataReconciled?: MT5ReconciliationHandler) {
-    if (onDataReconciled) {
-      this.onDataReconciledCallback = onDataReconciled;
+  private addRandomJitter(baseMs: number, jitterRatio = 0.25): number {
+    const spread = baseMs * jitterRatio;
+    const offset = (Math.random() * 2 - 1) * spread;
+    return Math.max(250, Math.round(baseMs + offset));
+  }
+
+  private computeNextBackupDelayMs(lastClaimedCount: number): number {
+    // When messages are actively queued (e.g. draining backlog), follow up quickly with small jitter
+    if (lastClaimedCount > 0) {
+      return this.addRandomJitter(450, 0.35);
     }
 
-    if (this.isPolling) {
-      return;
+    // Adaptive backoff when queue is empty; slower when Realtime channel is healthy
+    if (this.isRealtimeConnected) {
+      const step = Math.min(this.consecutiveEmptyPolls, 2); // 15s -> 30s -> 60s
+      const base = 15000 * Math.pow(2, step);
+      return this.addRandomJitter(Math.min(base, 60000), 0.2);
     }
 
-    this.isPolling = true;
+    // Fallback polling when Realtime is not subscribed yet: 8s -> 12s -> 18s -> 27s
+    const step = Math.min(this.consecutiveEmptyPolls, 3);
+    const base = 8000 * Math.pow(1.5, step);
+    return this.addRandomJitter(Math.min(base, 30000), 0.2);
+  }
 
-    // Initial immediate poll on start
-    this.pollOnce().catch((err) => {
-      console.warn('Initial MT5 delivery poll failed:', err?.message || err);
-    });
+  private scheduleNextBackupPoll(delayMs: number) {
+    if (this.pollTimer) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
+    if (!this.isPolling) return;
 
-    // Scheduled interval (2000ms)
-    this.pollTimer = setInterval(() => {
+    this.pollTimer = setTimeout(() => {
+      this.pollTimer = null;
       if (!this.isPolling) return;
-      // Pause processing when tab is hidden or offline (Requirement 2)
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        this.scheduleNextBackupPoll(this.addRandomJitter(15000, 0.2));
         return;
       }
       if (!this.isNetworkOnline) {
+        this.scheduleNextBackupPoll(this.addRandomJitter(15000, 0.2));
         return;
       }
       this.pollOnce().catch((err) => {
-        console.warn('Periodic MT5 delivery poll failed:', err?.message || err);
+        console.warn('Backup MT5 delivery poll failed:', err?.message || err);
       });
-    }, this.pollIntervalMs);
+    }, delayMs);
+  }
+
+  private teardownRealtimeChannel() {
+    this.isRealtimeConnected = false;
+    if (this.realtimeChannel && supabase) {
+      const ch = this.realtimeChannel;
+      this.realtimeChannel = null;
+      supabase.removeChannel(ch).catch(() => {});
+    }
+  }
+
+  private setupRealtimeChannel(userId: string) {
+    if (!supabase || !userId) return;
+    this.teardownRealtimeChannel();
+
+    // Ensure private channel auth token is set on Realtime client
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        const token = data?.session?.access_token;
+        if (token && (supabase as any)?.realtime?.setAuth) {
+          (supabase as any).realtime.setAuth(token);
+        }
+      })
+      .catch(() => {});
+
+    this.realtimeChannel = supabase
+      .channel(`mt5-delivery:${userId}`, {
+        config: { private: true },
+      })
+      .on('broadcast', { event: 'mt5_delivery_available' }, () => {
+        // Notification is strictly a wake-up signal; fetch actual data via Edge Function `claim`
+        if (!this.isPolling || !this.isNetworkOnline) return;
+        this.consecutiveEmptyPolls = 0;
+        this.pollOnce().catch((err) => {
+          console.warn('[mt5DeliveryService] Realtime-triggered claim failed:', err?.message || err);
+        });
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          this.isRealtimeConnected = true;
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          this.isRealtimeConnected = false;
+        }
+      });
   }
 
   /**
-   * Stop polling completely (e.g. on logout or app teardown)
+   * Start MT5 delivery sync for an authenticated user (Realtime + adaptive backup polling).
+   */
+  public start(
+    userIdOrHandler?: string | MT5ReconciliationHandler,
+    onDataReconciled?: MT5ReconciliationHandler
+  ) {
+    const userId = typeof userIdOrHandler === 'string' ? userIdOrHandler : null;
+    const handler = typeof userIdOrHandler === 'function' ? userIdOrHandler : onDataReconciled;
+
+    if (handler) {
+      this.onDataReconciledCallback = handler;
+    }
+
+    if (this.isPolling && this.currentUserId === userId) {
+      return;
+    }
+
+    // If switching users, clean up prior user's channel and deduplication state
+    if (this.isPolling && this.currentUserId !== userId) {
+      this.stop();
+      if (handler) {
+        this.onDataReconciledCallback = handler;
+      }
+    }
+
+    this.currentUserId = userId;
+    this.isPolling = true;
+    this.consecutiveEmptyPolls = 0;
+
+    if (userId) {
+      this.setupRealtimeChannel(userId);
+    } else if (supabase) {
+      supabase.auth
+        .getUser()
+        .then(({ data }) => {
+          if (data?.user?.id && this.isPolling && !this.currentUserId) {
+            this.currentUserId = data.user.id;
+            this.setupRealtimeChannel(data.user.id);
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Initial immediate claim on login/start
+    this.pollOnce().catch((err) => {
+      console.warn('Initial MT5 delivery poll failed:', err?.message || err);
+    });
+  }
+
+  /**
+   * Stop Realtime subscription and backup polling completely (e.g. on logout or teardown).
    */
   public stop() {
     this.isPolling = false;
     this.isPollingCycleRunning = false;
+    this.currentUserId = null;
+    this.consecutiveEmptyPolls = 0;
     if (this.pollTimer) {
-      clearInterval(this.pollTimer);
+      clearTimeout(this.pollTimer);
       this.pollTimer = null;
     }
+    this.teardownRealtimeChannel();
     this.inFlightDeliveryIds.clear();
+    this.processedDeliveryIds.clear();
+    this.processedIdempotencyKeys.clear();
+    this.onDataReconciledCallback = null;
   }
 
   /**
-   * Execute a single poll cycle:
-   * 1. Claims pending messages from Supabase
-   * 2. Pre-caches repository trade state once for the entire batch (Requirement 6)
-   * 3. Reconciles with repository using concurrency limit (Requirement 7)
-   * 4. Sends ACK ONLY upon successful verification (Requirement 3 & 5)
+   * Execute a single claim & reconciliation cycle:
+   * 1. Claims pending messages from Supabase `mt5-delivery`
+   * 2. Pre-caches repository trade state once for the entire batch
+   * 3. Reconciles with repository checking both position_ticket and trade_id
+   * 4. Updates app state FIRST, then sends ACK ONLY on confirmed success
    */
   public async pollOnce(): Promise<{ claimed: number; acknowledged: number }> {
-    // Prevent concurrent overlapping polls (Requirement 4)
     if (this.isPollingCycleRunning || !this.isNetworkOnline || !this.isPolling) {
       return { claimed: 0, acknowledged: 0 };
     }
@@ -196,11 +312,16 @@ class MT5DeliveryService {
       return { claimed: 0, acknowledged: 0 };
     }
 
-    // Get active user session
     const { data: sessionData, error: sessionErr } = await supabase.auth.getSession();
     const token = sessionData?.session?.access_token;
+    const sessionUserId = sessionData?.session?.user?.id;
 
     if (sessionErr || !token) {
+      return { claimed: 0, acknowledged: 0 };
+    }
+
+    // Guard against user mismatch if session changed mid-flight
+    if (this.currentUserId && sessionUserId && this.currentUserId !== sessionUserId) {
       return { claimed: 0, acknowledged: 0 };
     }
 
@@ -213,57 +334,71 @@ class MT5DeliveryService {
       claimedCount = messages.length;
 
       if (messages.length === 0) {
+        this.consecutiveEmptyPolls++;
         return { claimed: 0, acknowledged: 0 };
       }
 
-      // Pre-fetch fresh trades ONCE for the entire batch to eliminate redundant DB requests (Requirement 6)
+      this.consecutiveEmptyPolls = 0;
+
+      // Pre-fetch fresh trades ONCE for the entire batch
       const freshTrades = await tradeRepository.getTrades();
       const tradesById = new Map<string, Trade>();
       const tradesByTicket = new Map<string, Trade>();
 
       for (const t of freshTrades) {
-        if (t.id) tradesById.set(t.id, t);
+        if (t.id) tradesById.set(t.id.trim(), t);
         if (t.mt5Ticket) tradesByTicket.set(String(t.mt5Ticket).trim(), t);
       }
 
-      // Filter out duplicate messages currently in-flight or already processed (Requirement 5)
+      // Filter out duplicate messages currently in-flight or already processed
       const validMessages: MT5DeliveryMessage[] = [];
       for (const msg of messages) {
         if (!msg.delivery_id) continue;
         if (this.inFlightDeliveryIds.has(msg.delivery_id)) continue;
 
-        // If already acknowledged earlier in this session, ACK immediately without repeating work
-        if (this.processedDeliveryIds.has(msg.delivery_id)) {
-          await this.acknowledgeMessage(token, msg.delivery_id);
-          ackedCount++;
+        const alreadyProcessedByDelivery = this.processedDeliveryIds.has(msg.delivery_id);
+        const alreadyProcessedByKey =
+          Boolean(msg.idempotency_key) && this.processedIdempotencyKeys.has(msg.idempotency_key);
+
+        if (alreadyProcessedByDelivery || alreadyProcessedByKey) {
+          // Already processed & applied in app state during this session: safely ACK without duplicating work
+          const ackOk = await this.acknowledgeMessage(token, msg.delivery_id);
+          if (ackOk) {
+            this.processedDeliveryIds.add(msg.delivery_id);
+            ackedCount++;
+          }
           continue;
         }
 
         validMessages.push(msg);
       }
 
-      // Process batch with controlled concurrency limit (Requirement 7)
-      // Error in one message will NOT block other independent messages (Requirement 8)
-      const results = await this.processBatchWithConcurrency(
-        validMessages,
-        token,
-        tradesById,
-        tradesByTicket,
-        this.concurrencyLimit
-      );
+      if (validMessages.length > 0) {
+        const results = await this.processBatchWithConcurrency(
+          validMessages,
+          token,
+          tradesById,
+          tradesByTicket,
+          this.concurrencyLimit
+        );
 
-      ackedCount += results.filter((r) => r.acknowledged).length;
+        ackedCount += results.filter((r) => r.acknowledged).length;
+      }
     } catch (err: any) {
       console.warn('[mt5DeliveryService] pollOnce cycle error:', err?.message || err);
     } finally {
       this.isPollingCycleRunning = false;
+      if (this.isPolling) {
+        const nextDelay = this.computeNextBackupDelayMs(claimedCount);
+        this.scheduleNextBackupPoll(nextDelay);
+      }
     }
 
     return { claimed: claimedCount, acknowledged: ackedCount };
   }
 
   /**
-   * Process a list of messages with a concurrency limit
+   * Process a batch of messages with a concurrency limit
    */
   private async processBatchWithConcurrency(
     messages: MT5DeliveryMessage[],
@@ -291,49 +426,10 @@ class MT5DeliveryService {
         });
 
         try {
-          // Reconcile message against repository state (Requirement 2)
+          // Step 1: Verify data in Repository using batch-cached maps (checking both position_ticket & trade_id)
           const reconciliation = await this.reconcileMessage(msg, tradesById, tradesByTicket);
 
-          if (reconciliation.success) {
-            // ONLY after confirmed repository verification: send ACK (Requirement 3)
-            const ackSuccess = await this.acknowledgeMessage(jwtToken, deliveryId);
-
-            if (ackSuccess) {
-              this.processedDeliveryIds.add(deliveryId);
-              if (msg.idempotency_key) {
-                this.processedIdempotencyKeys.add(msg.idempotency_key);
-              }
-
-              this.notify({
-                type: 'acknowledged',
-                message: msg,
-                matchedTrade: reconciliation.trade,
-                deliveryId,
-                timestamp: Date.now(),
-              });
-
-              // Dispatch real-time UI notification passing matched trade (Requirement 4)
-              if (this.onDataReconciledCallback) {
-                try {
-                  await this.onDataReconciledCallback(msg, reconciliation.trade);
-                } catch (cbErr) {
-                  console.warn('[mt5DeliveryService] Callback execution error:', cbErr);
-                }
-              }
-
-              results.push({ deliveryId, acknowledged: true });
-            } else {
-              // ACK failed over network - keep un-acked for server-side redelivery
-              this.notify({
-                type: 'failed',
-                deliveryId,
-                error: 'Failed to send ACK to server',
-                timestamp: Date.now(),
-              });
-              results.push({ deliveryId, acknowledged: false });
-            }
-          } else {
-            // Reconciliation failed - withhold ACK so event is not lost
+          if (!reconciliation.success) {
             console.warn(
               `[mt5DeliveryService] Reconciliation failed for message ${deliveryId}. ACK withheld for retry.`
             );
@@ -344,9 +440,57 @@ class MT5DeliveryService {
               timestamp: Date.now(),
             });
             results.push({ deliveryId, acknowledged: false });
+            continue;
+          }
+
+          // Step 2: Update app state BEFORE sending ACK
+          if (this.onDataReconciledCallback) {
+            try {
+              await this.onDataReconciledCallback(msg, reconciliation.trade);
+            } catch (cbErr: any) {
+              console.warn(
+                `[mt5DeliveryService] App state update failed for ${deliveryId}; ACK withheld:`,
+                cbErr
+              );
+              this.notify({
+                type: 'failed',
+                deliveryId,
+                error: cbErr?.message || 'App state update failed',
+                timestamp: Date.now(),
+              });
+              results.push({ deliveryId, acknowledged: false });
+              continue;
+            }
+          }
+
+          // Step 3: ONLY AFTER Repository confirmation AND App state update: send ACK
+          const ackSuccess = await this.acknowledgeMessage(jwtToken, deliveryId);
+
+          if (ackSuccess) {
+            this.processedDeliveryIds.add(deliveryId);
+            if (msg.idempotency_key) {
+              this.processedIdempotencyKeys.add(msg.idempotency_key);
+            }
+
+            this.notify({
+              type: 'acknowledged',
+              message: msg,
+              matchedTrade: reconciliation.trade,
+              deliveryId,
+              timestamp: Date.now(),
+            });
+
+            results.push({ deliveryId, acknowledged: true });
+          } else {
+            this.notify({
+              type: 'failed',
+              deliveryId,
+              error: 'Failed to send ACK to server',
+              timestamp: Date.now(),
+            });
+            results.push({ deliveryId, acknowledged: false });
           }
         } catch (procErr: any) {
-          // Processing exception on this message must NOT block others (Requirement 8)
           console.error(`[mt5DeliveryService] Exception processing message ${deliveryId}:`, procErr);
           this.notify({
             type: 'failed',
@@ -378,6 +522,7 @@ class MT5DeliveryService {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'apikey': SUPABASE_CONFIG.PUBLISHABLE_KEY,
           'Authorization': `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({ action: 'claim', limit }),
@@ -400,12 +545,11 @@ class MT5DeliveryService {
   }
 
   /**
-   * Reconcile trade message with authoritative repository state:
-   * 1. Check trade_id in payload first.
-   * 2. Then check mt5_ticket to find trade.
-   * 3. Validate receipt according to event_type (POSITION_FILLED, POSITION_CLOSED, PARTIAL_CLOSE, SL/TP, ORDER_OPEN).
-   * 4. If trade is not found, record error and return success: false (DO NOT ACK).
-   * 5. If found, re-validate data and return trade object.
+   * Reconcile trade message against batch-cached repository state:
+   * 1. Check position_ticket first in batch map.
+   * 2. If position_ticket match fails (or is absent), explicitly check trade_id as well.
+   * 3. Only fall back to direct repository query if batch maps were not provided.
+   * 4. Handle ORDER_OPEN without creating fake trades.
    */
   public async reconcileMessage(
     msg: MT5DeliveryMessage,
@@ -417,67 +561,63 @@ class MT5DeliveryService {
     const ticketStr = payload.position_ticket ? String(payload.position_ticket).trim() : '';
     const payloadTradeId = payload.trade_id ? String(payload.trade_id).trim() : '';
 
-    // Handle ORDER_OPEN: Pending orders do NOT create a fake trade in trades table (Step 2 requirement)
+    // Pending orders do NOT create a trade row in `trades`
     if (eventType === 'ORDER_OPEN') {
       return { success: true, trade: null };
     }
 
-    // Step 1: Check trade_id in payload
+    const hasBatchCache = Boolean(tradesById || tradesByTicket);
     let matchedTrade: Trade | null = null;
-    if (payloadTradeId) {
-      if (tradesById && tradesById.has(payloadTradeId)) {
-        matchedTrade = tradesById.get(payloadTradeId)!;
-      } else {
+
+    // 1. Check position_ticket in batch map
+    if (ticketStr && tradesByTicket?.has(ticketStr)) {
+      matchedTrade = tradesByTicket.get(ticketStr)!;
+    }
+
+    // 2. If position_ticket match failed, explicitly check trade_id in batch map
+    if (!matchedTrade && payloadTradeId && tradesById?.has(payloadTradeId)) {
+      matchedTrade = tradesById.get(payloadTradeId)!;
+    }
+
+    // 3. Standalone fallback ONLY when caller did not supply batch maps
+    if (!matchedTrade && !hasBatchCache) {
+      if (payloadTradeId) {
         matchedTrade = await tradeRepository.getTradeById(payloadTradeId);
       }
-    }
-
-    // Step 2: Use mt5_ticket to find trade
-    if (!matchedTrade && ticketStr) {
-      if (tradesByTicket && tradesByTicket.has(ticketStr)) {
-        matchedTrade = tradesByTicket.get(ticketStr)!;
-      } else {
-        // Targeted search in fresh repository trades
+      if (!matchedTrade && ticketStr) {
         const all = await tradeRepository.getTrades();
         matchedTrade =
-          all.find((t) => t.mt5Ticket === ticketStr || t.notes?.includes(ticketStr)) || null;
+          all.find(
+            (t) =>
+              t.mt5Ticket === ticketStr ||
+              (payloadTradeId ? t.id === payloadTradeId : false)
+          ) || null;
       }
     }
 
-    // Step 3: If trade not found, record error state and DO NOT ACK (Step 2 requirement 3)
     if (!matchedTrade) {
       return {
         success: false,
         trade: null,
-        reason: `Trade record not found in repository for ticket '${ticketStr}' (trade_id: '${payloadTradeId}').`,
+        reason: `Trade record not found in repository for position_ticket '${ticketStr}' or trade_id '${payloadTradeId}'.`,
       };
     }
 
-    // Step 4: Re-validate data from Repository according to event_type (Step 2 requirement 4)
     if (eventType === 'PARTIAL_CLOSE') {
-      // PARTIAL_CLOSE: Must NOT mark the trade as CLOSED! (Step 2 requirement)
-      // The trade remains active with remaining volume and aggregated PnL.
-      if (payload.volume !== undefined && payload.volume > 0) {
-        // Trade is confirmed present and valid
-        return { success: true, trade: matchedTrade };
-      }
+      return { success: true, trade: matchedTrade };
     } else if (eventType === 'POSITION_CLOSED') {
-      // Verify trade can be reconciled with closed state
       return { success: true, trade: matchedTrade };
     } else if (eventType === 'SL_MODIFIED' || eventType === 'TP_MODIFIED') {
-      // SL/TP modification reconciled
       return { success: true, trade: matchedTrade };
     } else if (eventType === 'POSITION_FILLED') {
-      // Position opened / filled verified
       return { success: true, trade: matchedTrade };
     }
 
-    // Default: trade exists and was verified
     return { success: true, trade: matchedTrade };
   }
 
   /**
-   * Send acknowledgment to Supabase Edge Function (v4 contract)
+   * Send acknowledgment to Supabase Edge Function (v5 contract)
    * Expects: { success: true, status: 'acknowledged' }
    */
   public async acknowledgeMessage(jwtToken: string, deliveryId: string): Promise<boolean> {
@@ -488,6 +628,7 @@ class MT5DeliveryService {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'apikey': SUPABASE_CONFIG.PUBLISHABLE_KEY,
           'Authorization': `Bearer ${jwtToken}`,
         },
         body: JSON.stringify({ action: 'ack', delivery_id: deliveryId }),
@@ -521,3 +662,4 @@ class MT5DeliveryService {
 }
 
 export const mt5DeliveryService = new MT5DeliveryService();
+

@@ -23,6 +23,17 @@ export interface EconomicCalendarEvent {
   confidence?: string;
 }
 
+export interface CalendarFeedMeta {
+  revision: number | null;
+  providerLastSyncedAt: string | null;
+  localRefreshedAt: string;
+}
+
+export interface CalendarFetchResult {
+  events: EconomicCalendarEvent[];
+  meta: CalendarFeedMeta;
+}
+
 export type SupportedCalendarCurrency =
   | 'USD'
   | 'EUR'
