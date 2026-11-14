@@ -225,19 +225,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   return (
     <div className="min-h-screen w-full flex flex-col justify-between bg-[var(--background)] text-[var(--foreground)] transition-colors">
       {/* Top Navigation Strip */}
-      <header className="w-full border-b border-slate-800/80 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+      <header className="w-full border-b border-[#252833] px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold font-mono">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EF233C] text-white font-bold font-mono shadow-[0_2px_10px_rgba(239,35,60,0.3)]">
             TJ
           </div>
           <div>
-            <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-100 flex items-center gap-2">
+            <h1 className="text-sm sm:text-base font-bold tracking-tight text-[#DFE5EB] flex items-center gap-2">
               {t('app.name')}
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
                 PRO
               </span>
             </h1>
-            <p className="text-[11px] text-slate-400 hidden sm:block">
+            <p className="text-[11px] text-[#98A1AD] hidden sm:block">
               {t('app.tagline')}
             </p>
           </div>
@@ -251,23 +251,23 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
               title={t('header.language')}
               aria-label={t('header.language')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg bg-[#181A21] hover:bg-[#20232C] border border-[#252833] hover:border-[#343847] transition-colors cursor-pointer"
             >
-              <Globe className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+              <Globe className="h-3.5 w-3.5 text-[#EF233C] shrink-0" />
               <span className="text-xs">{currentLangInfo.flag}</span>
               <span className="font-semibold text-[11px] font-mono hidden sm:inline">
                 {currentLangInfo.shortCode}
               </span>
-              <ChevronDown className={`h-3 w-3 text-slate-400 transition-transform duration-150 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`h-3 w-3 text-[#98A1AD] transition-transform duration-150 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
             </button>
 
             {isLangMenuOpen && (
               <div
-                className={`absolute top-full mt-1.5 z-50 w-48 rounded-xl border border-slate-800 bg-[#0F172A] p-1.5 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100 ${
+                className={`absolute top-full mt-1.5 z-50 w-48 rounded-xl border border-[#2D313E] bg-[#181A21] p-1.5 shadow-2xl animate-in fade-in zoom-in-95 duration-100 ${
                   isRTL ? 'left-0' : 'right-0'
                 }`}
               >
-                <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase border-b border-slate-800/80 mb-1">
+                <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[#6C7482] uppercase border-b border-[#252833] mb-1">
                   {t('header.language')}
                 </div>
                 <div className="space-y-0.5">
@@ -282,20 +282,20 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         }}
                         className={`flex w-full items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-emerald-500/15 text-emerald-300 font-semibold'
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-slate-100'
+                            ? 'bg-[#EF233C]/15 text-[#EF233C] font-semibold'
+                            : 'text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB]'
                         }`}
                       >
                         <div className="flex items-center gap-2">
                           <span className="text-sm">{langItem.flag}</span>
                           <div className="flex flex-col text-start">
                             <span className="leading-tight">{langItem.nativeName}</span>
-                            <span className="text-[10px] text-slate-500 leading-tight">
+                            <span className="text-[10px] text-[#6C7482] leading-tight">
                               {langItem.code.toUpperCase()} {langItem.isRtl ? '• RTL' : ''}
                             </span>
                           </div>
                         </div>
-                        {isSelected && <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                        {isSelected && <Check className="h-3.5 w-3.5 text-[#EF233C] shrink-0" />}
                       </button>
                     );
                   })}
@@ -309,7 +309,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             onClick={onToggleTheme}
             title={currentTheme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
             aria-label="Toggle Theme"
-            className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800/80 border border-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] border border-[#252833] transition-colors cursor-pointer"
           >
             {currentTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
@@ -318,25 +318,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       {/* Main Authentication Container */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-md rounded-2xl border border-slate-800/80 bg-slate-900/60 p-6 sm:p-8 shadow-xl backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="tj-card w-full max-w-md rounded-2xl border border-[#252833] bg-[#161820] p-6 sm:p-8 shadow-xl animate-in fade-in duration-200">
           {/* Heading */}
           <div className="text-center mb-6">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-3">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25 mb-3">
               <ShieldCheck className="h-6 w-6" />
             </div>
-            <h2 className="text-xl font-bold text-slate-100 tracking-tight">
+            <h2 className="text-xl font-bold text-[#DFE5EB] tracking-tight">
               {mode === 'signin' ? t('auth.signInTitle') : t('auth.signUpTitle')}
             </h2>
           </div>
 
           {/* Unconfigured Alert Banner */}
           {!isConfigured && (
-            <div className="mb-5 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-300 space-y-2">
+            <div className="mb-5 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300 space-y-2">
               <div className="flex items-start gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-400" />
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-500" />
                 <div className="space-y-1">
                   <p className="font-semibold">{t('auth.configIncomplete')}</p>
-                  <p className="text-[11px] text-amber-300/80 leading-relaxed font-mono">
+                  <p className="text-[11px] opacity-85 leading-relaxed font-mono">
                     {configState.detail}
                   </p>
                 </div>
@@ -345,7 +345,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           )}
 
           {/* Mode Switch Tabs */}
-          <div className="flex rounded-xl bg-slate-950 p-1 border border-slate-800 mb-6 font-medium text-xs">
+          <div className="flex rounded-xl bg-[#0D0E12] p-1 border border-[#252833] mb-6 font-medium text-xs">
             <button
               type="button"
               onClick={() => {
@@ -355,8 +355,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               }}
               className={`flex-1 py-1.5 rounded-lg transition-colors text-center cursor-pointer ${
                 mode === 'signin'
-                  ? 'bg-emerald-600 text-white shadow-xs font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C] text-white shadow-xs font-semibold'
+                  : 'text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('auth.signInButton')}
@@ -370,8 +370,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               }}
               className={`flex-1 py-1.5 rounded-lg transition-colors text-center cursor-pointer ${
                 mode === 'signup'
-                  ? 'bg-emerald-600 text-white shadow-xs font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C] text-white shadow-xs font-semibold'
+                  : 'text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('auth.signUpButton')}
@@ -380,16 +380,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
           {/* Error Message */}
           {errorMsg && (
-            <div className="mb-4 p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 flex items-start gap-2.5 text-xs text-rose-300">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-400" />
+            <div className="mb-4 p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 flex items-start gap-2.5 text-xs text-rose-600 dark:text-rose-300">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#EF233C]" />
               <div className="flex-1 leading-relaxed">{errorMsg}</div>
             </div>
           )}
 
           {/* Success Message */}
           {successMsg && (
-            <div className="mb-4 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex items-start gap-2.5 text-xs text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
+            <div className="mb-4 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex items-start gap-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-500" />
               <div className="flex-1 leading-relaxed">{successMsg}</div>
             </div>
           )}
@@ -398,29 +398,29 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'signup' && (
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
                   {t('auth.traderNameLabel')}
                 </label>
                 <div className="relative">
-                  <User className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
+                  <User className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-[#6C7482]" />
                   <input
                     type="text"
                     required
                     value={traderName}
                     onChange={(e) => setTraderName(e.target.value)}
                     placeholder="Trader"
-                    className="w-full ps-9 pe-3 py-2 text-xs rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
+                    className="w-full ps-9 pe-3 py-2 text-xs rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none transition-colors"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
                 {t('auth.emailLabel')}
               </label>
               <div className="relative">
-                <Mail className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
+                <Mail className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-[#6C7482]" />
                 <input
                   type="email"
                   required
@@ -428,17 +428,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="trader@example.com"
                   dir="ltr"
-                  className="w-full ps-9 pe-3 py-2 text-xs font-mono rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
+                  className="w-full ps-9 pe-3 py-2 text-xs font-mono rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
                 {t('auth.passwordLabel')}
               </label>
               <div className="relative">
-                <Lock className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-slate-500" />
+                <Lock className="absolute inset-y-0 start-3 my-auto h-4 w-4 text-[#6C7482]" />
                 <input
                   type="password"
                   required
@@ -447,7 +447,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   dir="ltr"
-                  className="w-full ps-9 pe-3 py-2 text-xs font-mono rounded-xl border border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-600 focus:border-emerald-500 focus:outline-none transition-colors"
+                  className="w-full ps-9 pe-3 py-2 text-xs font-mono rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none transition-colors"
                 />
               </div>
             </div>
@@ -455,7 +455,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-2.5 px-4 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 rounded-xl transition-colors shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mt-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-50 rounded-xl transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <span>{t('auth.processing')}</span>
@@ -473,7 +473,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       </main>
 
       {/* Footer copyright */}
-      <footer className="w-full py-3 px-4 text-center text-[11px] text-slate-500 border-t border-slate-800/60">
+      <footer className="w-full py-3 px-4 text-center text-[11px] text-[#6C7482] border-t border-[#252833]">
         {t('app.name')} · {t('app.allRightsReserved')}
       </footer>
     </div>

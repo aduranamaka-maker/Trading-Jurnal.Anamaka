@@ -50,37 +50,37 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       width: container.clientWidth || 800,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? '#070A0F' : '#FFFFFF' },
-        textColor: isDark ? '#94A3B8' : '#475569',
+        background: { type: ColorType.Solid, color: isDark ? '#111217' : '#FFFFFF' },
+        textColor: isDark ? '#98A1AD' : '#4F5664',
         fontFamily: "'JetBrains Mono', monospace",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)', style: LineStyle.Dotted },
-        horzLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)', style: LineStyle.Dotted },
+        vertLines: { color: isDark ? 'rgba(37, 40, 51, 0.55)' : 'rgba(210, 218, 226, 0.7)', style: LineStyle.Dotted },
+        horzLines: { color: isDark ? 'rgba(37, 40, 51, 0.55)' : 'rgba(210, 218, 226, 0.7)', style: LineStyle.Dotted },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: {
-          color: isDark ? '#64748B' : '#94A3B8',
+          color: isDark ? '#6C7482' : '#98A1AD',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+          labelBackgroundColor: isDark ? '#20232C' : '#DFE5EB',
         },
         horzLine: {
-          color: isDark ? '#64748B' : '#94A3B8',
+          color: isDark ? '#6C7482' : '#98A1AD',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+          labelBackgroundColor: isDark ? '#20232C' : '#DFE5EB',
         },
       },
       timeScale: {
-        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+        borderColor: isDark ? '#252833' : '#D2DAE2',
         timeVisible: true,
         secondsVisible: false,
       },
       rightPriceScale: {
-        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+        borderColor: isDark ? '#252833' : '#D2DAE2',
         scaleMargins: {
           top: 0.1,
           bottom: 0.2, // Leaves room for volume histogram below
@@ -219,28 +219,28 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
 
     chartRef.current.applyOptions({
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? '#070A0F' : '#FFFFFF' },
-        textColor: isDark ? '#94A3B8' : '#475569',
+        background: { type: ColorType.Solid, color: isDark ? '#111217' : '#FFFFFF' },
+        textColor: isDark ? '#98A1AD' : '#4F5664',
       },
       grid: {
-        vertLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)' },
-        horzLines: { color: isDark ? 'rgba(30, 41, 59, 0.4)' : 'rgba(226, 232, 240, 0.8)' },
+        vertLines: { color: isDark ? 'rgba(37, 40, 51, 0.55)' : 'rgba(210, 218, 226, 0.7)' },
+        horzLines: { color: isDark ? 'rgba(37, 40, 51, 0.55)' : 'rgba(210, 218, 226, 0.7)' },
       },
       crosshair: {
         vertLine: {
-          color: isDark ? '#64748B' : '#94A3B8',
-          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+          color: isDark ? '#6C7482' : '#98A1AD',
+          labelBackgroundColor: isDark ? '#20232C' : '#DFE5EB',
         },
         horzLine: {
-          color: isDark ? '#64748B' : '#94A3B8',
-          labelBackgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+          color: isDark ? '#6C7482' : '#98A1AD',
+          labelBackgroundColor: isDark ? '#20232C' : '#DFE5EB',
         },
       },
       timeScale: {
-        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+        borderColor: isDark ? '#252833' : '#D2DAE2',
       },
       rightPriceScale: {
-        borderColor: isDark ? '#1E293B' : '#CBD5E1',
+        borderColor: isDark ? '#252833' : '#D2DAE2',
       },
     });
   }, [theme]);
@@ -299,15 +299,15 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
   return (
     <div
       dir="ltr"
-      className="relative flex flex-col w-full h-full bg-[#070A0F] dark:bg-[#070A0F] rounded-xl overflow-hidden border border-slate-800"
+      className="relative flex flex-col w-full h-full bg-[#111217] rounded-xl overflow-hidden border border-[#252833]"
     >
       {/* Top Floating Telemetry Bar */}
-      <div className="absolute top-2.5 left-3.5 z-20 flex flex-wrap items-center gap-3 text-xs font-mono pointer-events-none select-none bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800/80 backdrop-blur-xs">
-        <span className="font-bold text-slate-200">{trade.symbol}</span>
+      <div className="absolute top-2.5 left-3.5 z-20 flex flex-wrap items-center gap-3 text-xs font-mono pointer-events-none select-none bg-[#181A21]/90 px-3 py-1.5 rounded-lg border border-[#252833] backdrop-blur-xs">
+        <span className="font-bold text-[#DFE5EB]">{trade.symbol}</span>
         {activeBar && (
-          <div className="flex items-center gap-3 text-[11px]">
+          <div className="flex items-center gap-3 text-[11px] text-[#98A1AD]">
             <span>
-              O: <strong className="text-slate-300">{formatPrice(activeBar.open, trade.symbol)}</strong>
+              O: <strong className="text-[#C8D0DA]">{formatPrice(activeBar.open, trade.symbol)}</strong>
             </span>
             <span>
               H: <strong className="text-emerald-400">{formatPrice(activeBar.high, trade.symbol)}</strong>
@@ -323,7 +323,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
                 {formatPrice(activeBar.close, trade.symbol)}
               </strong>
             </span>
-            <span className="text-slate-500">
+            <span className="text-[#6C7482]">
               {formatUtcTime(activeBar.time)}
             </span>
           </div>
@@ -334,7 +334,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       <div ref={chartContainerRef} className="w-full flex-1 min-h-[300px]" style={{ height }} />
 
       {/* Attribution Footer */}
-      <div className="flex flex-wrap items-center justify-between px-3 py-1 bg-slate-950/90 border-t border-slate-900 text-[10px] text-slate-500 font-mono gap-2">
+      <div className="flex flex-wrap items-center justify-between px-3 py-1 bg-[#14161C] border-t border-[#252833] text-[10px] text-[#98A1AD] font-mono gap-2">
         <span>
           Replay: {bars.length} visible bars
           {currentReplayTime && ` · Cursor: ${formatUtcTime(currentReplayTime)}`}

@@ -255,7 +255,7 @@ export default function App() {
         description: data.description,
         currency: 'USD',
         status: 'active',
-        colorTag: '#10B981',
+        colorTag: '#EF233C',
       });
       await loadData();
     } catch (err: any) {
@@ -416,8 +416,8 @@ export default function App() {
       <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
         <div className="flex h-screen w-full items-center justify-center bg-[var(--background)] text-[var(--foreground)]">
           <div className="flex flex-col items-center gap-3">
-            <div className="h-10 w-10 animate-spin rounded-full border-3 border-emerald-500 border-t-transparent" />
-            <span className="font-mono text-xs text-slate-400">Loading TradeJournal...</span>
+            <div className="h-10 w-10 animate-spin rounded-full border-3 border-[#EF233C] border-t-transparent" />
+            <span className="font-mono text-xs text-[#98A1AD]">Loading TradeJournal...</span>
           </div>
         </div>
       </LanguageProvider>
@@ -507,14 +507,14 @@ export default function App() {
 
           {/* Error Banner when database query fails */}
           {fetchError && (
-            <div className="mx-4 sm:mx-6 mt-3 p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex items-center justify-between text-xs text-rose-300">
+            <div className="mx-4 sm:mx-6 mt-3 p-3.5 rounded-xl border border-[#EF233C]/40 bg-[#EF233C]/10 flex items-center justify-between text-xs text-rose-400 dark:text-[#FCA5A5]">
               <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#EF233C]" />
                 <span>{fetchError}</span>
               </div>
               <button
                 onClick={loadData}
-                className="flex items-center gap-1 px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#EF233C] hover:bg-[#D90429] text-white font-medium transition-colors cursor-pointer"
               >
                 <RefreshCw className="h-3 w-3" />
                 <span>Retry</span>
@@ -698,8 +698,8 @@ export default function App() {
         />
         {/* MT5 Sync Real-time Notification Toast */}
         {mt5SyncToast && (
-          <div className="fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+          <div className="fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 bg-[#181A21]/95 dark:bg-[#181A21]/95 border border-[#EF233C]/40 text-[#DFE5EB] rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
+            <CheckCircle2 className="w-5 h-5 text-[#EF233C] shrink-0" />
             <span className="text-sm font-medium">{mt5SyncToast}</span>
           </div>
         )}

@@ -84,25 +84,25 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-800 bg-[#0B0F17]/90 px-4 md:px-8 backdrop-blur-md">
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-[#252833] bg-[#111217]/95 px-4 md:px-8 backdrop-blur-md">
       {/* Left / Start: Brand Logo & Page Title */}
       <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-xs">
-            <TrendingUp className="h-4.5 w-4.5" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EF233C] text-white shadow-[0_2px_10px_rgba(239,35,60,0.35)]">
+            <TrendingUp className="h-4.5 w-4.5 stroke-[2.25]" />
           </div>
-          <span className="hidden sm:inline font-bold text-base tracking-tight text-slate-100 font-sans">
+          <span className="hidden sm:inline font-bold text-base tracking-tight text-[#DFE5EB] font-sans">
             {t('app.name')}
           </span>
         </div>
 
-        <div className="h-5 w-px bg-slate-800 hidden sm:block shrink-0" />
+        <div className="h-5 w-px bg-[#252833] hidden sm:block shrink-0" />
 
         <div className="min-w-0 truncate">
-          <h1 className="text-sm sm:text-base md:text-lg font-bold text-slate-100 tracking-tight truncate">
+          <h1 className="text-sm sm:text-base md:text-lg font-bold text-[#DFE5EB] tracking-tight truncate">
             {title}
           </h1>
-          <p className="hidden md:block text-[11px] text-slate-400 truncate">
+          <p className="hidden md:block text-[11px] text-[#98A1AD] truncate">
             {subtitle}
           </p>
         </div>
@@ -114,7 +114,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Quick Log Trade Button */}
         <button
           onClick={onOpenNewTrade}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-xs cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-all shadow-[0_2px_10px_rgba(239,35,60,0.3)] whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{t('header.logTrade')}</span>
@@ -127,23 +127,23 @@ export const Header: React.FC<HeaderProps> = ({
             title={t('header.language')}
             aria-label={t('header.language')}
             aria-expanded={isLangMenuOpen}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white rounded-lg bg-slate-900/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-[#C8D0DA] hover:text-[#111217] dark:hover:text-white rounded-lg bg-[#181A21] hover:bg-[#20232C] border border-[#252833] hover:border-[#343847] transition-colors cursor-pointer"
           >
-            <Globe className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <Globe className="h-3.5 w-3.5 text-[#EF233C] shrink-0" />
             <span className="text-xs">{currentLangInfo.flag}</span>
             <span className="font-semibold text-[11px] font-mono hidden sm:inline">
               {currentLangInfo.shortCode}
             </span>
-            <ChevronDown className={`h-3 w-3 text-slate-400 transition-transform duration-150 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`h-3 w-3 text-[#98A1AD] transition-transform duration-150 ${isLangMenuOpen ? 'rotate-180' : ''}`} />
           </button>
 
           {isLangMenuOpen && (
             <div
-              className={`absolute top-full mt-1.5 z-50 w-48 rounded-xl border border-slate-800 bg-[#0F172A] p-1.5 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100 ${
+              className={`absolute top-full mt-1.5 z-50 w-48 rounded-xl border border-[#252833] bg-[#181A21] p-1.5 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in-95 duration-100 ${
                 isRTL ? 'left-0' : 'right-0'
               }`}
             >
-              <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-slate-500 uppercase border-b border-slate-800/80 mb-1">
+              <div className="px-2 py-1 text-[10px] font-semibold tracking-wider text-[#6C7482] uppercase border-b border-[#252833] mb-1">
                 {t('header.language')}
               </div>
               <div className="space-y-0.5">
@@ -158,20 +158,20 @@ export const Header: React.FC<HeaderProps> = ({
                       }}
                       className={`flex w-full items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-500/15 text-emerald-300 font-semibold'
-                          : 'text-slate-300 hover:bg-slate-800 hover:text-slate-100'
+                          ? 'bg-[#EF233C]/12 text-[#EF233C] font-semibold'
+                          : 'text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB]'
                       }`}
                     >
                       <div className="flex items-center gap-2">
                         <span className="text-sm">{langItem.flag}</span>
                         <div className="flex flex-col text-start">
                           <span className="leading-tight">{langItem.nativeName}</span>
-                          <span className="text-[10px] text-slate-500 leading-tight">
+                          <span className="text-[10px] text-[#6C7482] leading-tight">
                             {langItem.code.toUpperCase()} {langItem.isRtl ? '• RTL' : ''}
                           </span>
                         </div>
                       </div>
-                      {isSelected && <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />}
+                      {isSelected && <Check className="h-3.5 w-3.5 text-[#EF233C] shrink-0" />}
                     </button>
                   );
                 })}
@@ -185,7 +185,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={onToggleTheme}
           title={settings.theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
           aria-label={settings.theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-          className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors border border-slate-800 hover:border-slate-700 cursor-pointer"
+          className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg bg-[#181A21] hover:bg-[#20232C] transition-colors border border-[#252833] hover:border-[#343847] cursor-pointer"
         >
           {settings.theme === 'dark' ? (
             <Sun className="h-4 w-4" />
@@ -195,21 +195,21 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
 
         {/* User profile avatar badge -> Navigates to Settings */}
-        <div className="flex items-center gap-2 ltr:pl-1 ltr:border-l rtl:pr-1 rtl:border-r border-slate-800">
+        <div className="flex items-center gap-2 ltr:pl-1 ltr:border-l rtl:pr-1 rtl:border-r border-[#252833]">
           <button
             onClick={currentUser ? onNavigateToProfile : onOpenAuthModal}
             title={currentUser ? `${currentUser.email} • ${t('nav.settings')}` : t('header.cloudLogin')}
             aria-label={currentUser ? t('nav.settings') : 'Sign in to cloud'}
             className="flex items-center gap-2 text-start group cursor-pointer"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800 text-slate-300 font-mono text-xs border border-slate-700 group-hover:border-emerald-500 transition-colors">
+            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1F222A] text-[#DFE5EB] font-mono text-xs border border-[#343847] group-hover:border-[#EF233C] transition-colors">
               {settings.traderName ? settings.traderName.charAt(0) : <User className="h-3.5 w-3.5" />}
             </div>
             <div className="hidden xl:flex flex-col text-[11px]">
-              <span className="font-medium text-slate-200 truncate max-w-[100px]">
+              <span className="font-medium text-[#DFE5EB] truncate max-w-[100px]">
                 {currentUser?.email?.split('@')[0] || settings.traderName.split(' ')[0]}
               </span>
-              <span className="text-[10px] text-slate-500 group-hover:text-emerald-400 transition-colors">
+              <span className="text-[10px] text-[#6C7482] group-hover:text-[#EF233C] transition-colors">
                 {currentUser ? t('nav.settings') : t('header.cloudLogin')}
               </span>
             </div>

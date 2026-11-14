@@ -22,24 +22,24 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       ? 'text-emerald-400'
       : trend === 'negative'
       ? 'text-rose-400'
-      : 'text-slate-100';
+      : 'text-[#DFE5EB]';
 
   const stringValue = typeof value === 'number' ? value.toString() : String(value);
   const isLong = stringValue.length > 13;
 
   return (
     <div
-      className={`rounded-xl border p-3 sm:p-4 min-w-0 overflow-hidden flex flex-col justify-between transition-all duration-150 ${
+      className={`tj-card rounded-xl border p-3.5 sm:p-4 min-w-0 overflow-hidden flex flex-col justify-between transition-all duration-150 ${
         highlight
-          ? 'border-emerald-500/30 bg-slate-900/80 shadow-xs'
-          : 'border-slate-800/80 bg-slate-900/50 hover:border-slate-700/80'
+          ? 'border-[#EF233C]/40 bg-[#161820] shadow-[0_0_24px_-8px_rgba(239,35,60,0.22)]'
+          : 'border-[#252833] bg-[#161820] hover:border-[#343847]'
       }`}
     >
-      <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5 min-w-0">
-        <span className="font-medium text-slate-400 tracking-wide truncate" title={title}>
+      <div className="flex items-center justify-between text-xs text-[#98A1AD] mb-1.5 min-w-0">
+        <span className="font-medium text-[#98A1AD] tracking-wide truncate" title={title}>
           {title}
         </span>
-        {icon && <span className="text-slate-500 shrink-0 ms-1">{icon}</span>}
+        {icon && <span className="text-[#6C7482] shrink-0 ms-1">{icon}</span>}
       </div>
 
       {/* Dynamic responsive font scaling that adapts proportionally to screen and card space */}
@@ -56,7 +56,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       </div>
 
       {subtitle && (
-        <div className="mt-1 text-[11px] sm:text-xs text-slate-500 font-sans truncate" title={subtitle}>
+        <div className="mt-1 text-[11px] sm:text-xs text-[#6C7482] font-sans truncate" title={subtitle}>
           {subtitle}
         </div>
       )}

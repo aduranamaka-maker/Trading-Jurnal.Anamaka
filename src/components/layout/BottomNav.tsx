@@ -46,7 +46,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   return (
     <nav
       aria-label="Main Bottom Navigation"
-      className="fixed bottom-0 inset-x-0 z-40 bg-[#0B0F17]/95 dark:bg-[#0B0F17]/95 backdrop-blur-md border-t border-slate-800 shadow-[0_-8px_24px_rgba(0,0,0,0.4)]"
+      className="fixed bottom-0 inset-x-0 z-40 bg-[#111217]/95 backdrop-blur-md border-t border-[#252833] shadow-[0_-8px_24px_rgba(0,0,0,0.4)]"
     >
       <div className="max-w-xl mx-auto flex items-center justify-around px-2 sm:px-6 py-2">
         {NAV_ITEMS.map((item) => {
@@ -59,11 +59,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               {/* Floating Tooltip Bubble on Hover */}
               <div
                 role="tooltip"
-                className="pointer-events-none absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-150 scale-90 group-hover:scale-100 z-50 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900/95 px-2.5 py-1 text-[11px] font-medium text-slate-200 shadow-xl backdrop-blur-xs"
+                className="pointer-events-none absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-all duration-150 scale-90 group-hover:scale-100 z-50 whitespace-nowrap rounded-lg border border-[#343847] bg-[#181A21] px-2.5 py-1 text-[11px] font-medium text-[#DFE5EB] shadow-xl backdrop-blur-xs"
               >
                 {label}
                 {/* Arrow pointing down */}
-                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-4 border-transparent border-t-slate-700" />
+                <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-px border-4 border-transparent border-t-[#343847]" />
               </div>
 
               {/* Icon-Only Button */}
@@ -73,21 +73,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 title={label}
                 aria-label={label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex items-center justify-center p-2.5 sm:p-3 rounded-xl transition-all duration-150 cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
+                className={`relative flex items-center justify-center p-2.5 sm:p-3 rounded-xl transition-all duration-150 cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#EF233C]/50 ${
                   isActive
-                    ? 'text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 shadow-xs shadow-emerald-500/10'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent'
+                    ? 'bg-[#EF233C]/14 text-[#EF233C] border border-[#EF233C]/35 dark:bg-[#EF233C] dark:text-white dark:border-transparent dark:shadow-[0_2px_14px_rgba(239,35,60,0.45)]'
+                    : 'text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] border border-transparent'
                 }`}
               >
-                <Icon className={`h-5 w-5 sm:h-5.5 sm:w-5.5 transition-transform duration-150 ${isActive ? 'scale-110' : 'group-hover:scale-105'}`} />
-
-                {/* Active Indicator Pip */}
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-4 sm:w-5 rounded-full bg-emerald-400 shadow-xs shadow-emerald-400"
-                  />
-                )}
+                <Icon className={`h-5 w-5 sm:h-5.5 sm:w-5.5 transition-transform duration-150 ${isActive ? 'scale-105' : 'group-hover:scale-105'}`} />
               </button>
             </div>
           );

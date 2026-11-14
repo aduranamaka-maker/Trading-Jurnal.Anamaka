@@ -73,26 +73,26 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
         aria-label="Select global application timezone"
         className={`flex items-center gap-2 rounded-xl transition-all cursor-pointer border ${
           variant === 'prominent'
-            ? 'px-3.5 py-2 bg-slate-900/90 hover:bg-slate-800 text-slate-100 border-slate-700/80 shadow-md hover:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/30'
-            : 'px-2.5 py-1.5 bg-slate-900/60 hover:bg-slate-800 text-slate-200 border-slate-800 text-xs'
+            ? 'px-3.5 py-2 bg-[#181A21] hover:bg-[#20232C] text-[#DFE5EB] border-[#2D313E] shadow-md hover:border-[#EF233C]/50 focus:ring-2 focus:ring-[#EF233C]/30'
+            : 'px-2.5 py-1.5 bg-[#181A21] hover:bg-[#20232C] text-[#C8D0DA] border-[#252833] text-xs'
         }`}
       >
-        <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+        <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
           <Globe2 className="h-3.5 w-3.5" />
         </div>
         <div className="flex flex-col text-start min-w-0">
-          <span className="text-[10px] text-slate-400 uppercase font-mono tracking-wider flex items-center gap-1">
+          <span className="text-[10px] text-[#98A1AD] uppercase font-mono tracking-wider flex items-center gap-1">
             <span>{t('settings.timeZone') || 'Timezone'}</span>
-            <span className="text-[9px] px-1 rounded bg-slate-800 text-emerald-400 font-semibold">
+            <span className="text-[9px] px-1 rounded bg-[#20232C] text-[#EF233C] font-semibold">
               {currentOption.offsetLabel}
             </span>
           </span>
-          <span className="text-xs font-semibold text-slate-100 truncate max-w-[170px] sm:max-w-[220px]">
+          <span className="text-xs font-semibold text-[#DFE5EB] truncate max-w-[170px] sm:max-w-[220px]">
             {currentOption.label.split('(')[0].trim()}
           </span>
         </div>
         <ChevronDown
-          className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${
+          className={`h-4 w-4 text-[#98A1AD] transition-transform duration-200 shrink-0 ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
@@ -101,17 +101,17 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
       {/* Dropdown Popover */}
       {isOpen && (
         <div
-          className={`absolute top-full mt-2 z-50 w-80 sm:w-96 rounded-2xl border border-slate-700/80 bg-[#0F172A]/95 p-3 shadow-2xl backdrop-blur-xl animate-in fade-in zoom-in-95 duration-150 ${
+          className={`absolute top-full mt-2 z-50 w-80 sm:w-96 rounded-2xl border border-[#2D313E] bg-[#181A21] p-3 shadow-2xl animate-in fade-in zoom-in-95 duration-150 ${
             isRTL ? 'left-0' : 'right-0'
           }`}
         >
           {/* Header & Notice */}
-          <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-slate-800 text-xs">
-            <div className="flex items-center gap-1.5 text-slate-200 font-semibold">
-              <Clock className="h-3.5 w-3.5 text-emerald-400" />
+          <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-[#252833] text-xs">
+            <div className="flex items-center gap-1.5 text-[#DFE5EB] font-semibold">
+              <Clock className="h-3.5 w-3.5 text-[#EF233C]" />
               <span>{t('economicCalendar.globalTimezone')}</span>
             </div>
-            <span className="text-[10px] text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+            <span className="text-[10px] text-[#EF233C] bg-[#EF233C]/10 border border-[#EF233C]/25 px-2 py-0.5 rounded-full flex items-center gap-1">
               <ShieldCheck className="h-3 w-3" />
               <span>{t('economicCalendar.liveGlobal')}</span>
             </span>
@@ -119,28 +119,28 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
 
           {/* Search Input */}
           <div className="relative mb-2.5">
-            <Search className={`absolute top-2.5 ${isRTL ? 'right-3' : 'left-3'} h-4 w-4 text-slate-400`} />
+            <Search className={`absolute top-2.5 ${isRTL ? 'right-3' : 'left-3'} h-4 w-4 text-[#98A1AD]`} />
             <input
               ref={searchInputRef}
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('economicCalendar.timezoneSearchPlaceholder')}
-              className={`w-full rounded-xl bg-slate-900 border border-slate-700 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-hidden focus:ring-1 focus:ring-emerald-500 ${
+              className={`w-full rounded-xl bg-[#0D0E12] border border-[#2D313E] py-2 text-xs text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-hidden focus:ring-1 focus:ring-[#EF233C] ${
                 isRTL ? 'pr-9 pl-3' : 'pl-9 pr-3'
               }`}
             />
           </div>
 
           {/* Category Tabs */}
-          <div className="flex items-center gap-1 mb-2 p-1 rounded-xl bg-slate-900/80 border border-slate-800/80 text-[11px]">
+          <div className="flex items-center gap-1 mb-2 p-1 rounded-xl bg-[#0D0E12] border border-[#252833] text-[11px]">
             <button
               type="button"
               onClick={() => setCategoryFilter('all')}
               className={`flex-1 py-1 rounded-lg text-center font-medium transition-colors cursor-pointer ${
                 categoryFilter === 'all'
-                  ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C]/15 text-[#EF233C] font-semibold'
+                  : 'text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('economicCalendar.allTimezones')}
@@ -150,8 +150,8 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
               onClick={() => setCategoryFilter('financial')}
               className={`flex-1 py-1 rounded-lg text-center font-medium transition-colors cursor-pointer ${
                 categoryFilter === 'financial'
-                  ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C]/15 text-[#EF233C] font-semibold'
+                  : 'text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('economicCalendar.financialCenters')}
@@ -161,8 +161,8 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
               onClick={() => setCategoryFilter('fixed')}
               className={`flex-1 py-1 rounded-lg text-center font-medium transition-colors cursor-pointer ${
                 categoryFilter === 'fixed'
-                  ? 'bg-emerald-500/20 text-emerald-300 font-semibold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C]/15 text-[#EF233C] font-semibold'
+                  : 'text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('economicCalendar.utcOffsets')}
@@ -172,7 +172,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
           {/* Timezone List */}
           <div className="max-h-64 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
             {filteredOptions.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">
+              <div className="py-6 text-center text-xs text-[#98A1AD]">
                 {t('economicCalendar.noTimezoneFound')}
               </div>
             ) : (
@@ -185,25 +185,25 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
                     onClick={() => handleSelect(opt)}
                     className={`flex w-full items-center justify-between p-2 rounded-xl text-xs transition-colors cursor-pointer text-start ${
                       isSelected
-                        ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold'
-                        : 'hover:bg-slate-800/80 text-slate-300 hover:text-slate-100 border border-transparent'
+                        ? 'bg-[#EF233C]/15 border border-[#EF233C]/35 text-[#EF233C] font-semibold'
+                        : 'hover:bg-[#20232C] text-[#C8D0DA] hover:text-[#DFE5EB] border border-transparent'
                     }`}
                   >
                     <div className="flex flex-col min-w-0 pr-2">
-                      <span className="truncate leading-tight text-slate-100">
+                      <span className="truncate leading-tight text-[#DFE5EB]">
                         {opt.label}
                       </span>
-                      <span className="text-[10px] text-slate-400 font-mono flex items-center gap-1 mt-0.5">
-                        <span className="text-emerald-400 font-semibold">{opt.offsetLabel}</span>
+                      <span className="text-[10px] text-[#98A1AD] font-mono flex items-center gap-1 mt-0.5">
+                        <span className="text-[#EF233C] font-semibold">{opt.offsetLabel}</span>
                         {opt.isIana && (
-                          <span className="text-[9px] px-1 rounded bg-slate-800 text-slate-400">
+                          <span className="text-[9px] px-1 rounded bg-[#20232C] text-[#98A1AD]">
                             Auto DST
                           </span>
                         )}
                       </span>
                     </div>
                     {isSelected && (
-                      <Check className="h-4 w-4 text-emerald-400 shrink-0" />
+                      <Check className="h-4 w-4 text-[#EF233C] shrink-0" />
                     )}
                   </button>
                 );
@@ -212,7 +212,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
           </div>
 
           {/* Footer explanation */}
-          <div className="mt-2.5 pt-2 border-t border-slate-800/80 text-[10px] text-slate-400 leading-tight">
+          <div className="mt-2.5 pt-2 border-t border-[#252833] text-[10px] text-[#98A1AD] leading-tight">
             💡 {t('economicCalendar.timezoneHint')}
           </div>
         </div>

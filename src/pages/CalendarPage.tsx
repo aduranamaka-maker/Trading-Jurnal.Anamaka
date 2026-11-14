@@ -179,21 +179,21 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
       {/* Top Header / Month Navigator */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+      <div className="tj-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#252833] bg-[#161820] p-4">
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 rounded-lg bg-slate-950 p-1 border border-slate-800">
+          <div className="flex items-center gap-1 rounded-lg bg-[#0D0E12] p-1 border border-[#252833]">
             <button
               onClick={handlePrevMonth}
-              className="p-1.5 text-slate-400 hover:text-slate-100 rounded-md hover:bg-slate-800 transition-colors"
+              className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="font-semibold text-sm text-slate-100 px-3 font-sans">
+            <span className="font-semibold text-sm text-[#DFE5EB] px-3 font-sans">
               {monthName} {year}
             </span>
             <button
               onClick={handleNextMonth}
-              className="p-1.5 text-slate-400 hover:text-slate-100 rounded-md hover:bg-slate-800 transition-colors"
+              className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -201,7 +201,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
           <button
             onClick={handleToday}
-            className="px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-800 transition-colors"
+            className="px-3 py-1.5 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] transition-colors cursor-pointer"
           >
             {t('calendar.jumpToPresent')}
           </button>
@@ -209,11 +209,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
         {/* Journal Selector */}
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400">{t('calendar.journal')}:</span>
+          <span className="text-[#98A1AD]">{t('calendar.journal')}:</span>
           <select
             value={selectedJournalId}
             onChange={(e) => onSelectJournal(e.target.value)}
-            className="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className="rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-1.5 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
           >
             <option value="all">{t('calendar.allJournals')}</option>
             {journals.map((j) => (
@@ -227,8 +227,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
       {/* Monthly KPI Overview Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 font-mono text-xs">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.monthlyNet')}</span>
+        <div className="tj-card rounded-xl border border-[#252833] bg-[#161820] p-3.5">
+          <span className="text-[10px] text-[#6C7482] block uppercase">{t('calendar.monthlyNet')}</span>
           <span
             className={`text-lg font-bold tabular-nums ${
               monthSummary.monthlyNet >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -238,26 +238,26 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
             {formatCurrency(monthSummary.monthlyNet)}
           </span>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.tradingDays')}</span>
-          <span className="text-lg font-bold text-slate-100 tabular-nums">
+        <div className="tj-card rounded-xl border border-[#252833] bg-[#161820] p-3.5">
+          <span className="text-[10px] text-[#6C7482] block uppercase">{t('calendar.tradingDays')}</span>
+          <span className="text-lg font-bold text-[#DFE5EB] tabular-nums">
             {monthSummary.tradingDays} {t('common.days')}
           </span>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.winningDays')}</span>
+        <div className="tj-card rounded-xl border border-[#252833] bg-[#161820] p-3.5">
+          <span className="text-[10px] text-[#6C7482] block uppercase">{t('calendar.winningDays')}</span>
           <span className="text-lg font-bold text-emerald-400 tabular-nums">
             {monthSummary.winningDays} ({monthSummary.winDayPct.toFixed(0)}%)
           </span>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.bestDay')}</span>
+        <div className="tj-card rounded-xl border border-[#252833] bg-[#161820] p-3.5">
+          <span className="text-[10px] text-[#6C7482] block uppercase">{t('calendar.bestDay')}</span>
           <span className="text-lg font-bold text-emerald-400 tabular-nums">
             +{formatCurrency(monthSummary.bestDay)}
           </span>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3.5">
-          <span className="text-[10px] text-slate-500 block uppercase">{t('calendar.worstDay')}</span>
+        <div className="tj-card rounded-xl border border-[#252833] bg-[#161820] p-3.5">
+          <span className="text-[10px] text-[#6C7482] block uppercase">{t('calendar.worstDay')}</span>
           <span className="text-lg font-bold text-rose-400 tabular-nums">
             {formatCurrency(monthSummary.worstDay)}
           </span>
@@ -265,9 +265,9 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
       </div>
 
       {/* Calendar Grid */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden shadow-sm">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] overflow-hidden shadow-sm">
         {/* Day of Week Headers */}
-        <div className="grid grid-cols-7 border-b border-slate-800 bg-slate-950 font-mono text-[11px] text-slate-400 text-center py-2.5">
+        <div className="grid grid-cols-7 border-b border-[#252833] bg-[#14161C] font-mono text-[11px] text-[#98A1AD] text-center py-2.5">
           <span>{t('calendar.sun')}</span>
           <span>{t('calendar.mon')}</span>
           <span>{t('calendar.tue')}</span>
@@ -278,7 +278,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
         </div>
 
         {/* Days Cells */}
-        <div className="grid grid-cols-7 divide-x divide-y divide-slate-800/80 bg-slate-900/30">
+        <div className="grid grid-cols-7 divide-x divide-y divide-[#252833] bg-[#111217]">
           {calendarDays.map((day, idx) => {
             const hasData = day.data && day.data.count > 0;
             const net = day.data ? day.data.netPnl : 0;
@@ -295,24 +295,24 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   }
                 }}
                 className={`min-h-[92px] p-2 flex flex-col justify-between transition-colors ${
-                  day.isCurrentMonth ? 'bg-slate-900/40' : 'bg-slate-950/40 opacity-40'
+                  day.isCurrentMonth ? 'bg-[#181A21]' : 'bg-[#0D0E12] opacity-45'
                 } ${
-                  hasData ? 'cursor-pointer hover:bg-slate-800/50' : 'cursor-default'
+                  hasData ? 'cursor-pointer hover:bg-[#20232C]' : 'cursor-default'
                 } ${
-                  isSelected ? 'ring-2 ring-emerald-500/60 bg-slate-800/70 z-10' : ''
+                  isSelected ? 'ring-2 ring-[#EF233C]/70 bg-[#20232C] z-10' : ''
                 }`}
               >
                 {/* Day Header */}
                 <div className="flex items-center justify-between">
                   <span
                     className={`font-mono text-xs ${
-                      day.isCurrentMonth ? 'text-slate-300 font-semibold' : 'text-slate-600'
+                      day.isCurrentMonth ? 'text-[#DFE5EB] font-semibold' : 'text-[#6C7482]'
                     }`}
                   >
                     {day.dayNumber}
                   </span>
                   {hasData && (
-                    <span className="text-[10px] font-mono text-slate-400 px-1.5 py-0.2 rounded bg-slate-800/80">
+                    <span className="text-[10px] font-mono text-[#98A1AD] px-1.5 py-0.2 rounded bg-[#20232C]">
                       {day.data!.count} {day.data!.count === 1 ? t('common.trade') : t('common.trades')}
                     </span>
                   )}
@@ -323,7 +323,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   <div className="my-auto pt-1 font-mono text-right">
                     <div
                       className={`text-xs md:text-sm font-bold tabular-nums ${
-                        isPositive ? 'text-emerald-400' : isNegative ? 'text-rose-400' : 'text-slate-400'
+                        isPositive ? 'text-emerald-400' : isNegative ? 'text-rose-400' : 'text-[#98A1AD]'
                       }`}
                     >
                       {isPositive ? '+' : ''}
@@ -341,11 +341,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
       {/* Selected Day Inspect Panel */}
       {selectedDayKey && selectedDayTrades && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 space-y-4 animate-in fade-in duration-150">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 space-y-4 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between border-b border-[#252833] pb-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                <CalendarIcon className="h-4 w-4 text-emerald-400" />
+              <h3 className="text-sm font-bold text-[#DFE5EB] flex items-center gap-2">
+                <CalendarIcon className="h-4 w-4 text-[#EF233C]" />
                 {t('calendar.tradesOnDate', {
                   date: new Date(selectedDayKey + 'T00:00:00').toLocaleDateString(currentLocale, {
                     weekday: 'long',
@@ -355,13 +355,13 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   }),
                 })}
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-[#98A1AD] mt-0.5">
                 {t('calendar.tradesRecordedOnDate', { count: selectedDayTrades.length })}
               </p>
             </div>
             <button
               onClick={() => setSelectedDayKey(null)}
-              className="text-xs text-slate-400 hover:text-slate-200"
+              className="text-xs text-[#98A1AD] hover:text-[#DFE5EB] cursor-pointer"
             >
               {t('common.close')} ✕
             </button>
@@ -372,11 +372,11 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
               <div
                 key={tItem.id}
                 onClick={() => onOpenTrade(tItem)}
-                className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 hover:border-slate-700 transition-colors cursor-pointer space-y-2"
+                className="rounded-xl border border-[#252833] bg-[#0D0E12] p-3.5 hover:border-[#343847] transition-colors cursor-pointer space-y-2"
               >
                 <div className="flex items-center justify-between font-mono text-xs">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-slate-100">{tItem.symbol}</span>
+                    <span className="font-bold text-[#DFE5EB]">{tItem.symbol}</span>
                     <span
                       className={`px-1.5 py-0.2 rounded text-[10px] ${
                         tItem.direction === 'LONG'
@@ -397,25 +397,25 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                   </span>
                 </div>
 
-                <div className="text-[11px] font-mono text-slate-400 flex justify-between">
+                <div className="text-[11px] font-mono text-[#98A1AD] flex justify-between">
                   <span>{t('trades.entryPrice')}: {formatPrice(tItem.entryPrice, tItem.symbol)}</span>
                   <span>{formatRMultiple(tItem.rMultiple)}</span>
                 </div>
 
                 {tItem.review?.strategy && (
-                  <div className="text-[11px] text-slate-500 truncate">
+                  <div className="text-[11px] text-[#6C7482] truncate">
                     {t('trades.strategyLabel')}: {tItem.review.strategy}
                   </div>
                 )}
 
-                <div className="pt-1 flex items-center justify-between text-[10px] text-slate-400 border-t border-slate-800/80">
+                <div className="pt-1 flex items-center justify-between text-[10px] text-[#98A1AD] border-t border-[#252833]">
                   <span>
                     {tzFormatTime(tItem.entryTime, {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
                   </span>
-                  <span className="text-emerald-400 hover:text-emerald-300">
+                  <span className="text-[#EF233C] hover:opacity-85 font-medium">
                     {t('trades.review')} →
                   </span>
                 </div>

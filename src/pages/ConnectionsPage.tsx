@@ -160,7 +160,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
     if (!conn.lastHeartbeatAt && !conn.lastSyncAt) {
       return {
         label: 'Awaiting First Sync',
-        badgeClass: 'bg-slate-800 text-slate-400 border-slate-700',
+        badgeClass: 'bg-[#20232C] text-[#98A1AD] border-[#2D313E]',
         detail: 'Terminal not yet transmitting events',
         isHealthy: false,
       };
@@ -179,7 +179,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
     } else {
       return {
         label: 'Connection Stale',
-        badgeClass: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+        badgeClass: 'bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/20',
         detail: `Last heartbeat ${Math.round(ageMinutes)}m ago`,
         isHealthy: false,
       };
@@ -189,22 +189,23 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150 max-w-5xl">
       {/* SECTION 1: PROMINENT CONNECT METATRADER 5 BANNER */}
-      <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900/90 via-[#0B0F17] to-slate-900/70 p-6 sm:p-7 relative overflow-hidden">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] dark:bg-gradient-to-br dark:from-[#181A21] dark:via-[#12141A] dark:to-[#161820] p-6 sm:p-7 relative overflow-hidden">
+        <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#EF233C]/10 blur-3xl" />
         <div className="flex flex-wrap items-start justify-between gap-5 relative z-10">
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-inner">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25 shadow-inner">
               <Cable className="h-7 w-7" />
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl font-bold text-slate-100">
+                <h1 className="text-xl font-bold text-[#DFE5EB]">
                   {t('connections.title')}
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/30">
                   MT5
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-400 max-w-2xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#98A1AD] max-w-2xl leading-relaxed">
                 {t('connections.desc')}
               </p>
             </div>
@@ -215,38 +216,38 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             <a
               href="/TradeJournalConnector.mq5"
               download="TradeJournalConnector.mq5"
-              className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm transition-all shadow-lg hover:shadow-emerald-900/30"
+              className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl bg-[#EF233C] hover:bg-[#D90429] text-white font-semibold text-xs sm:text-sm transition-all shadow-[0_2px_12px_rgba(239,35,60,0.32)]"
             >
               <Download className="h-4 w-4" />
               <span>{t('connections.downloadEa')}</span>
             </a>
-            <span className="text-[11px] font-mono text-slate-400">
-              {t('connections.sourceFile')} <strong className="text-slate-200">TradeJournalConnector.mq5</strong> (v3.52 · ~31 KB)
+            <span className="text-[11px] font-mono text-[#98A1AD]">
+              {t('connections.sourceFile')} <strong className="text-[#DFE5EB]">TradeJournalConnector.mq5</strong> (v3.52 · ~31 KB)
             </span>
           </div>
         </div>
 
         {/* Cloud Ingestion Environment Diagnostics */}
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/80 font-mono text-xs">
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">{isFa ? 'پروتکل اتصال' : 'Sync Protocol'}</span>
-            <span className="text-slate-300 font-semibold truncate block">
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#252833] font-mono text-xs">
+          <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+            <span className="text-[10px] text-[#6C7482] block uppercase">{isFa ? 'پروتکل اتصال' : 'Sync Protocol'}</span>
+            <span className="text-[#C8D0DA] font-semibold truncate block">
               {isFa ? 'اتصال مستقیم EA (رمزنگاری TLS)' : 'Direct EA Protocol'}
             </span>
           </div>
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.environmentState')}</span>
-            <span className={isConfigured ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+          <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+            <span className="text-[10px] text-[#6C7482] block uppercase">{t('connections.environmentState')}</span>
+            <span className={isConfigured ? 'text-emerald-400 font-semibold' : 'text-amber-500 dark:text-amber-400 font-semibold'}>
               {isConfigured ? 'Supabase Project Active' : 'Local Demo Fallback'}
             </span>
           </div>
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.activeTerminalsCount')}</span>
-            <span className="text-slate-200 font-semibold">{t('connections.registeredCount', { count: connections.length })}</span>
+          <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+            <span className="text-[10px] text-[#6C7482] block uppercase">{t('connections.activeTerminalsCount')}</span>
+            <span className="text-[#DFE5EB] font-semibold">{t('connections.registeredCount', { count: connections.length })}</span>
           </div>
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-slate-950/60">
-            <span className="text-[10px] text-slate-500 block uppercase">{t('connections.accountSession')}</span>
-            <span className="text-slate-300 truncate block">
+          <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+            <span className="text-[10px] text-[#6C7482] block uppercase">{t('connections.accountSession')}</span>
+            <span className="text-[#C8D0DA] truncate block">
               {currentUser ? currentUser.email : 'Local Demo Session'}
             </span>
           </div>
@@ -254,14 +255,14 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       </div>
 
       {/* SECTION 3: REGISTERED MT5 TERMINALS & TOKENS */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252833] pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-emerald-400" />
+            <h3 className="text-sm font-bold text-[#DFE5EB] flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-[#EF233C]" />
               {t('connections.activeTerminals')}
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#98A1AD] mt-0.5">
               {t('connections.tokenModalSubtitle')}
             </p>
           </div>
@@ -273,7 +274,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 setIsAddConnectionOpen(true);
               }
             }}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm"
+            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t('connections.registerTerminal')}</span>
@@ -282,10 +283,10 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
 
         {/* Connections List */}
         {connections.length === 0 ? (
-          <div className="p-8 text-center text-slate-500 rounded-xl border border-dashed border-slate-800 space-y-2">
-            <Unplug className="h-8 w-8 mx-auto text-slate-600" />
-            <p className="text-xs text-slate-300 font-medium">{t('connections.noConnections')}</p>
-            <p className="text-[11px] text-slate-500 max-w-md mx-auto">
+          <div className="p-8 text-center text-[#6C7482] rounded-xl border border-dashed border-[#2D313E] space-y-2">
+            <Unplug className="h-8 w-8 mx-auto text-[#6C7482]" />
+            <p className="text-xs text-[#C8D0DA] font-medium">{t('connections.noConnections')}</p>
+            <p className="text-[11px] text-[#6C7482] max-w-md mx-auto">
               {t('connections.registerTerminalDesc')}
             </p>
           </div>
@@ -296,11 +297,11 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               return (
                 <div
                   key={conn.id}
-                  className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-slate-800 bg-slate-950/70"
+                  className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-[#252833] bg-[#0D0E12]"
                 >
                   <div className="space-y-1">
                     <div className="flex items-center gap-2.5">
-                      <span className="font-bold text-xs text-slate-200">
+                      <span className="font-bold text-xs text-[#DFE5EB]">
                         {conn.accountLabel}
                       </span>
                       <span
@@ -309,7 +310,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                         {health.isHealthy ? t('connections.statusActive') : t('connections.statusOffline')}
                       </span>
                     </div>
-                    <div className="text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="text-[11px] font-mono text-[#98A1AD] flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span>{t('connections.brokerServer')}: {conn.brokerServer || 'Auto'}</span>
                       {conn.mt5AccountNumber && <span>· Account #{conn.mt5AccountNumber}</span>}
                     </div>
@@ -318,7 +319,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                   <div className="flex items-center gap-3">
                     <button
                       onClick={() => setDeletingConnectionId(conn.id)}
-                      className="p-1.5 rounded-lg border border-slate-800 bg-slate-900 text-slate-400 hover:text-rose-400 hover:border-rose-500/30 transition-colors"
+                      className="p-1.5 rounded-lg border border-[#252833] bg-[#181A21] text-[#98A1AD] hover:text-rose-400 hover:border-rose-500/30 transition-colors cursor-pointer"
                       title={t('connections.deleteConnectionTitle')}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -332,15 +333,15 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       </div>
 
       {/* SECTION 4: COMPLETE 12-STEP INSTALLATION GUIDE */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-            <FileCode className="h-4 w-4 text-purple-400" />
+          <h3 className="text-sm font-bold text-[#DFE5EB] flex items-center gap-2">
+            <FileCode className="h-4 w-4 text-[#EF233C]" />
             {t('connections.eaGuideTitle')}
           </h3>
-          <span className="text-[10px] font-mono text-slate-400">{t('connections.metaEditorRequired')}</span>
+          <span className="text-[10px] font-mono text-[#98A1AD]">{t('connections.metaEditorRequired')}</span>
         </div>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-[#98A1AD]">
           {t('connections.desc')}
         </p>
 
@@ -377,14 +378,14 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
           ].map((item) => (
             <div
               key={item.step}
-              className="flex items-start gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800/80"
+              className="flex items-start gap-3 p-3 rounded-xl bg-[#0D0E12] border border-[#252833]"
             >
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400 font-mono font-bold text-[10px]">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EF233C]/12 text-[#EF233C] font-mono font-bold text-[10px]">
                 {item.step}
               </span>
               <div>
-                <strong className="text-slate-200 block text-xs">{item.title}</strong>
-                <p className="text-slate-400 text-[11px] mt-0.5 leading-relaxed">{item.desc}</p>
+                <strong className="text-[#DFE5EB] block text-xs">{item.title}</strong>
+                <p className="text-[#98A1AD] text-[11px] mt-0.5 leading-relaxed">{item.desc}</p>
               </div>
             </div>
           ))}
@@ -394,9 +395,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       {/* Register Connection Modal */}
       {isAddConnectionOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0F172A] p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <h3 className="text-base font-bold text-slate-100">{t('connections.registerTerminalModalTitle')}</h3>
-            <p className="text-xs text-slate-400 mt-1">
+          <div className="w-full max-w-md rounded-2xl border border-[#252833] bg-[#181A21] p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <h3 className="text-base font-bold text-[#DFE5EB]">{t('connections.registerTerminalModalTitle')}</h3>
+            <p className="text-xs text-[#98A1AD] mt-1">
               {t('connections.registerTerminalDesc')}
             </p>
 
@@ -409,8 +410,8 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
 
             <form onSubmit={handleCreateConnection} className="mt-4 space-y-4 text-xs">
               <div>
-                <label className="block text-slate-300 mb-1 font-medium">
-                  {t('connections.accountLabelField')} <span className="text-rose-400">*</span>
+                <label className="block text-[#C8D0DA] mb-1 font-medium">
+                  {t('connections.accountLabelField')} <span className="text-[#EF233C]">*</span>
                 </label>
                 <input
                   type="text"
@@ -418,12 +419,12 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                   value={newAccountLabel}
                   onChange={(e) => setNewAccountLabel(e.target.value)}
                   placeholder={t('connections.accountLabelPlaceholder')}
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 mb-1 font-medium">
+                <label className="block text-[#C8D0DA] mb-1 font-medium">
                   {t('connections.brokerServerField')}
                 </label>
                 <input
@@ -431,7 +432,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                   value={newBrokerServer}
                   onChange={(e) => setNewBrokerServer(e.target.value)}
                   placeholder={t('connections.brokerServerPlaceholder')}
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                 />
               </div>
 
@@ -439,13 +440,13 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddConnectionOpen(false)}
-                  className="px-4 py-2 text-xs text-slate-400 hover:text-white rounded-lg border border-slate-800"
+                  className="px-4 py-2 text-xs text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg border border-[#252833] bg-[#20232C] cursor-pointer"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg shadow-sm cursor-pointer"
                 >
                   {t('connections.registerButton')}
                 </button>
@@ -458,24 +459,24 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       {/* Secret Token Reveal Dialog (shown once upon creation) */}
       {revealedToken && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-emerald-500/40 bg-[#0F172A] p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
-            <div className="flex items-center gap-2.5 text-emerald-400">
+          <div className="w-full max-w-lg rounded-2xl border border-[#EF233C]/40 bg-[#181A21] p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center gap-2.5 text-[#EF233C]">
               <CheckCircle2 className="h-5 w-5" />
-              <h3 className="text-base font-bold text-slate-100">
+              <h3 className="text-base font-bold text-[#DFE5EB]">
                 {t('connections.tokenModalTitle')}
               </h3>
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <p className="text-xs text-[#98A1AD] leading-relaxed">
               {t('connections.tokenModalSubtitle')}
             </p>
 
-            <div className="p-3 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
-              <span className="font-mono text-xs text-emerald-300 select-all break-all">
+            <div className="p-3 rounded-lg bg-[#0D0E12] border border-[#252833] flex items-center justify-between gap-2">
+              <span className="font-mono text-xs text-[#DFE5EB] select-all break-all">
                 {revealedToken}
               </span>
               <button
                 onClick={() => copyToClipboard(revealedToken)}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0 transition-colors shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] hover:bg-[#D90429] text-white text-xs font-semibold shrink-0 transition-colors shadow-sm cursor-pointer"
               >
                 {copiedToken ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copiedToken ? t('common.copied') : t('common.copy')}</span>
@@ -485,7 +486,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             <div className="pt-2 flex justify-end">
               <button
                 onClick={() => setRevealedToken(null)}
-                className="px-5 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"
+                className="px-5 py-2 text-xs font-semibold text-[#DFE5EB] bg-[#20232C] hover:bg-[#252833] rounded-lg border border-[#2D313E] transition-colors cursor-pointer"
               >
                 {t('common.confirm')}
               </button>

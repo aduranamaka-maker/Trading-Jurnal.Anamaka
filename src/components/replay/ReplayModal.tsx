@@ -216,23 +216,23 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-xs">
-      <div className="flex flex-col w-full max-w-6xl h-[92vh] rounded-2xl border border-slate-800 bg-[#0B0F17] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="flex flex-col w-full max-w-6xl h-[92vh] rounded-2xl border border-[#252833] bg-[#111217] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Top Header */}
-        <div className="flex flex-wrap items-center justify-between px-6 py-3.5 border-b border-slate-800 bg-slate-900/70 gap-3">
+        <div className="flex flex-wrap items-center justify-between px-6 py-3.5 border-b border-[#252833] bg-[#181A21] gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
               <Layers className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-slate-100 font-sans">
+                <h2 className="text-sm sm:text-base font-bold text-[#DFE5EB] font-sans">
                   {t('replay.historicalReplayTitle')}
                 </h2>
-                <span className="text-[10px] px-2 py-0.5 rounded font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="text-[10px] px-2 py-0.5 rounded font-mono font-medium bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
                   {t('replay.zeroLookaheadBias')}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-mono">
+              <p className="text-xs text-[#98A1AD] font-mono">
                 {trade.symbol} ·{' '}
                 <span className={trade.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}>
                   {trade.direction}
@@ -249,7 +249,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
 
           {/* Right Header Status Badges */}
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-400">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0D0E12] border border-[#252833] text-[11px] font-mono text-[#98A1AD]">
               {dataSource === 'INDEXED_DB' ? (
                 <>
                   <Database className="h-3 w-3 text-cyan-400" />
@@ -267,7 +267,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
                 </>
               )}
               {isOffline && (
-                <span className="flex items-center gap-1 text-amber-400 pl-1 border-l border-slate-800">
+                <span className="flex items-center gap-1 text-amber-400 pl-1 border-l border-[#252833]">
                   <WifiOff className="h-3 w-3" /> {t('replay.offline')}
                 </span>
               )}
@@ -275,7 +275,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
 
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors"
+              className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
@@ -283,27 +283,27 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
         </div>
 
         {/* Timing Rule Informational Strip */}
-        <div className="px-6 py-2 bg-slate-900/40 border-b border-slate-800 flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-400 gap-2">
+        <div className="px-6 py-2 bg-[#14161C] border-b border-[#252833] flex flex-wrap items-center justify-between text-[11px] font-mono text-[#98A1AD] gap-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <Clock className="h-3.5 w-3.5 text-slate-500" />
+            <Clock className="h-3.5 w-3.5 text-[#6C7482]" />
             <span>
-              {t('replay.entryTime')}: <strong className="text-slate-200">{formatUtcDateTime(entryTimeSec)}</strong>
+              {t('replay.entryTime')}: <strong className="text-[#DFE5EB]">{formatUtcDateTime(entryTimeSec)}</strong>
             </span>
-            <span className="text-slate-600">|</span>
+            <span className="text-[#6C7482]">|</span>
             <span>
-              {t('replay.replayCursor')}: <strong className="text-cyan-400">{formatUtcDateTime(currentReplayTime)}</strong>
+              {t('replay.replayCursor')}: <strong className="text-[#EF233C]">{formatUtcDateTime(currentReplayTime)}</strong>
             </span>
           </div>
 
           <div className="flex items-center gap-3">
             <span>
               {t('replay.step')}:{' '}
-              <strong className="text-slate-200">
+              <strong className="text-[#DFE5EB]">
                 {stepOffset} / {maxAvailableSteps}
               </strong>
             </span>
             {completeness && !completeness.isComplete && (
-              <span className="flex items-center gap-1 text-amber-300 font-semibold text-[10px] bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
+              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-300 font-semibold text-[10px] bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
                 <AlertTriangle className="h-3 w-3" /> {t('replay.incompleteBadge')} ({completeness.coveragePct}%)
               </span>
             )}
@@ -317,8 +317,8 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
 
         {/* Incomplete Historical Candle Range Warning */}
         {!loading && !fetchError && completeness && !completeness.isComplete && (
-          <div className="px-6 py-2 bg-amber-950/40 border-b border-amber-500/30 flex items-center gap-2 text-xs text-amber-200">
-            <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+          <div className="px-6 py-2 bg-amber-500/10 border-b border-amber-500/30 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-200">
+            <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
             <span>
               {t('replay.incompleteDataWarning', {
                 coverage: completeness.coveragePct,
@@ -330,33 +330,33 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
         )}
 
         {/* Center Canvas Area */}
-        <div className="relative flex-1 bg-[#070A0F] p-4 flex flex-col overflow-hidden">
+        <div className="relative flex-1 bg-[#111217] p-4 flex flex-col overflow-hidden">
           {loading ? (
-            <div className="flex flex-1 flex-col items-center justify-center space-y-3 font-mono text-xs text-slate-400">
-              <div className="h-7 w-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            <div className="flex flex-1 flex-col items-center justify-center space-y-3 font-mono text-xs text-[#98A1AD]">
+              <div className="h-7 w-7 border-2 border-[#EF233C] border-t-transparent rounded-full animate-spin" />
               <span>{t('replay.loadingHistoricalCandles')}</span>
             </div>
           ) : fetchError === 'NO_LIVE_CANDLES' || allBars.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3 font-sans">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-800/80 text-amber-400 border border-slate-700">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#20232C] text-amber-500 border border-[#2D313E]">
                 <AlertCircle className="h-6 w-6" />
               </div>
-              <h3 className="text-sm font-semibold text-slate-200">{t('replay.noCandlesTitle')}</h3>
-              <p className="text-xs text-slate-400 max-w-md leading-relaxed">{t('replay.noCandlesDesc')}</p>
+              <h3 className="text-sm font-semibold text-[#DFE5EB]">{t('replay.noCandlesTitle')}</h3>
+              <p className="text-xs text-[#98A1AD] max-w-md leading-relaxed">{t('replay.noCandlesDesc')}</p>
             </div>
           ) : fetchError ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3">
-              <AlertCircle className="h-8 w-8 text-rose-400" />
-              <h3 className="text-sm font-semibold text-slate-200">{t('replay.historyError')}</h3>
-              <p className="text-xs text-slate-400 max-w-md">{fetchError}</p>
+              <AlertCircle className="h-8 w-8 text-[#EF233C]" />
+              <h3 className="text-sm font-semibold text-[#DFE5EB]">{t('replay.historyError')}</h3>
+              <p className="text-xs text-[#98A1AD] max-w-md">{fetchError}</p>
             </div>
           ) : initialIndex < 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3 font-sans">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/30">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/30">
                 <AlertTriangle className="h-6 w-6" />
               </div>
-              <h3 className="text-sm font-semibold text-slate-200">{t('replay.missingEntryCandlesTitle')}</h3>
-              <p className="text-xs text-slate-400 max-w-md leading-relaxed">{t('replay.missingEntryCandlesDesc')}</p>
+              <h3 className="text-sm font-semibold text-[#DFE5EB]">{t('replay.missingEntryCandlesTitle')}</h3>
+              <p className="text-xs text-[#98A1AD] max-w-md leading-relaxed">{t('replay.missingEntryCandlesDesc')}</p>
             </div>
           ) : (
             <div className="flex-1 w-full h-full">
@@ -374,19 +374,19 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
         </div>
 
         {/* Bottom Playback & Timeframe Control Toolbar */}
-        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-slate-800 bg-[#0F172A] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-[#252833] bg-[#181A21] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           {/* Timeframe Selector */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-slate-400">{t('replay.timeframe')}:</span>
-            <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 font-mono text-xs">
+            <span className="text-xs font-mono text-[#98A1AD]">{t('replay.timeframe')}:</span>
+            <div className="inline-flex rounded-lg bg-[#0D0E12] p-1 border border-[#252833] font-mono text-xs">
               {(['M1', 'M5', 'M15'] as const).map((tf) => (
                 <button
                   key={tf}
                   onClick={() => setSelectedTimeframe(tf)}
-                  className={`px-2.5 sm:px-3 py-1 font-semibold rounded-md transition-colors ${
+                  className={`px-2.5 sm:px-3 py-1 font-semibold rounded-md transition-colors cursor-pointer ${
                     selectedTimeframe === tf
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#EF233C] text-white shadow-xs'
+                      : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                   }`}
                 >
                   {tf}
@@ -401,7 +401,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
               onClick={handleRestart}
               title={t('replay.restart')}
               aria-label={t('replay.restart')}
-              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
+              className="p-2 rounded-lg bg-[#0D0E12] border border-[#252833] text-[#C8D0DA] hover:text-[#DFE5EB] hover:bg-[#20232C] transition-colors cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
             </button>
@@ -410,7 +410,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
               disabled={stepOffset <= 0}
               title={t('replay.stepBack')}
               aria-label={t('replay.stepBack')}
-              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              className="p-2 rounded-lg bg-[#0D0E12] border border-[#252833] text-[#C8D0DA] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
             >
               <SkipBack className="h-4 w-4" />
             </button>
@@ -418,7 +418,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
               onClick={() => setIsPlaying(!isPlaying)}
               title={isPlaying ? t('replay.pause') : t('replay.play')}
               aria-label={isPlaying ? t('replay.pause') : t('replay.play')}
-              className="flex items-center gap-2 px-4 sm:px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors shadow-sm"
+              className="flex items-center gap-2 px-4 sm:px-5 py-2 rounded-lg bg-[#EF233C] hover:bg-[#D90429] text-white text-xs font-bold transition-colors shadow-sm cursor-pointer"
             >
               {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-white" />}
               <span>{isPlaying ? t('replay.pause') : t('replay.play')}</span>
@@ -428,7 +428,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
               disabled={stepOffset >= maxAvailableSteps}
               title={t('replay.stepForward')}
               aria-label={t('replay.stepForward')}
-              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              className="p-2 rounded-lg bg-[#0D0E12] border border-[#252833] text-[#C8D0DA] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-40 disabled:pointer-events-none transition-colors cursor-pointer"
             >
               <SkipForward className="h-4 w-4" />
             </button>
@@ -436,18 +436,18 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
 
           {/* Playback Speed Controls */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-slate-400 flex items-center gap-1">
-              <Gauge className="h-3.5 w-3.5 text-slate-500" /> {t('replay.speed')}:
+            <span className="text-xs font-mono text-[#98A1AD] flex items-center gap-1">
+              <Gauge className="h-3.5 w-3.5 text-[#6C7482]" /> {t('replay.speed')}:
             </span>
-            <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800 font-mono text-xs">
+            <div className="inline-flex rounded-lg bg-[#0D0E12] p-1 border border-[#252833] font-mono text-xs">
               {(['0.25x', '0.5x', '1x', '2x', '5x', '10x'] as const).map((spd) => (
                 <button
                   key={spd}
                   onClick={() => setPlaybackSpeed(spd)}
-                  className={`px-1.5 sm:px-2 py-0.5 rounded transition-colors text-[11px] ${
+                  className={`px-1.5 sm:px-2 py-0.5 rounded transition-colors text-[11px] cursor-pointer ${
                     playbackSpeed === spd
-                      ? 'bg-slate-800 text-emerald-400 font-bold'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#20232C] text-[#EF233C] font-bold'
+                      : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                   }`}
                 >
                   {spd}

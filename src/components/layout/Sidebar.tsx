@@ -58,23 +58,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar container */}
       <aside
-        className={`fixed top-0 bottom-0 z-50 flex w-64 flex-col border-slate-800 bg-[#0B0F17] transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 z-50 flex w-64 flex-col border-[#252833] bg-[#111217] transition-transform duration-200 lg:static lg:translate-x-0 ${
           isRTL
             ? 'right-0 border-l ' + (mobileOpen ? 'translate-x-0' : 'translate-x-full')
             : 'left-0 border-r ' + (mobileOpen ? 'translate-x-0' : '-translate-x-full')
         }`}
       >
         {/* Brand Zone */}
-        <div className="flex h-16 items-center justify-between border-b border-slate-800/80 px-6">
+        <div className="flex h-16 items-center justify-between border-b border-[#252833] px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/30">
               <TrendingUp className="h-4 w-4" />
             </div>
             <div className="flex flex-col">
-              <span className="font-bold text-base tracking-tight text-slate-100 font-sans">
+              <span className="font-bold text-base tracking-tight text-[#DFE5EB] font-sans">
                 {t('app.name')}
               </span>
-              <span className="text-[10px] text-slate-500 font-mono tracking-wider uppercase">
+              <span className="text-[10px] text-[#6C7482] font-mono tracking-wider uppercase">
                 {t('app.tagline')}
               </span>
             </div>
@@ -82,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             onClick={onCloseMobile}
             aria-label="Close navigation"
-            className="p-1 text-slate-400 hover:text-slate-200 lg:hidden"
+            className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
@@ -101,11 +101,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }}
                 className={`flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-xs font-medium transition-colors ${
                   isActive
-                    ? 'bg-slate-800/90 text-emerald-400 font-semibold shadow-xs'
-                    : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                    ? 'bg-[#20232C] text-[#EF233C] font-semibold shadow-xs'
+                    : 'text-[#98A1AD] hover:bg-[#181A21] hover:text-[#DFE5EB]'
                 }`}
               >
-                <span className={isActive ? 'text-emerald-400' : 'text-slate-400'}>
+                <span className={isActive ? 'text-[#EF233C]' : 'text-[#98A1AD]'}>
                   {item.icon}
                 </span>
                 <span className="truncate">{item.label}</span>
@@ -115,13 +115,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
 
         {/* Sidebar Footer info */}
-        <div className="border-t border-slate-800/80 p-4">
-          <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+        <div className="border-t border-[#252833] p-4">
+          <div className="rounded-lg border border-[#252833] bg-[#181A21] p-3">
             <div className="flex items-center justify-between text-[11px] mb-1">
-              <span className="text-slate-400">{t('app.environment')}</span>
-              <span className="font-mono text-emerald-400 text-[10px]">{t('app.localPrototype')}</span>
+              <span className="text-[#98A1AD]">{t('app.environment')}</span>
+              <span className="font-mono text-[#EF233C] text-[10px]">{t('app.localPrototype')}</span>
             </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
+            <p className="text-[11px] text-[#6C7482] leading-relaxed">
               {t('app.storageNotice')}
             </p>
           </div>

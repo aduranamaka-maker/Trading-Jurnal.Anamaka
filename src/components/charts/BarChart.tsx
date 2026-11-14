@@ -28,7 +28,7 @@ export const BarChart: React.FC<BarChartProps> = ({
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex h-40 w-full items-center justify-center rounded-xl border border-slate-800 bg-slate-900/40 text-xs text-slate-500">
+      <div className="flex h-40 w-full items-center justify-center rounded-xl border border-[#252833] tj-chart-well text-xs text-[#6C7482]">
         {emptyMessage}
       </div>
     );
@@ -38,26 +38,26 @@ export const BarChart: React.FC<BarChartProps> = ({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex h-5 items-center justify-between text-xs text-slate-400">
+      <div className="flex h-5 items-center justify-between text-xs text-[#98A1AD]">
         {hoverIdx !== null && data[hoverIdx] ? (
-          <div className="font-mono text-slate-300">
-            <span className="font-semibold text-slate-100">
+          <div className="font-mono tabular-nums text-[#C8D0DA]">
+            <span className="font-semibold text-[#DFE5EB]">
               {data[hoverIdx].label}
             </span>
             : {valueFormatter(data[hoverIdx].value)}{' '}
             {data[hoverIdx].secondaryValue !== undefined && (
-              <span className="text-slate-500">
+              <span className="text-[#6C7482]">
                 · {secondaryFormatter(data[hoverIdx].secondaryValue!)}
               </span>
             )}
           </div>
         ) : (
-          <span className="text-slate-500 font-mono text-[11px]">Hover over bar for details</span>
+          <span className="text-[#6C7482] font-mono text-[11px]">Hover over bar for details</span>
         )}
       </div>
 
       <div
-        className="flex w-full items-end gap-2 rounded-xl border border-slate-800/80 bg-slate-900/60 p-3"
+        className="flex w-full items-end gap-2 rounded-xl border border-[#252833] tj-chart-well p-3"
         style={{ height }}
         onMouseLeave={() => setHoverIdx(null)}
       >
@@ -79,17 +79,17 @@ export const BarChart: React.FC<BarChartProps> = ({
               <div className="w-full flex flex-col justify-end items-center flex-1">
                 <div
                   className={`w-full max-w-[40px] rounded-t transition-all duration-200 ${barColor} ${
-                    hoverIdx === idx ? 'ring-2 ring-slate-400/30' : 'opacity-85'
+                    hoverIdx === idx ? 'ring-2 ring-[#EF233C]/40' : 'opacity-85'
                   }`}
                   style={{ height: `${heightPct}%` }}
                 />
               </div>
               <div className="mt-2 text-center w-full">
-                <p className="truncate font-mono text-[11px] text-slate-400 group-hover:text-slate-200">
+                <p className="truncate font-mono text-[11px] text-[#98A1AD] group-hover:text-[#DFE5EB]">
                   {item.label}
                 </p>
                 {item.subLabel && (
-                  <p className="truncate text-[10px] text-slate-500">
+                  <p className="truncate text-[10px] text-[#6C7482]">
                     {item.subLabel}
                   </p>
                 )}

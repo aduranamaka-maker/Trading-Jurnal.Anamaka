@@ -60,7 +60,7 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   // If in Journal section: render the 6 feature subtabs
   if (activeSection === 'journal') {
     return (
-      <div className="w-full border-b border-slate-800/80 bg-[#0B0F17]/80 backdrop-blur-xs px-4 sm:px-6 py-2">
+      <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
           {/* Subtabs list */}
           <div className="flex items-center gap-1.5 min-w-max">
@@ -79,13 +79,13 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
                     }
                     onSelectJournalSubPage(tab.id);
                   }}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     isActive
-                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-xs'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent'
+                      ? 'bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold'
+                      : 'text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C]/70 font-medium'
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-emerald-400' : 'text-slate-400'}`} />
+                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-white' : 'text-[#98A1AD]'}`} />
                   <span>{label}</span>
                 </button>
               );
@@ -97,7 +97,7 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
             <button
               type="button"
               onClick={onBackFromTradeDetail}
-              className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 hover:text-white transition-colors shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-lg bg-[#20232C] text-[#DFE5EB] hover:bg-[#2D313E] transition-colors shrink-0 cursor-pointer"
             >
               {isRTL ? <ArrowRight className="h-3.5 w-3.5" /> : <ArrowLeft className="h-3.5 w-3.5" />}
               <span>{t('common.back')}</span>
@@ -111,14 +111,14 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   // If in Settings section: render Settings sub-navigation / title indicator
   if (activeSection === 'settings') {
     return (
-      <div className="w-full border-b border-slate-800/80 bg-[#0B0F17]/80 backdrop-blur-xs px-4 sm:px-6 py-2">
-        <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+      <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
+        <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
             <SettingsIcon className="h-3.5 w-3.5" />
             <span>{t('nav.settings')}</span>
           </div>
-          <span className="text-slate-500">•</span>
-          <span className="text-slate-400 text-[11px]">{t('pages.settings.subtitle')}</span>
+          <span className="text-[#6C7482]" aria-hidden="true">·</span>
+          <span className="text-[#98A1AD] text-[11px] truncate">{t('pages.settings.subtitle')}</span>
         </div>
       </div>
     );
@@ -127,19 +127,18 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   // If in News section: render News & Calendar sub-navigation
   if (activeSection === 'news') {
     return (
-      <div className="w-full border-b border-slate-800/80 bg-[#0B0F17]/80 backdrop-blur-xs px-4 sm:px-6 py-2">
+      <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold shadow-xs">
+          <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
               <Newspaper className="h-3.5 w-3.5" />
               <span>{t('bottomNav.news')}</span>
             </div>
-            <span className="text-slate-500">•</span>
-            <span className="text-slate-400 text-[11px]">تقویم رویدادهای اقتصادی و نشست‌های بازار فارکس</span>
+            <span className="text-[#6C7482]" aria-hidden="true">·</span>
+            <span className="text-[#98A1AD] text-[11px] whitespace-nowrap">تقویم رویدادهای اقتصادی و نشست‌های بازار فارکس</span>
           </div>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>SESSIONS & CALENDAR</span>
+          <span className="text-[10px] font-mono font-semibold text-[#98A1AD] shrink-0">
+            SESSIONS &amp; CALENDAR
           </span>
         </div>
       </div>
@@ -160,14 +159,14 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   const SectionIcon = currentConfig?.icon || Newspaper;
 
   return (
-    <div className="w-full border-b border-slate-800/80 bg-[#0B0F17]/80 backdrop-blur-xs px-4 sm:px-6 py-2">
-      <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+    <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
+      <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
+        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
           <SectionIcon className="h-3.5 w-3.5" />
           <span>{currentConfig ? t(currentConfig.titleKey) : activeSection}</span>
         </div>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+        <span className="text-[#6C7482]" aria-hidden="true">·</span>
+        <span className="text-[11px] font-medium text-[#98A1AD]">
           {t('placeholder.comingSoon')}
         </span>
       </div>

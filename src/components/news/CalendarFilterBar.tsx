@@ -77,25 +77,25 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
     filters.highImpactOnly;
 
   const impactsList: { id: EventImpact; label: string; badgeClass: string }[] = [
-    { id: 'high', label: t('economicCalendar.high'), badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30' },
-    { id: 'medium', label: t('economicCalendar.medium'), badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
-    { id: 'low', label: t('economicCalendar.low'), badgeClass: 'bg-slate-700/40 text-slate-300 border-slate-600/40' },
-    { id: 'holiday', label: t('economicCalendar.holiday'), badgeClass: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
+    { id: 'high', label: t('economicCalendar.high'), badgeClass: 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-500/35' },
+    { id: 'medium', label: t('economicCalendar.medium'), badgeClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-300 border-amber-500/35' },
+    { id: 'low', label: t('economicCalendar.low'), badgeClass: 'bg-[#20232C] text-[#C8D0DA] border-[#2D313E]' },
+    { id: 'holiday', label: t('economicCalendar.holiday'), badgeClass: 'bg-blue-500/15 text-blue-600 dark:text-blue-300 border-blue-500/35' },
   ];
 
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-800 bg-[#0F172A]/90 p-4 shadow-xl backdrop-blur-md">
+    <div className="tj-card space-y-3 rounded-2xl border border-[#252833] bg-[#161820] p-4 shadow-xl">
       {/* Top row: Search input + Date Presets + High Impact Toggle */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         {/* Search Input */}
         <div className="relative flex-1 max-w-md">
-          <Search className={`absolute top-2.5 ${isRTL ? 'right-3' : 'left-3'} h-4 w-4 text-slate-400`} />
+          <Search className={`absolute top-2.5 ${isRTL ? 'right-3' : 'left-3'} h-4 w-4 text-[#98A1AD]`} />
           <input
             type="text"
             value={filters.searchQuery}
             onChange={(e) => onChangeFilters((prev) => ({ ...prev, searchQuery: e.target.value }))}
             placeholder={t('economicCalendar.searchPlaceholder')}
-            className={`w-full rounded-xl bg-slate-900 border border-slate-700 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-hidden focus:ring-1 focus:ring-emerald-500 ${
+            className={`w-full rounded-xl bg-[#0D0E12] border border-[#2D313E] py-2 text-xs text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-hidden focus:ring-1 focus:ring-[#EF233C] ${
               isRTL ? 'pr-9 pl-8' : 'pl-9 pr-8'
             }`}
           />
@@ -103,7 +103,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             <button
               type="button"
               onClick={() => onChangeFilters((prev) => ({ ...prev, searchQuery: '' }))}
-              className={`absolute top-2.5 ${isRTL ? 'left-2.5' : 'right-2.5'} text-slate-400 hover:text-slate-200 cursor-pointer`}
+              className={`absolute top-2.5 ${isRTL ? 'left-2.5' : 'right-2.5'} text-[#98A1AD] hover:text-[#DFE5EB] cursor-pointer`}
               aria-label="Clear search"
             >
               <X className="h-4 w-4" />
@@ -112,14 +112,14 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
         </div>
 
         {/* Date Preset Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-[#0D0E12] border border-[#252833] text-xs">
           <button
             type="button"
             onClick={() => onChangeFilters((prev) => ({ ...prev, datePreset: 'today' }))}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
               filters.datePreset === 'today'
-                ? 'bg-emerald-500 text-slate-950 font-bold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C]'
             }`}
           >
             {t('economicCalendar.today')}
@@ -127,10 +127,10 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           <button
             type="button"
             onClick={() => onChangeFilters((prev) => ({ ...prev, datePreset: 'tomorrow' }))}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
               filters.datePreset === 'tomorrow'
-                ? 'bg-emerald-500 text-slate-950 font-bold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C]'
             }`}
           >
             {t('economicCalendar.tomorrow')}
@@ -138,10 +138,10 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           <button
             type="button"
             onClick={() => onChangeFilters((prev) => ({ ...prev, datePreset: 'this_week' }))}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
               filters.datePreset === 'this_week'
-                ? 'bg-emerald-500 text-slate-950 font-bold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C]'
             }`}
           >
             {t('economicCalendar.thisWeek')}
@@ -149,10 +149,10 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           <button
             type="button"
             onClick={() => onChangeFilters((prev) => ({ ...prev, datePreset: 'all' }))}
-            className={`px-3 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
               filters.datePreset === 'all'
-                ? 'bg-emerald-500 text-slate-950 font-bold shadow-sm'
-                : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C]'
             }`}
           >
             {t('economicCalendar.allDates')}
@@ -173,8 +173,8 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
               }}
               className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-colors cursor-pointer ${
                 filters.datePreset === 'custom'
-                  ? 'bg-emerald-500 text-slate-950 font-bold border-emerald-400'
-                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-600'
+                  ? 'bg-[#EF233C]/15 text-[#EF233C] font-bold border-[#EF233C]'
+                  : 'bg-[#181A21] text-[#C8D0DA] border-[#2D313E] hover:border-[#343847]'
               }`}
             />
           </div>
@@ -186,20 +186,20 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           onClick={() => onChangeFilters((prev) => ({ ...prev, highImpactOnly: !prev.highImpactOnly }))}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
             filters.highImpactOnly
-              ? 'bg-rose-500/20 text-rose-300 border-rose-500/50 shadow-sm shadow-rose-500/10'
-              : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200 hover:border-slate-700'
+              ? 'bg-[#EF233C]/15 text-[#EF233C] border-[#EF233C]/50 shadow-sm shadow-[#EF233C]/10'
+              : 'bg-[#0D0E12] text-[#98A1AD] border-[#252833] hover:text-[#DFE5EB] hover:border-[#2D313E]'
           }`}
         >
-          <Flame className={`h-3.5 w-3.5 ${filters.highImpactOnly ? 'text-rose-400 fill-rose-400' : 'text-slate-500'}`} />
+          <Flame className={`h-3.5 w-3.5 ${filters.highImpactOnly ? 'text-[#EF233C] fill-[#EF233C]' : 'text-[#6C7482]'}`} />
           <span>{t('economicCalendar.highImpactOnly')}</span>
         </button>
       </div>
 
       {/* Middle row: Currencies pills + Impact Filters */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pt-2 border-t border-[#252833]">
         {/* Currencies Bar */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-slate-400 mr-1">
+          <span className="text-[11px] font-semibold text-[#98A1AD] mr-1">
             {t('economicCalendar.filterCurrencies')}
           </span>
           {CURRENCIES.map((c) => {
@@ -211,8 +211,8 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                 onClick={() => toggleCurrency(c.code)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-mono font-semibold transition-all cursor-pointer border ${
                   isSelected
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-xs'
-                    : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:bg-slate-800 hover:text-slate-200'
+                    ? 'bg-[#EF233C]/15 text-[#EF233C] border-[#EF233C]/45 shadow-xs'
+                    : 'bg-[#0D0E12] text-[#98A1AD] border-[#252833] hover:bg-[#20232C] hover:text-[#DFE5EB]'
                 }`}
               >
                 <span className="text-sm leading-none">{c.flag}</span>
@@ -224,7 +224,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             <button
               type="button"
               onClick={clearCurrencies}
-              className="text-[11px] text-slate-500 hover:text-slate-300 ml-1 underline cursor-pointer"
+              className="text-[11px] text-[#6C7482] hover:text-[#DFE5EB] ml-1 underline cursor-pointer"
             >
               {t('economicCalendar.allCurrencies')}
             </button>
@@ -233,7 +233,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
 
         {/* Impact Level Filters */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-slate-400 mr-1">
+          <span className="text-[11px] font-semibold text-[#98A1AD] mr-1">
             {t('economicCalendar.filterImpact')}
           </span>
           {impactsList.map((imp) => {
@@ -246,7 +246,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer border uppercase tracking-wider ${
                   isSelected
                     ? imp.badgeClass
-                    : 'bg-slate-900/70 text-slate-500 border-slate-800 hover:bg-slate-800 hover:text-slate-300'
+                    : 'bg-[#0D0E12] text-[#6C7482] border-[#252833] hover:bg-[#20232C] hover:text-[#C8D0DA]'
                 }`}
               >
                 {imp.label}
@@ -257,7 +257,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             <button
               type="button"
               onClick={clearImpacts}
-              className="text-[11px] text-slate-500 hover:text-slate-300 ml-1 underline cursor-pointer"
+              className="text-[11px] text-[#6C7482] hover:text-[#DFE5EB] ml-1 underline cursor-pointer"
             >
               {t('economicCalendar.allImpacts')}
             </button>
@@ -267,7 +267,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
 
       {/* Bottom stats & reset indicator */}
       {hasActiveFilters && (
-        <div className="flex items-center justify-between pt-2 border-t border-slate-800/40 text-[11px] text-slate-400">
+        <div className="flex items-center justify-between pt-2 border-t border-[#252833] text-[11px] text-[#98A1AD]">
           <div>
             <span>
               {filteredEventsCount} / {totalEventsCount} {t('economicCalendar.eventsCount')}
@@ -276,7 +276,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
           <button
             type="button"
             onClick={resetAllFilters}
-            className="flex items-center gap-1 text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer font-medium"
+            className="flex items-center gap-1 text-[#EF233C] hover:text-[#D90429] transition-colors cursor-pointer font-medium"
           >
             <RotateCcw className="h-3 w-3" />
             <span>{t('economicCalendar.clearFilters')}</span>

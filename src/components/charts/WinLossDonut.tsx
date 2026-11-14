@@ -20,7 +20,7 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
 
   if (total === 0) {
     return (
-      <div className="flex h-36 w-full items-center justify-center text-xs text-slate-500">
+      <div className="flex h-36 w-full items-center justify-center text-xs text-[#6C7482]">
         No trades recorded
       </div>
     );
@@ -53,7 +53,7 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
             cy={size / 2}
             r={radius}
             fill="transparent"
-            stroke="#1E293B"
+            stroke="#252833"
             strokeWidth={strokeWidth}
           />
           {/* Wins (Green) */}
@@ -98,10 +98,10 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
         </svg>
 
         <div className="absolute flex flex-col items-center justify-center text-center">
-          <span className="font-mono text-xl font-bold text-slate-100 tabular-nums">
+          <span className="font-mono text-xl font-bold text-[#DFE5EB] tabular-nums">
             {formatPercent(winRate, 0)}
           </span>
-          <span className="text-[10px] uppercase tracking-wider text-slate-500">
+          <span className="text-[10px] uppercase tracking-wider text-[#6C7482]">
             Win Rate
           </span>
         </div>
@@ -110,29 +110,29 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
       <div className="flex flex-col gap-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-          <span className="text-slate-400">Wins:</span>
-          <span className="font-mono font-semibold text-slate-200 tabular-nums">
+          <span className="text-[#98A1AD]">Wins:</span>
+          <span className="font-mono font-semibold text-[#DFE5EB] tabular-nums">
             {wins} ({formatPercent((wins / total) * 100, 0)})
           </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-          <span className="text-slate-400">Losses:</span>
-          <span className="font-mono font-semibold text-slate-200 tabular-nums">
+          <span className="text-[#98A1AD]">Losses:</span>
+          <span className="font-mono font-semibold text-[#DFE5EB] tabular-nums">
             {losses} ({formatPercent((losses / total) * 100, 0)})
           </span>
         </div>
         {breakeven > 0 && (
           <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
-            <span className="text-slate-400">BE:</span>
-            <span className="font-mono font-semibold text-slate-200 tabular-nums">
+            <span className="h-2.5 w-2.5 rounded-full bg-[#6C7482]" />
+            <span className="text-[#98A1AD]">BE:</span>
+            <span className="font-mono font-semibold text-[#DFE5EB] tabular-nums">
               {breakeven}
             </span>
           </div>
         )}
-        <div className="border-t border-slate-800 pt-1 text-[11px] text-slate-500">
-          Total: <span className="font-mono text-slate-300">{total}</span> trades
+        <div className="border-t border-[#252833] pt-1 text-[11px] text-[#6C7482]">
+          Total: <span className="font-mono tabular-nums text-[#C8D0DA]">{total}</span> trades
         </div>
       </div>
     </div>

@@ -595,20 +595,20 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#0F172A] shadow-2xl overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150 text-slate-100">
+      <div className="w-full max-w-2xl rounded-2xl border border-[#252833] bg-[#181A21] shadow-2xl overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150 text-[#DFE5EB]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/60">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#252833] bg-[#14161C]">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">
+            <h2 className="text-base font-semibold text-[#DFE5EB]">
               {editingTrade ? t('trades.editTradeTitle') : t('trades.logTradeTitle')}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#98A1AD]">
               {t('trades.manualNotice')}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -618,13 +618,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[78vh] overflow-y-auto">
           {/* Target Journal */}
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
-              {t('trades.filterByJournal')} <span className="text-rose-400">*</span>
+            <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+              {t('trades.filterByJournal')} <span className="text-rose-500 dark:text-rose-400">*</span>
             </label>
             <select
               value={journalId}
               onChange={(e) => setJournalId(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
+              className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer"
             >
               {journals.map((j) => (
                 <option key={j.id} value={j.id}>
@@ -633,7 +633,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               ))}
             </select>
             {errors.journalId && (
-              <p className="text-[11px] text-rose-400 mt-1 flex items-center gap-1">
+              <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1 flex items-center gap-1">
                 <AlertCircle className="h-3 w-3" /> {errors.journalId}
               </p>
             )}
@@ -643,8 +643,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {/* Symbol Combobox with Star button & Free Typing */}
             <div className="relative" ref={symbolDropdownRef}>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.symbol')} <span className="text-rose-400">*</span>
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+                {t('trades.symbol')} <span className="text-rose-500 dark:text-rose-400">*</span>
               </label>
 
               <div className="relative" dir="ltr">
@@ -663,12 +663,12 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     setIsSymbolDropdownOpen(true);
                   }}
                   placeholder={t('trades.selectSymbolOrType')}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 pl-3 pr-9 py-2 text-left font-mono text-xs text-slate-200 uppercase focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] pl-3 pr-9 py-2 text-left font-mono text-xs text-[#DFE5EB] uppercase focus:border-[#EF233C] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setIsSymbolDropdownOpen(!isSymbolDropdownOpen)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 cursor-pointer p-0.5"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#98A1AD] hover:text-[#DFE5EB] cursor-pointer p-0.5"
                 >
                   <ChevronDown className={`h-4 w-4 transition-transform ${isSymbolDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
@@ -676,8 +676,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
               {/* Star / Favorite quick toggle for currently active symbol */}
               {symbol && (
-                <div className="flex items-center justify-between mt-1 px-1 text-[11px] text-slate-400">
-                  <span className="font-mono text-[10px] text-slate-500 truncate">{symbol}</span>
+                <div className="flex items-center justify-between mt-1 px-1 text-[11px] text-[#98A1AD]">
+                  <span className="font-mono text-[10px] text-[#6C7482] truncate">{symbol}</span>
                   <button
                     type="button"
                     onClick={(e) => handleToggleStarSymbol(symbol, e)}
@@ -687,7 +687,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       className={`h-3 w-3 ${
                         starredSymbols.includes(symbol)
                           ? 'fill-amber-400 text-amber-400'
-                          : 'text-slate-500'
+                          : 'text-[#6C7482]'
                       }`}
                     />
                     <span>{starredSymbols.includes(symbol) ? (isFa ? 'ستاره‌دار' : 'Starred') : (isFa ? 'افزودن به ستاره‌ها' : 'Star')}</span>
@@ -697,7 +697,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
               {/* Symbol Dropdown List */}
               {isSymbolDropdownOpen && (
-                <div className="absolute top-full start-0 mt-1 w-full sm:w-72 max-h-60 overflow-y-auto rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl z-50 p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute top-full start-0 mt-1 w-full sm:w-72 max-h-60 overflow-y-auto rounded-xl border border-[#2D313E] bg-[#181A21] shadow-2xl z-50 p-1.5 space-y-1 animate-in fade-in zoom-in-95 duration-100">
                   {/* Custom symbol option if typed unknown */}
                   {sortedSymbols.isCustomQuery && (
                     <div
@@ -706,7 +706,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                         setSymbol(custom);
                         setIsSymbolDropdownOpen(false);
                       }}
-                      className="p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-mono font-semibold cursor-pointer hover:bg-emerald-500/25 flex items-center justify-between"
+                      className="p-2 rounded-lg bg-[#EF233C]/12 border border-[#EF233C]/35 text-[#EF233C] text-xs font-mono font-semibold cursor-pointer hover:bg-[#EF233C]/20 flex items-center justify-between"
                     >
                       <span>{isFa ? `انتخاب "${symbolSearchQuery.toUpperCase()}" (نماد جدید)` : `Select "${symbolSearchQuery.toUpperCase()}" (Custom)`}</span>
                       <Plus className="h-3.5 w-3.5" />
@@ -716,7 +716,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                   {/* Starred symbols section (At the top per Item 7) */}
                   {sortedSymbols.starred.length > 0 && (
                     <div>
-                      <div className="px-2 py-1 text-[10px] font-mono uppercase font-bold text-amber-400 flex items-center gap-1">
+                      <div className="px-2 py-1 text-[10px] font-mono uppercase font-bold text-amber-500 dark:text-amber-400 flex items-center gap-1">
                         <Star className="h-3 w-3 fill-amber-400" />
                         <span>{isFa ? 'نمادهای برگزیده (ستاره‌دار)' : 'Starred Symbols'}</span>
                       </div>
@@ -730,8 +730,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                             }}
                             className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition-colors ${
                               symbol === sym
-                                ? 'bg-slate-800 text-emerald-400 font-bold'
-                                : 'text-slate-200 hover:bg-slate-800/60'
+                                ? 'bg-[#20232C] text-[#EF233C] font-bold'
+                                : 'text-[#DFE5EB] hover:bg-[#20232C]/70'
                             }`}
                           >
                             <span>{sym}</span>
@@ -751,7 +751,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                   {/* Other symbols catalog */}
                   {sortedSymbols.others.length > 0 && (
                     <div>
-                      <div className="px-2 py-1 text-[10px] font-mono uppercase font-bold text-slate-500 border-t border-slate-800/80 mt-1 pt-1.5">
+                      <div className="px-2 py-1 text-[10px] font-mono uppercase font-bold text-[#6C7482] border-t border-[#252833] mt-1 pt-1.5">
                         {isFa ? 'سایر نمادها' : 'All Symbols'}
                       </div>
                       <div className="space-y-0.5">
@@ -764,15 +764,15 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                             }}
                             className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-mono cursor-pointer transition-colors ${
                               symbol === sym
-                                ? 'bg-slate-800 text-emerald-400 font-bold'
-                                : 'text-slate-300 hover:bg-slate-800/60'
+                                ? 'bg-[#20232C] text-[#EF233C] font-bold'
+                                : 'text-[#C8D0DA] hover:bg-[#20232C]/70'
                             }`}
                           >
                             <span>{sym}</span>
                             <button
                               type="button"
                               onClick={(e) => handleToggleStarSymbol(sym, e)}
-                              className="p-1 text-slate-600 hover:text-amber-400 transition-colors cursor-pointer"
+                              className="p-1 text-[#6C7482] hover:text-amber-400 transition-colors cursor-pointer"
                             >
                               <Star className="h-3.5 w-3.5" />
                             </button>
@@ -785,23 +785,23 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               )}
 
               {errors.symbol && (
-                <p className="text-[11px] text-rose-400 mt-1">{errors.symbol}</p>
+                <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1">{errors.symbol}</p>
               )}
             </div>
 
             {/* Direction */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
                 {t('trades.direction')}
               </label>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 border border-slate-700">
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0D0E12] p-1 border border-[#2D313E]">
                 <button
                   type="button"
                   onClick={() => setDirection('LONG')}
                   className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     direction === 'LONG'
                       ? 'bg-emerald-600 text-white font-semibold'
-                      : 'text-slate-400 hover:text-slate-200'
+                      : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                   }`}
                 >
                   {t('trades.longBuy')}
@@ -812,7 +812,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                   className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     direction === 'SHORT'
                       ? 'bg-rose-600 text-white font-semibold'
-                      : 'text-slate-400 hover:text-slate-200'
+                      : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                   }`}
                 >
                   {t('trades.shortSell')}
@@ -822,17 +822,17 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
             {/* Status */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
                 {t('trades.filterByStatus')}
               </label>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 border border-slate-700">
+              <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#0D0E12] p-1 border border-[#2D313E]">
                 <button
                   type="button"
                   onClick={() => setStatus('CLOSED')}
                   className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     status === 'CLOSED'
-                      ? 'bg-slate-800 text-slate-100 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#20232C] text-[#DFE5EB] font-semibold'
+                      : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                   }`}
                 >
                   {t('trades.closed')}
@@ -842,8 +842,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                   onClick={() => setStatus('OPEN')}
                   className={`py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                     status === 'OPEN'
-                      ? 'bg-slate-800 text-cyan-400 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#20232C] text-sky-600 dark:text-cyan-400 font-semibold'
+                      : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                   }`}
                 >
                   {t('trades.open')}
@@ -855,33 +855,33 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           {/* Timestamps */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.entryTimestamp')} <span className="text-rose-400">*</span>
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+                {t('trades.entryTimestamp')} <span className="text-rose-500 dark:text-rose-400">*</span>
               </label>
               <input
                 type="datetime-local"
                 value={entryTime}
                 onChange={(e) => setEntryTime(e.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
               {errors.entryTime && (
-                <p className="text-[11px] text-rose-400 mt-1">{errors.entryTime}</p>
+                <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1">{errors.entryTime}</p>
               )}
             </div>
 
             {status === 'CLOSED' && (
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  {t('trades.exitTimestamp')} <span className="text-rose-400">*</span>
+                <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+                  {t('trades.exitTimestamp')} <span className="text-rose-500 dark:text-rose-400">*</span>
                 </label>
                 <input
                   type="datetime-local"
                   value={exitTime}
                   onChange={(e) => setExitTime(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                 />
                 {errors.exitTime && (
-                  <p className="text-[11px] text-rose-400 mt-1">{errors.exitTime}</p>
+                  <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1">{errors.exitTime}</p>
                 )}
               </div>
             )}
@@ -890,8 +890,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           {/* Execution Prices, Volume & Net P&L (Commission & Swap REMOVED per Item 10) */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.entryPrice')} <span className="text-rose-400">*</span>
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+                {t('trades.entryPrice')} <span className="text-rose-500 dark:text-rose-400">*</span>
               </label>
               <input
                 type="number"
@@ -899,16 +899,16 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 value={entryPrice}
                 onChange={(e) => setEntryPrice(e.target.value)}
                 placeholder="1.0850"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
               {errors.entryPrice && (
-                <p className="text-[11px] text-rose-400 mt-1">{errors.entryPrice}</p>
+                <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1">{errors.entryPrice}</p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.exitPrice')} {status === 'CLOSED' && <span className="text-rose-400">*</span>}
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+                {t('trades.exitPrice')} {status === 'CLOSED' && <span className="text-rose-500 dark:text-rose-400">*</span>}
               </label>
               <input
                 type="number"
@@ -917,16 +917,16 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 value={exitPrice}
                 onChange={(e) => setExitPrice(e.target.value)}
                 placeholder={status === 'OPEN' ? t('trades.holdingOpenPlaceholder') : '1.0920'}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 disabled:opacity-40 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] disabled:opacity-40 focus:border-[#EF233C] focus:outline-none"
               />
               {errors.exitPrice && (
-                <p className="text-[11px] text-rose-400 mt-1">{errors.exitPrice}</p>
+                <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1">{errors.exitPrice}</p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.volume')} <span className="text-rose-400">*</span>
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+                {t('trades.volume')} <span className="text-rose-500 dark:text-rose-400">*</span>
               </label>
               <input
                 type="number"
@@ -934,19 +934,19 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 value={volume}
                 onChange={(e) => setVolume(e.target.value)}
                 placeholder="1.0"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
               {errors.volume && (
-                <p className="text-[11px] text-rose-400 mt-1">{errors.volume}</p>
+                <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1">{errors.volume}</p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                {t('trades.pnl')} ($) {status === 'CLOSED' && <span className="text-rose-400">*</span>}
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
+                {t('trades.pnl')} ($) {status === 'CLOSED' && <span className="text-rose-500 dark:text-rose-400">*</span>}
               </label>
               <div className="flex items-center gap-1.5">
-                <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-slate-950 p-0.5 border border-slate-700 shrink-0">
+                <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-[#0D0E12] p-0.5 border border-[#2D313E] shrink-0">
                   <button
                     type="button"
                     disabled={status === 'OPEN'}
@@ -954,7 +954,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     className={`px-2 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer ${
                       pnlType === 'PROFIT'
                         ? 'bg-emerald-600 text-white font-semibold'
-                        : 'text-slate-400 hover:text-slate-200'
+                        : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                     }`}
                   >
                     {t('trades.profit')}
@@ -966,7 +966,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     className={`px-2 py-1.5 text-xs font-medium rounded transition-colors cursor-pointer ${
                       pnlType === 'LOSS'
                         ? 'bg-rose-600 text-white font-semibold'
-                        : 'text-slate-400 hover:text-slate-200'
+                        : 'text-[#98A1AD] hover:text-[#DFE5EB]'
                     }`}
                   >
                     {t('trades.loss')}
@@ -980,11 +980,11 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                   value={pnlAmount}
                   onChange={(e) => setPnlAmount(e.target.value)}
                   placeholder="0.00"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 disabled:opacity-40 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] disabled:opacity-40 focus:border-[#EF233C] focus:outline-none"
                 />
               </div>
               {errors.netPnl && (
-                <p className="text-[11px] text-rose-400 mt-1">{errors.netPnl}</p>
+                <p className="text-[11px] text-rose-500 dark:text-rose-400 mt-1">{errors.netPnl}</p>
               )}
             </div>
           </div>
@@ -992,7 +992,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           {/* SL & TP */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
                 {t('trades.stopLoss')} (SL)
               </label>
               <input
@@ -1001,11 +1001,11 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 value={stopLoss}
                 onChange={(e) => setStopLoss(e.target.value)}
                 placeholder="Optional"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1">
                 {t('trades.takeProfit')} (TP)
               </label>
               <input
@@ -1014,7 +1014,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 value={takeProfit}
                 onChange={(e) => setTakeProfit(e.target.value)}
                 placeholder="Optional"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 font-mono text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
             </div>
           </div>
@@ -1026,13 +1026,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             {/* Strategy Combobox with + Button and Star on each strategy (Item 8) */}
             <div className="relative" ref={strategyDropdownRef}>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#C8D0DA]">
                   {t('trades.strategyLabel')}
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowNewStrategyBox(!showNewStrategyBox)}
-                  className="flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer font-medium"
+                  className="flex items-center gap-1 text-[11px] text-[#EF233C] hover:text-[#D90429] transition-colors cursor-pointer font-medium"
                 >
                   <Plus className="h-3 w-3" />
                   <span>{isFa ? 'افزودن استراتژی' : 'New Strategy'}</span>
@@ -1041,18 +1041,18 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
               {/* Inline Add Strategy Box */}
               {showNewStrategyBox && (
-                <div className="mb-2 p-2 rounded-xl bg-slate-900 border border-slate-700 flex items-center gap-1.5 animate-in fade-in duration-150">
+                <div className="mb-2 p-2 rounded-xl bg-[#14161C] border border-[#2D313E] flex items-center gap-1.5 animate-in fade-in duration-150">
                   <input
                     type="text"
                     value={newStrategyInput}
                     onChange={(e) => setNewStrategyInput(e.target.value)}
                     placeholder={isFa ? 'نام استراتژی جدید...' : 'Strategy name...'}
-                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                    className="flex-1 rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2 py-1 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleAddNewStrategy}
-                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer"
                   >
                     {isFa ? 'ذخیره' : 'Save'}
                   </button>
@@ -1062,22 +1062,22 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               {/* Trigger Input */}
               <div
                 onClick={() => setIsStrategyDropdownOpen(!isStrategyDropdownOpen)}
-                className="w-full flex items-center justify-between rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 cursor-pointer"
+                className="w-full flex items-center justify-between rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] cursor-pointer"
               >
                 <span className="truncate">{strategy || (isFa ? 'انتخاب استراتژی...' : 'Select Strategy...')}</span>
-                <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isStrategyDropdownOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`h-4 w-4 text-[#98A1AD] transition-transform ${isStrategyDropdownOpen ? 'rotate-180' : ''}`} />
               </div>
 
               {/* Strategy Dropdown List */}
               {isStrategyDropdownOpen && (
-                <div className="absolute top-full start-0 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute top-full start-0 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-[#2D313E] bg-[#181A21] shadow-2xl z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
                   {/* Top + row in dropdown per Item 8 */}
                   <div
                     onClick={() => {
                       setShowNewStrategyBox(true);
                       setIsStrategyDropdownOpen(false);
                     }}
-                    className="flex items-center gap-1.5 p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer mb-1"
+                    className="flex items-center gap-1.5 p-2 rounded-lg bg-[#EF233C]/12 hover:bg-[#EF233C]/20 border border-[#EF233C]/35 text-[#EF233C] text-xs font-semibold cursor-pointer mb-1"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{isFa ? '+ افزودن و ذخیره استراتژی دلخواه' : '+ Add Custom Strategy'}</span>
@@ -1095,8 +1095,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                         }}
                         className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-slate-800 text-emerald-300 font-semibold'
-                            : 'text-slate-200 hover:bg-slate-800/60'
+                            ? 'bg-[#20232C] text-[#EF233C] font-semibold'
+                            : 'text-[#DFE5EB] hover:bg-[#20232C]/70'
                         }`}
                       >
                         <span className="truncate">{stratItem}</span>
@@ -1110,7 +1110,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                             className={`h-3.5 w-3.5 ${
                               isStarred
                                 ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-600 hover:text-slate-400'
+                                : 'text-[#6C7482] hover:text-[#98A1AD]'
                             }`}
                           />
                         </button>
@@ -1124,13 +1124,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             {/* Entry Rationale Multi-select with + Button & Stars (Item 9) */}
             <div className="relative" ref={rationaleDropdownRef}>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-slate-300">
+                <label className="text-xs font-medium text-[#C8D0DA]">
                   {t('trades.entryRationaleLabel')}
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowNewRationaleBox(!showNewRationaleBox)}
-                  className="flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 transition-colors cursor-pointer font-medium"
+                  className="flex items-center gap-1 text-[11px] text-[#EF233C] hover:text-[#D90429] transition-colors cursor-pointer font-medium"
                 >
                   <Plus className="h-3 w-3" />
                   <span>{isFa ? 'افزودن دلیل' : 'New Rationale'}</span>
@@ -1139,18 +1139,18 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
               {/* Inline Add Rationale Box */}
               {showNewRationaleBox && (
-                <div className="mb-2 p-2 rounded-xl bg-slate-900 border border-slate-700 flex items-center gap-1.5 animate-in fade-in duration-150">
+                <div className="mb-2 p-2 rounded-xl bg-[#14161C] border border-[#2D313E] flex items-center gap-1.5 animate-in fade-in duration-150">
                   <input
                     type="text"
                     value={newRationaleInput}
                     onChange={(e) => setNewRationaleInput(e.target.value)}
                     placeholder={isFa ? 'دلیل ورود جدید...' : 'New rationale...'}
-                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+                    className="flex-1 rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2 py-1 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleAddNewRationale}
-                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer"
                   >
                     {isFa ? 'ذخیره' : 'Save'}
                   </button>
@@ -1160,18 +1160,18 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               {/* Trigger Input with selected tags chips */}
               <div
                 onClick={() => setIsRationaleDropdownOpen(!isRationaleDropdownOpen)}
-                className="w-full min-h-[38px] flex flex-wrap items-center justify-between gap-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 cursor-pointer"
+                className="w-full min-h-[38px] flex flex-wrap items-center justify-between gap-1 rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-1.5 text-xs text-[#DFE5EB] cursor-pointer"
               >
                 <div className="flex flex-wrap items-center gap-1 flex-1">
                   {selectedRationales.length === 0 ? (
-                    <span className="text-slate-500">
+                    <span className="text-[#6C7482]">
                       {isFa ? 'انتخاب دلایل ورود (امکان انتخاب چندگانه)...' : 'Select rationales (multi-select)...'}
                     </span>
                   ) : (
                     selectedRationales.map((item) => (
                       <span
                         key={item}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-medium"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EF233C]/12 border border-[#EF233C]/35 text-[#EF233C] text-[10px] font-medium"
                       >
                         <span className="max-w-[140px] truncate">{item}</span>
                         <button
@@ -1180,7 +1180,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                             e.stopPropagation();
                             handleToggleRationaleSelection(item);
                           }}
-                          className="hover:text-rose-400 cursor-pointer"
+                          className="hover:text-[#D90429] cursor-pointer"
                         >
                           <X className="h-2.5 w-2.5" />
                         </button>
@@ -1188,19 +1188,19 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     ))
                   )}
                 </div>
-                <ChevronDown className={`h-4 w-4 text-slate-400 shrink-0 transition-transform ${isRationaleDropdownOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`h-4 w-4 text-[#98A1AD] shrink-0 transition-transform ${isRationaleDropdownOpen ? 'rotate-180' : ''}`} />
               </div>
 
               {/* Rationale Multi-Select Dropdown List */}
               {isRationaleDropdownOpen && (
-                <div className="absolute top-full start-0 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-slate-700 bg-[#0F172A] shadow-2xl z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
+                <div className="absolute top-full start-0 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-[#2D313E] bg-[#181A21] shadow-2xl z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
                   {/* Top + row in dropdown per Item 9 */}
                   <div
                     onClick={() => {
                       setShowNewRationaleBox(true);
                       setIsRationaleDropdownOpen(false);
                     }}
-                    className="flex items-center gap-1.5 p-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold cursor-pointer mb-1"
+                    className="flex items-center gap-1.5 p-2 rounded-lg bg-[#EF233C]/12 hover:bg-[#EF233C]/20 border border-[#EF233C]/35 text-[#EF233C] text-xs font-semibold cursor-pointer mb-1"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{isFa ? '+ افزودن و ذخیره دلیل ورود دلخواه' : '+ Add Custom Rationale'}</span>
@@ -1215,16 +1215,16 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                         onClick={() => handleToggleRationaleSelection(ratItem)}
                         className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
                           isSelected
-                            ? 'bg-emerald-500/15 text-emerald-300 font-semibold'
-                            : 'text-slate-200 hover:bg-slate-800/60'
+                            ? 'bg-[#EF233C]/12 text-[#EF233C] font-semibold'
+                            : 'text-[#DFE5EB] hover:bg-[#20232C]/70'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <div
                             className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${
                               isSelected
-                                ? 'border-emerald-500 bg-emerald-500 text-slate-950'
-                                : 'border-slate-600 bg-slate-900'
+                                ? 'border-[#EF233C] bg-[#EF233C] text-white'
+                                : 'border-[#343847] bg-[#14161C]'
                             }`}
                           >
                             {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
@@ -1241,7 +1241,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                             className={`h-3.5 w-3.5 ${
                               isStarred
                                 ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-600 hover:text-slate-400'
+                                : 'text-[#6C7482] hover:text-[#98A1AD]'
                             }`}
                           />
                         </button>
@@ -1256,9 +1256,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           {/* ========================================================================= */}
           {/* FREE-TEXT NOTES (DB: trades.notes)                                         */}
           {/* ========================================================================= */}
-          <div className="pt-3 border-t border-slate-800/80">
-            <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5 text-sky-400" />
+          <div className="pt-3 border-t border-[#252833]">
+            <label className="block text-xs font-medium text-[#C8D0DA] mb-1.5 flex items-center gap-1.5">
+              <FileText className="h-3.5 w-3.5 text-[#EF233C]" />
               <span>{isFa ? 'یادداشت‌ها و توضیحات معامله (Notes)' : 'Trade Notes & Observations'}</span>
             </label>
             <textarea
@@ -1270,22 +1270,22 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                   ? 'نکات کلیدی، شرایط ورود، روانشناسی یا هر توضیح تکمیلی در مورد این معامله...'
                   : 'Key notes, execution observations, technical context or psychology...'
               }
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:border-emerald-500 focus:outline-none resize-none leading-relaxed"
+              className="w-full rounded-xl border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] placeholder-[#6C7482] focus:border-[#EF233C] focus:outline-none resize-none leading-relaxed"
             />
           </div>
 
           {/* ========================================================================= */}
           {/* GRADE, EMOTION, EXIT REASON (Item 11)                                     */}
           {/* ========================================================================= */}
-          <div className="pt-3 border-t border-slate-800/80 space-y-3.5">
+          <div className="pt-3 border-t border-[#252833] space-y-3.5">
             {/* Rating 1-5 (User request: rating 1-5) */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center justify-between">
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
                   <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
                   <span>{isFa ? 'امتیاز اجرای معامله (۱ تا ۵)' : 'Execution Rating (1-5)'}</span>
                 </span>
-                <span className="font-mono text-xs font-bold text-amber-400">{rating} / 5</span>
+                <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">{rating} / 5</span>
               </label>
               <div className="grid grid-cols-5 gap-2">
                 {[1, 2, 3, 4, 5].map((starNum) => (
@@ -1299,14 +1299,14 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                     }}
                     className={`py-2 px-2 rounded-xl text-xs font-mono font-bold border transition-all cursor-pointer flex items-center justify-center gap-1 ${
                       rating === starNum
-                        ? 'border-amber-500 bg-amber-500/20 text-amber-300 shadow-xs ring-1 ring-amber-500/30'
-                        : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        ? 'border-amber-500 bg-amber-500/20 text-amber-700 dark:text-amber-300 shadow-xs ring-1 ring-amber-500/30'
+                        : 'border-[#252833] bg-[#0D0E12] text-[#98A1AD] hover:border-[#343847] hover:text-[#DFE5EB]'
                     }`}
                   >
                     <span>{starNum}</span>
                     <Star
                       className={`h-3 w-3 ${
-                        rating >= starNum ? 'fill-amber-400 text-amber-400' : 'text-slate-600'
+                        rating >= starNum ? 'fill-amber-400 text-amber-400' : 'text-[#6C7482]'
                       }`}
                     />
                   </button>
@@ -1316,8 +1316,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
 
             {/* Emotional State during trade */}
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5 flex items-center gap-1.5">
-                <Smile className="h-3.5 w-3.5 text-indigo-400" />
+              <label className="block text-xs font-medium text-[#C8D0DA] mb-1.5 flex items-center gap-1.5">
+                <Smile className="h-3.5 w-3.5 text-[#EF233C]" />
                 <span>{isFa ? 'احساس موقع معامله (روانشناسی معامله‌گر)' : 'Emotional State During Trade'}</span>
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -1330,8 +1330,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       onClick={() => handleToggleEmotion(tagItem.id)}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                         isSelected
-                          ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-300 font-semibold'
-                          : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-300'
+                          ? 'border-[#EF233C]/50 bg-[#EF233C]/12 text-[#EF233C] font-semibold'
+                          : 'border-[#252833] bg-[#0D0E12] text-[#98A1AD] hover:border-[#343847] hover:text-[#DFE5EB]'
                       }`}
                     >
                       {isFa ? tagItem.labelFa : tagItem.labelEn}
@@ -1344,15 +1344,15 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             {/* Exit Reason (Only when CLOSED) */}
             {status === 'CLOSED' && (
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1 flex items-center gap-1.5">
-                  <LogOut className="h-3.5 w-3.5 text-rose-400" />
+                <label className="block text-xs font-medium text-[#C8D0DA] mb-1 flex items-center gap-1.5">
+                  <LogOut className="h-3.5 w-3.5 text-[#EF233C]" />
                   <span>{isFa ? 'دلیل خروج از معامله' : 'Exit Reason'}</span>
                 </label>
                 <div className="space-y-2">
                   <select
                     value={exitReason}
                     onChange={(e) => setExitReason(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
+                    className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer"
                   >
                     {DEFAULT_EXIT_REASONS.map((reason) => (
                       <option key={reason} value={reason}>
@@ -1368,16 +1368,16 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           {/* ========================================================================= */}
           {/* SCREENSHOT & CHART UPLOAD (Item 2)                                       */}
           {/* ========================================================================= */}
-          <div className="pt-3 border-t border-slate-800/80 space-y-2.5">
+          <div className="pt-3 border-t border-[#252833] space-y-2.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-                <ImageIcon className="h-3.5 w-3.5 text-sky-400" />
+              <label className="text-xs font-medium text-[#C8D0DA] flex items-center gap-1.5">
+                <ImageIcon className="h-3.5 w-3.5 text-[#EF233C]" />
                 <span>{isFa ? 'تصویر و شات نمودار معامله' : 'Trade Screenshots & Charts'}</span>
               </label>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#EF233C]/12 hover:bg-[#EF233C]/20 text-[#EF233C] border border-[#EF233C]/30 transition-colors cursor-pointer"
               >
                 <Upload className="h-3.5 w-3.5" />
                 <span>{isFa ? 'افزودن تصویر' : 'Upload Image'}</span>
@@ -1396,16 +1396,16 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             {screenshots.length === 0 ? (
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-800 hover:border-slate-700 rounded-xl p-4 text-center cursor-pointer transition-colors bg-slate-950/40 group"
+                className="border-2 border-dashed border-[#252833] hover:border-[#EF233C]/45 rounded-xl p-4 text-center cursor-pointer transition-colors bg-[#0D0E12] group"
               >
                 <div className="flex flex-col items-center justify-center gap-1.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-800/80 flex items-center justify-center text-slate-400 group-hover:text-sky-400 transition-colors">
+                  <div className="w-8 h-8 rounded-lg bg-[#20232C] flex items-center justify-center text-[#98A1AD] group-hover:text-[#EF233C] transition-colors">
                     <Upload className="h-4 w-4" />
                   </div>
-                  <p className="text-xs text-slate-400 group-hover:text-slate-300">
+                  <p className="text-xs text-[#98A1AD] group-hover:text-[#DFE5EB]">
                     {isFa ? 'برای آپلود شات چارت یا نمودار کلیک کنید' : 'Click to upload chart screenshot (PNG, JPG, WebP)'}
                   </p>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-[#6C7482]">
                     {isFa ? 'پشتیبانی از چند تصویر همزمان برای ورود، خروج و تحلیل' : 'Supports multiple images for entry, exit, analysis'}
                   </span>
                 </div>
@@ -1415,9 +1415,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 {screenshots.map((shot, idx) => (
                   <div
                     key={shot.id}
-                    className="relative rounded-lg border border-slate-800 bg-slate-950 overflow-hidden group/shot"
+                    className="relative rounded-lg border border-[#252833] bg-[#0D0E12] overflow-hidden group/shot"
                   >
-                    <div className="aspect-video w-full overflow-hidden bg-slate-900">
+                    <div className="aspect-video w-full overflow-hidden bg-[#14161C]">
                       <img
                         src={shot.url}
                         alt={shot.caption || `Screenshot ${idx + 1}`}
@@ -1425,7 +1425,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       />
                     </div>
 
-                    <div className="p-1.5 flex items-center justify-between gap-1 text-[10px] bg-slate-900/90">
+                    <div className="p-1.5 flex items-center justify-between gap-1 text-[10px] bg-[#14161C]">
                       <select
                         value={shot.type}
                         onChange={(e) =>
@@ -1433,7 +1433,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                             type: e.target.value as 'ENTRY' | 'EXIT' | 'ANALYSIS',
                           })
                         }
-                        className="bg-slate-950 border border-slate-800 rounded px-1 py-0.5 text-[10px] text-slate-300"
+                        className="bg-[#0D0E12] border border-[#2D313E] rounded px-1 py-0.5 text-[10px] text-[#DFE5EB]"
                       >
                         <option value="ENTRY">{isFa ? 'ورود' : 'ENTRY'}</option>
                         <option value="EXIT">{isFa ? 'خروج' : 'EXIT'}</option>
@@ -1447,7 +1447,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                             timeframe: e.target.value as any,
                           })
                         }
-                        className="bg-slate-950 border border-slate-800 rounded px-1 py-0.5 text-[10px] text-slate-300 font-mono"
+                        className="bg-[#0D0E12] border border-[#2D313E] rounded px-1 py-0.5 text-[10px] text-[#DFE5EB] font-mono"
                       >
                         <option value="M1">M1</option>
                         <option value="M5">M5</option>
@@ -1460,7 +1460,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRemoveScreenshot(shot.id)}
-                        className="p-1 rounded text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer transition-colors"
+                        className="p-1 rounded text-rose-500 dark:text-rose-400 hover:text-rose-400 dark:hover:text-rose-300 hover:bg-rose-500/10 cursor-pointer transition-colors"
                         title={isFa ? 'حذف تصویر' : 'Delete'}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1473,17 +1473,17 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           </div>
 
           {/* Footer actions */}
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-[#252833] flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] transition-colors cursor-pointer"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm cursor-pointer font-semibold"
+              className="px-5 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-sm cursor-pointer"
             >
               {editingTrade ? t('trades.saveChangesBtn') : t('trades.recordTradeBtn')}
             </button>

@@ -129,48 +129,48 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
       {/* Top Filter and Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+      <div className="tj-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#252833] bg-[#161820] p-4">
         <div className="flex flex-wrap items-center gap-3">
           {/* Search box */}
           <div className="relative w-full sm:w-64">
-            <Search className="absolute start-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
+            <Search className="absolute start-3 top-2.5 h-3.5 w-3.5 text-[#6C7482]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('common.search')}
-              className="w-full rounded-lg border border-slate-800 bg-slate-900/80 ps-9 pe-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] ps-9 pe-3 py-1.5 text-xs text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none"
             />
           </div>
 
           {/* Status filter */}
-          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
+          <div className="inline-flex rounded-lg bg-[#0D0E12] p-0.5 border border-[#252833]">
             <button
               onClick={() => setStatusFilter('all')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+              className={`px-3 py-1 text-xs rounded-md transition-all cursor-pointer ${
                 statusFilter === 'all'
-                  ? 'bg-slate-800 text-slate-100 shadow-xs'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                  : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('common.all')}
             </button>
             <button
               onClick={() => setStatusFilter('active')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+              className={`px-3 py-1 text-xs rounded-md transition-all cursor-pointer ${
                 statusFilter === 'active'
-                  ? 'bg-slate-800 text-slate-100 shadow-xs'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                  : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('common.active')}
             </button>
             <button
               onClick={() => setStatusFilter('archived')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+              className={`px-3 py-1 text-xs rounded-md transition-all cursor-pointer ${
                 statusFilter === 'archived'
-                  ? 'bg-slate-800 text-slate-100 shadow-xs'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                  : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               {t('common.archived')}
@@ -183,7 +183,7 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
             setEditingJournal(null);
             setIsFormOpen(true);
           }}
-          className="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors shadow-sm cursor-pointer"
+          className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>{t('journals.createJournal')}</span>
@@ -192,15 +192,15 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
 
       {/* Journals Grid */}
       {filteredJournals.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-12 text-center">
-          <BookOpen className="h-10 w-10 text-slate-600 mb-3" />
-          <h3 className="text-base font-semibold text-slate-200">{t('journals.noJournals')}</h3>
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#2D313E] bg-[#181A21]/60 p-12 text-center">
+          <BookOpen className="h-10 w-10 text-[#6C7482] mb-3" />
+          <h3 className="text-base font-semibold text-[#DFE5EB]">{t('journals.noJournals')}</h3>
           <button
             onClick={() => {
               setEditingJournal(null);
               setIsFormOpen(true);
             }}
-            className="mt-4 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer"
+            className="mt-4 px-4 py-2 text-xs font-medium text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer"
           >
             {t('journals.createJournal')}
           </button>
@@ -218,10 +218,10 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
               <div
                 key={journal.id}
                 onClick={() => setInspectingJournalId(isSelected ? null : journal.id)}
-                className={`flex flex-col justify-between rounded-2xl border transition-all duration-150 cursor-pointer overflow-hidden p-5 ${
+                className={`tj-card flex flex-col justify-between rounded-2xl border transition-all duration-150 cursor-pointer overflow-hidden p-5 ${
                   isSelected
-                    ? 'border-emerald-500/50 bg-slate-900/90 ring-1 ring-emerald-500/30'
-                    : 'border-slate-800/80 bg-slate-900/50 hover:border-slate-700'
+                    ? 'border-[#EF233C]/55 bg-[#161820] ring-1 ring-[#EF233C]/35 shadow-[0_0_24px_-8px_rgba(239,35,60,0.22)]'
+                    : 'border-[#252833] bg-[#161820] hover:border-[#343847]'
                 }`}
               >
                 <div>
@@ -232,7 +232,7 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                         className="h-3 w-3 rounded-full"
                         style={{ backgroundColor: journal.colorTag }}
                       />
-                      <h3 className="font-semibold text-sm text-slate-100 truncate">
+                      <h3 className="font-semibold text-sm text-[#DFE5EB] truncate">
                         {journal.name}
                       </h3>
                     </div>
@@ -241,14 +241,14 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                       <button
                         onClick={(e) => handleEdit(journal, e)}
                         title={t('journals.editJournal')}
-                        className="p-1.5 text-slate-400 hover:text-slate-200 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={(e) => handleDeletePrompt(journal, e)}
                         title={t('common.delete')}
-                        className="p-1.5 text-slate-400 hover:text-rose-400 rounded-md hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="p-1.5 text-[#98A1AD] hover:text-rose-400 rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -256,19 +256,19 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                   </div>
 
                   {/* Account Label & Description */}
-                  <div className="text-xs font-mono text-slate-400 mb-2">
+                  <div className="text-xs font-mono text-[#98A1AD] mb-2">
                     {journal.accountLabel}
                   </div>
-                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed mb-4">
+                  <p className="text-xs text-[#6C7482] line-clamp-2 leading-relaxed mb-4">
                     {journal.description || '—'}
                   </p>
                 </div>
 
                 {/* Performance snapshot row */}
                 <div>
-                  <div className="grid grid-cols-3 gap-2 py-3 border-y border-slate-800/80 font-mono text-xs">
+                  <div className="grid grid-cols-3 gap-2 py-3 border-y border-[#252833] font-mono text-xs">
                     <div>
-                      <span className="text-[10px] text-slate-500 block uppercase">
+                      <span className="text-[10px] text-[#6C7482] block uppercase">
                         {t('overview.netPnl')}
                       </span>
                       <span
@@ -281,18 +281,18 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-500 block uppercase">
+                      <span className="text-[10px] text-[#6C7482] block uppercase">
                         {t('overview.winRate')}
                       </span>
-                      <span className="text-slate-200 tabular-nums">
+                      <span className="text-[#DFE5EB] tabular-nums">
                         {m ? formatPercent(m.winRate) : '0%'}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-slate-500 block uppercase">
+                      <span className="text-[10px] text-[#6C7482] block uppercase">
                         {t('common.trades')}
                       </span>
-                      <span className="text-slate-200 tabular-nums">
+                      <span className="text-[#DFE5EB] tabular-nums">
                         {stats?.tradesCount || 0}
                       </span>
                     </div>
@@ -300,10 +300,10 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
 
                   {/* Footer link */}
                   <div className="mt-3 flex items-center justify-between text-xs">
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-[#6C7482]">
                       {t('journals.currentBalance')}: {formatCurrency(journal.currentBalance, journal.currency)}
                     </span>
-                    <span className="flex items-center gap-1 font-medium text-emerald-400 hover:text-emerald-300">
+                    <span className="flex items-center gap-1 font-medium text-[#EF233C] hover:opacity-85">
                       {t('journals.viewJournalTrades')} →
                     </span>
                   </div>
@@ -316,22 +316,22 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
 
       {/* Inspecting Journal Detailed Drawer / Sub-view */}
       {currentJournal && currentJournalMetrics && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-6 space-y-5 animate-in fade-in duration-150">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-5 animate-in fade-in duration-150">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#252833] pb-4">
             <div>
               <div className="flex items-center gap-2">
                 <span
                   className="h-3 w-3 rounded-full"
                   style={{ backgroundColor: currentJournal.colorTag }}
                 />
-                <h2 className="text-lg font-bold text-slate-100">
+                <h2 className="text-lg font-bold text-[#DFE5EB]">
                   {currentJournal.name}
                 </h2>
-                <span className="text-xs px-2 py-0.5 rounded font-mono bg-slate-800 text-slate-300">
+                <span className="text-xs px-2 py-0.5 rounded font-mono bg-[#20232C] text-[#C8D0DA]">
                   {currentJournal.accountLabel}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-[#98A1AD] mt-1">
                 {currentJournal.description}
               </p>
             </div>
@@ -339,16 +339,16 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={() => onSelectJournal(currentJournal.id)}
-                className="px-3.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white rounded-lg border border-slate-700 bg-slate-800 transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] transition-colors cursor-pointer"
               >
                 {t('trades.filterByJournal')}
               </button>
               {currentJournalTrades.length > 0 && (
                 <button
                   onClick={() => onOpenReplay(currentJournalTrades[0])}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 rounded-lg transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-[#EF233C] bg-[#EF233C]/10 hover:bg-[#EF233C]/20 border border-[#EF233C]/30 rounded-lg transition-colors cursor-pointer"
                 >
-                  <Play className="h-3.5 w-3.5 fill-indigo-400" />
+                  <Play className="h-3.5 w-3.5 fill-[#EF233C]" />
                   <span>{t('trades.replay')}</span>
                 </button>
               )}
@@ -357,8 +357,8 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
 
           {/* Quick Metrics Strip for this Journal */}
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 font-mono text-xs">
-            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60">
-              <span className="text-[10px] text-slate-500 block uppercase">{t('overview.netPnl')}</span>
+            <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+              <span className="text-[10px] text-[#6C7482] block uppercase">{t('overview.netPnl')}</span>
               <span
                 className={`text-base font-bold tabular-nums ${
                   currentJournalMetrics.totalNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -368,33 +368,33 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                 {formatCurrency(currentJournalMetrics.totalNetPnl)}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60">
-              <span className="text-[10px] text-slate-500 block uppercase">{t('overview.winRate')}</span>
-              <span className="text-base font-bold text-slate-100 tabular-nums">
+            <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+              <span className="text-[10px] text-[#6C7482] block uppercase">{t('overview.winRate')}</span>
+              <span className="text-base font-bold text-[#DFE5EB] tabular-nums">
                 {formatPercent(currentJournalMetrics.winRate)}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60">
-              <span className="text-[10px] text-slate-500 block uppercase">{t('overview.profitFactor')}</span>
-              <span className="text-base font-bold text-slate-100 tabular-nums">
+            <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+              <span className="text-[10px] text-[#6C7482] block uppercase">{t('overview.profitFactor')}</span>
+              <span className="text-base font-bold text-[#DFE5EB] tabular-nums">
                 {currentJournalMetrics.profitFactor.toFixed(2)}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60">
-              <span className="text-[10px] text-slate-500 block uppercase">{t('journals.totalTrades')}</span>
-              <span className="text-base font-bold text-slate-100 tabular-nums">
+            <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+              <span className="text-[10px] text-[#6C7482] block uppercase">{t('journals.totalTrades')}</span>
+              <span className="text-base font-bold text-[#DFE5EB] tabular-nums">
                 {currentJournalMetrics.totalTrades}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60">
-              <span className="text-[10px] text-slate-500 block uppercase">{t('overview.maxDrawdown')}</span>
+            <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+              <span className="text-[10px] text-[#6C7482] block uppercase">{t('overview.maxDrawdown')}</span>
               <span className="text-base font-bold text-rose-400 tabular-nums">
                 -{formatPercent(currentJournalMetrics.maxDrawdownPercent)}
               </span>
             </div>
-            <div className="p-3 rounded-xl border border-slate-800 bg-slate-950/60">
-              <span className="text-[10px] text-slate-500 block uppercase">{t('journals.currentBalance')}</span>
-              <span className="text-base font-bold text-slate-100 tabular-nums">
+            <div className="p-3 rounded-xl border border-[#252833] bg-[#0D0E12]">
+              <span className="text-[10px] text-[#6C7482] block uppercase">{t('journals.currentBalance')}</span>
+              <span className="text-base font-bold text-[#DFE5EB] tabular-nums">
                 {formatCurrency(currentJournal.currentBalance, currentJournal.currency)}
               </span>
             </div>
@@ -402,18 +402,18 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
 
           {/* Trades inside this journal */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#98A1AD] mb-3">
               {t('trades.title')} ({currentJournalTrades.length})
             </h3>
 
             {currentJournalTrades.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center">
+              <p className="text-xs text-[#6C7482] py-4 text-center">
                 {t('overview.noTrades')}
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-800/80">
+              <div className="overflow-x-auto rounded-xl border border-[#252833]">
                 <table className="w-full text-start text-xs">
-                  <thead className="bg-slate-950 border-b border-slate-800 font-mono text-slate-400">
+                  <thead className="bg-[#14161C] border-b border-[#252833] font-mono text-[#98A1AD]">
                     <tr>
                       <th className="p-3 text-start">{t('trades.symbol')}</th>
                       <th className="p-3 text-start">{t('trades.direction')}</th>
@@ -425,10 +425,10 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                       <th className="p-3 text-center">{t('trades.actions')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800 font-mono bg-slate-900/40">
+                  <tbody className="divide-y divide-[#252833] font-mono bg-[#181A21]">
                     {currentJournalTrades.map((tItem) => (
-                      <tr key={tItem.id} className="hover:bg-slate-800/50">
-                        <td className="p-3 font-bold text-slate-200">{tItem.symbol}</td>
+                      <tr key={tItem.id} className="hover:bg-[#20232C]/60">
+                        <td className="p-3 font-bold text-[#DFE5EB]">{tItem.symbol}</td>
                         <td className="p-3">
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] ${
@@ -440,11 +440,11 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                             {tItem.direction === 'LONG' ? t('common.long') : t('common.short')}
                           </span>
                         </td>
-                        <td className="p-3 text-slate-400">
+                        <td className="p-3 text-[#98A1AD]">
                           {formatDate(tItem.entryTime)}
                         </td>
-                        <td className="p-3 text-slate-300">{tItem.entryPrice}</td>
-                        <td className="p-3 text-slate-300">{tItem.volume}</td>
+                        <td className="p-3 text-[#C8D0DA]">{tItem.entryPrice}</td>
+                        <td className="p-3 text-[#C8D0DA]">{tItem.volume}</td>
                         <td
                           className={`p-3 text-end font-semibold tabular-nums ${
                             tItem.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -453,13 +453,13 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                           {tItem.netPnl >= 0 ? '+' : ''}
                           {formatCurrency(tItem.netPnl)}
                         </td>
-                        <td className="p-3 text-end text-slate-400 tabular-nums">
+                        <td className="p-3 text-end text-[#98A1AD] tabular-nums">
                           {tItem.rMultiple !== undefined ? `${tItem.rMultiple}R` : '—'}
                         </td>
                         <td className="p-3 text-center">
                           <button
                             onClick={() => onOpenTrade(tItem)}
-                            className="text-xs text-emerald-400 hover:text-emerald-300 underline font-sans cursor-pointer"
+                            className="text-xs text-[#EF233C] hover:opacity-85 underline font-sans cursor-pointer"
                           >
                             {t('trades.review')}
                           </button>

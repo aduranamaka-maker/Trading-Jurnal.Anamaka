@@ -18,7 +18,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex h-56 w-full items-center justify-center rounded-xl border border-slate-800 bg-slate-900/40 text-sm text-slate-500">
+      <div className="flex h-56 w-full items-center justify-center rounded-xl border border-[#252833] tj-chart-well text-sm text-[#6C7482]">
         No equity data available for this range.
       </div>
     );
@@ -92,24 +92,24 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-slate-400">View:</span>
-          <div className="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+          <span className="text-[#98A1AD]">View:</span>
+          <div className="inline-flex rounded-lg bg-[#0D0E12] p-0.5 border border-[#252833]">
             <button
               onClick={() => setViewMode('equity')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+              className={`px-2.5 py-1 text-xs rounded-md transition-all cursor-pointer ${
                 viewMode === 'equity'
-                  ? 'bg-slate-800 text-emerald-400 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                  : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               Equity ($)
             </button>
             <button
               onClick={() => setViewMode('drawdown')}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+              className={`px-2.5 py-1 text-xs rounded-md transition-all cursor-pointer ${
                 viewMode === 'drawdown'
-                  ? 'bg-slate-800 text-rose-400 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-[#EF233C] text-white font-semibold shadow-[0_2px_8px_rgba(239,35,60,0.3)]'
+                  : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
               Drawdown (%)
@@ -118,7 +118,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
         </div>
 
         {hoverPoint ? (
-          <div className="text-xs text-slate-300 font-mono flex items-center gap-3">
+          <div className="text-xs text-[#C8D0DA] font-mono tabular-nums flex items-center gap-3">
             <span>
               {hoverPoint.symbol ? `${hoverPoint.symbol} · ` : ''}
               {hoverPoint.dateStr}
@@ -127,7 +127,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
               {viewMode === 'equity' ? (
                 <>
                   Balance:{' '}
-                  <span className="font-semibold text-slate-100">
+                  <span className="font-semibold text-[#DFE5EB]">
                     {formatCurrency(hoverPoint.equity)}
                   </span>{' '}
                   (
@@ -155,7 +155,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
             </span>
           </div>
         ) : (
-          <div className="text-xs text-slate-500 font-mono">
+          <div className="text-xs text-[#6C7482] font-mono tabular-nums">
             {viewMode === 'equity'
               ? `End Equity: ${formatCurrency(data[data.length - 1].equity)}`
               : `Max DD: -${formatPercent(
@@ -165,7 +165,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
         )}
       </div>
 
-      <div className="relative w-full overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/60 p-2">
+      <div className="relative w-full overflow-hidden rounded-xl border border-[#252833] tj-chart-well p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-auto overflow-visible select-none"
@@ -193,7 +193,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
             y1={padding.top}
             x2={width - padding.right}
             y2={padding.top}
-            stroke="#1E293B"
+            stroke="#252833"
             strokeDasharray="3 3"
           />
           <line
@@ -201,7 +201,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
             y1={(height - padding.bottom + padding.top) / 2}
             x2={width - padding.right}
             y2={(height - padding.bottom + padding.top) / 2}
-            stroke="#1E293B"
+            stroke="#252833"
             strokeDasharray="3 3"
           />
           <line
@@ -209,7 +209,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
             y1={height - padding.bottom}
             x2={width - padding.right}
             y2={height - padding.bottom}
-            stroke="#334155"
+            stroke="#343847"
           />
 
           {/* Baseline reference line */}
@@ -219,7 +219,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
               y1={baselineY}
               x2={width - padding.right}
               y2={baselineY}
-              stroke="#64748B"
+              stroke="#6C7482"
               strokeDasharray="4 4"
               strokeWidth="1"
             />
@@ -230,7 +230,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
             x={padding.left - 8}
             y={padding.top + 4}
             textAnchor="end"
-            className="fill-slate-500 font-mono text-[10px]"
+            className="fill-[#7A828F] font-mono text-[10px]"
           >
             {viewMode === 'equity'
               ? formatCurrency(maxVal).replace(/\.00$/, '')
@@ -240,7 +240,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
             x={padding.left - 8}
             y={height - padding.bottom}
             textAnchor="end"
-            className="fill-slate-500 font-mono text-[10px]"
+            className="fill-[#7A828F] font-mono text-[10px]"
           >
             {viewMode === 'equity'
               ? formatCurrency(minVal).replace(/\.00$/, '')
@@ -280,7 +280,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                       ? '#EF4444'
                       : '#94A3B8'
                   }
-                  stroke="#0F172A"
+                  stroke="#181A21"
                   strokeWidth="1.5"
                   className="transition-all duration-150"
                 />
@@ -307,7 +307,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                 y1={padding.top}
                 x2={getX(hoverPoint.index)}
                 y2={height - padding.bottom}
-                stroke="#94A3B8"
+                stroke="#7A828F"
                 strokeDasharray="2 2"
                 strokeWidth="1"
               />
@@ -321,7 +321,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                 x={getX(0)}
                 y={height - 10}
                 textAnchor="start"
-                className="fill-slate-500 font-mono text-[10px]"
+                className="fill-[#7A828F] font-mono text-[10px]"
               >
                 {data[0].dateStr}
               </text>
@@ -330,7 +330,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                   x={getX(Math.floor(data.length / 2))}
                   y={height - 10}
                   textAnchor="middle"
-                  className="fill-slate-500 font-mono text-[10px]"
+                  className="fill-[#7A828F] font-mono text-[10px]"
                 >
                   {data[Math.floor(data.length / 2)].dateStr}
                 </text>
@@ -339,7 +339,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                 x={getX(data.length - 1)}
                 y={height - 10}
                 textAnchor="end"
-                className="fill-slate-500 font-mono text-[10px]"
+                className="fill-[#7A828F] font-mono text-[10px]"
               >
                 {data[data.length - 1].dateStr}
               </text>

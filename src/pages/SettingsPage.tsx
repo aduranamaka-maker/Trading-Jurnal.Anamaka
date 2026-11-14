@@ -122,7 +122,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     <div className="space-y-6 pb-12 animate-in fade-in duration-150 max-w-4xl">
       {/* Save Notification Banner */}
       {savedNotice && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 flex items-center gap-2 text-xs text-emerald-300">
+        <div className="rounded-xl border border-[#EF233C]/40 bg-[#EF233C]/10 p-3.5 flex items-center gap-2 text-xs text-[#EF233C]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{t('settings.savedNotice')}</span>
         </div>
@@ -131,15 +131,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* ========================================================================= */}
       {/* SECTION 1: JOURNAL MANAGEMENT & ACTIVE SELECTION (Item 1)                 */}
       {/* ========================================================================= */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#252833] pb-3">
           <div className="flex items-center gap-2.5">
-            <BookOpen className="h-4 w-4 text-emerald-400" />
+            <BookOpen className="h-4 w-4 text-[#EF233C]" />
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">
+              <h2 className="text-sm font-semibold text-[#DFE5EB]">
                 {language === 'fa' ? 'انتخاب ژورنال فعال و مدیریت حساب‌ها' : 'Active Journal & Account Management'}
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#98A1AD]">
                 {language === 'fa'
                   ? 'تمام محاسبات، تحلیل‌ها و معاملات نرم‌افزار بر اساس ژورنال فعال انتخابی زیر انجام می‌شود.'
                   : 'All dashboard calculations and trade records operate based on your selected active journal.'}
@@ -151,7 +151,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={onOpenNewJournal}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{language === 'fa' ? 'ایجاد ژورنال جدید' : 'New Journal'}</span>
@@ -166,25 +166,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             onClick={() => onSelectJournal && onSelectJournal('all')}
             className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
               selectedJournalId === 'all'
-                ? 'border-emerald-500/60 bg-emerald-500/10'
-                : 'border-slate-800/80 bg-slate-950/60 hover:border-slate-700'
+                ? 'border-[#EF233C]/60 bg-[#EF233C]/10'
+                : 'border-[#252833] bg-[#0D0E12] hover:border-[#343847]'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <div
                 className={`flex h-5 w-5 items-center justify-center rounded-full border ${
                   selectedJournalId === 'all'
-                    ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                    : 'border-slate-600 bg-slate-900'
+                    ? 'border-[#EF233C] bg-[#EF233C] text-white'
+                    : 'border-[#343847] bg-[#181A21]'
                 }`}
               >
                 {selectedJournalId === 'all' && <Check className="h-3 w-3 stroke-[3]" />}
               </div>
               <div>
-                <span className="font-semibold text-xs text-slate-100 block">
+                <span className="font-semibold text-xs text-[#DFE5EB] block">
                   {t('header.allJournals')}
                 </span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-[#98A1AD]">
                   {language === 'fa'
                     ? `ترکیب کل حساب‌های معاملاتی (${journals.length} حساب)`
                     : `Consolidated view across all (${journals.length}) trading accounts`}
@@ -193,7 +193,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
 
             {selectedJournalId === 'all' && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EF233C]/15 text-[#EF233C] border border-[#EF233C]/30">
                 {language === 'fa' ? 'انتخاب فعلی' : 'Active'}
               </span>
             )}
@@ -208,16 +208,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onClick={() => onSelectJournal && onSelectJournal(j.id)}
                 className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                   isSelected
-                    ? 'border-emerald-500/60 bg-emerald-500/10'
-                    : 'border-slate-800/80 bg-slate-950/60 hover:border-slate-700'
+                    ? 'border-[#EF233C]/60 bg-[#EF233C]/10'
+                    : 'border-[#252833] bg-[#0D0E12] hover:border-[#343847]'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div
                     className={`flex h-5 w-5 items-center justify-center rounded-full border shrink-0 ${
                       isSelected
-                        ? 'border-emerald-400 bg-emerald-500 text-slate-950'
-                        : 'border-slate-600 bg-slate-900'
+                        ? 'border-[#EF233C] bg-[#EF233C] text-white'
+                        : 'border-[#343847] bg-[#181A21]'
                     }`}
                   >
                     {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
@@ -225,16 +225,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                   <div className="min-w-0 truncate">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-xs text-slate-100 truncate">
+                      <span className="font-semibold text-xs text-[#DFE5EB] truncate">
                         {j.name}
                       </span>
                       {j.accountLabel && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 font-mono">
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#20232C] text-[#98A1AD] font-mono">
                           {j.accountLabel}
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400 flex items-center gap-3 mt-0.5 font-mono">
+                    <div className="text-[11px] text-[#98A1AD] flex items-center gap-3 mt-0.5 font-mono">
                       <span>{language === 'fa' ? 'موجودی' : 'Balance'}: {formatCurrency(j.currentBalance, j.currency)}</span>
                       <span>•</span>
                       <span>{language === 'fa' ? 'سرمایه اولیه' : 'Initial'}: {formatCurrency(j.initialBalance, j.currency)}</span>
@@ -244,7 +244,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
                 <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                   {isSelected && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EF233C]/15 text-[#EF233C] border border-[#EF233C]/30">
                       {language === 'fa' ? 'ژورنال فعال' : 'Active'}
                     </span>
                   )}
@@ -253,7 +253,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       type="button"
                       onClick={() => onEditJournal(j)}
                       title={language === 'fa' ? 'ویرایش ژورنال' : 'Edit Journal'}
-                      className="p-1.5 text-slate-400 hover:text-emerald-400 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="p-1.5 text-[#98A1AD] hover:text-[#EF233C] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
                     </button>
@@ -263,7 +263,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       type="button"
                       onClick={() => setDeletingJournalId(j.id)}
                       title={language === 'fa' ? 'حذف ژورنال' : 'Delete Journal'}
-                      className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="p-1.5 text-[#98A1AD] hover:text-rose-400 rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -278,10 +278,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* ========================================================================= */}
       {/* SECTION 2: TRADER PROFILE (Item 4: Real Email & No Fake Bio)              */}
       {/* ========================================================================= */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
-          <User className="h-4 w-4 text-emerald-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-[#252833] pb-3">
+          <User className="h-4 w-4 text-[#EF233C]" />
+          <h2 className="text-sm font-semibold text-[#DFE5EB]">
             {t('settings.traderProfile')}
           </h2>
         </div>
@@ -289,7 +289,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <form onSubmit={handleSavePreferences} className="space-y-4 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">
+              <label className="block text-[#C8D0DA] mb-1 font-medium">
                 {t('settings.traderName')}
               </label>
               <input
@@ -297,11 +297,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 value={traderName}
                 onChange={(e) => setTraderName(e.target.value)}
                 placeholder="Trader"
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">
+              <label className="block text-[#C8D0DA] mb-1 font-medium">
                 {t('settings.email')}
               </label>
               <input
@@ -311,7 +311,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 onChange={(e) => setEmail(e.target.value)}
                 dir="ltr"
                 placeholder="user@example.com"
-                className={`w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 font-mono focus:border-emerald-500 focus:outline-none ${
+                className={`w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] font-mono focus:border-[#EF233C] focus:outline-none ${
                   currentUser?.email ? 'opacity-85' : ''
                 }`}
               />
@@ -319,7 +319,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 mb-1 font-medium">
+            <label className="block text-[#C8D0DA] mb-1 font-medium">
               {t('settings.bio')}
             </label>
             <textarea
@@ -327,19 +327,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               value={tradingBio}
               onChange={(e) => setTradingBio(e.target.value)}
               placeholder={language === 'fa' ? 'اهداف، پلن و سبک معاملاتی خود را بنویسید (اختیاری)...' : 'Write your trading goals and edge (optional)...'}
-              className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none resize-none leading-relaxed"
+              className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none resize-none leading-relaxed"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">
+              <label className="block text-[#C8D0DA] mb-1 font-medium">
                 {t('settings.experienceLevel')}
               </label>
               <select
                 value={experienceLevel}
                 onChange={(e) => setExperienceLevel(e.target.value as any)}
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer"
               >
                 <option value="Beginner">{t('settings.experienceBeginner')}</option>
                 <option value="Intermediate">{t('settings.experienceIntermediate')}</option>
@@ -348,7 +348,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-slate-300 mb-1 font-medium">
+              <label className="block text-[#C8D0DA] mb-1 font-medium">
                 {t('settings.defaultRisk')} (%)
               </label>
               <input
@@ -358,20 +358,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 max="10"
                 value={defaultRiskPercent}
                 onChange={(e) => setDefaultRiskPercent(parseFloat(e.target.value) || 1)}
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none font-mono"
+                className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none font-mono"
               />
             </div>
           </div>
 
           {/* Section: Localization & Theme */}
-          <div className="pt-3 border-t border-slate-800/80">
-            <h3 className="text-xs font-semibold text-slate-200 mb-3 flex items-center gap-2">
-              <Globe className="h-3.5 w-3.5 text-emerald-400" />
+          <div className="pt-3 border-t border-[#252833]">
+            <h3 className="text-xs font-semibold text-[#DFE5EB] mb-3 flex items-center gap-2">
+              <Globe className="h-3.5 w-3.5 text-[#EF233C]" />
               <span>{t('settings.localization')}</span>
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-slate-300 mb-1 font-medium">
+                <label className="block text-[#C8D0DA] mb-1 font-medium">
                   {t('settings.theme')}
                 </label>
                 <select
@@ -381,7 +381,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     setTheme(next);
                     applyTheme(next);
                   }}
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 focus:border-emerald-500 focus:outline-none cursor-pointer"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer"
                 >
                   <option value="dark">{t('settings.themeDark')}</option>
                   <option value="light">{t('settings.themeLight')}</option>
@@ -389,25 +389,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 mb-1 font-medium">
+                <label className="block text-[#C8D0DA] mb-1 font-medium">
                   {t('settings.currency')}
                 </label>
                 <input
                   type="text"
                   value={currency}
                   onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 font-mono focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] font-mono focus:border-[#EF233C] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-300 mb-1 font-medium">
+                <label className="block text-[#C8D0DA] mb-1 font-medium">
                   {t('settings.timeZone')}
                 </label>
                 <select
                   value={timeZone}
                   onChange={(e) => setTimeZone(e.target.value)}
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-200 font-mono text-[11px] focus:border-emerald-500 focus:outline-none cursor-pointer"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] font-mono text-[11px] focus:border-[#EF233C] focus:outline-none cursor-pointer"
                 >
                   {TIMEZONE_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
@@ -425,7 +425,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-colors cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)]"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{t('settings.savePreferences')}</span>
@@ -437,11 +437,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* ========================================================================= */}
       {/* SECTION 3: ACCOUNT SESSION & SIGN OUT (Item 2)                            */}
       {/* ========================================================================= */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-[#252833] pb-3">
           <div className="flex items-center gap-2.5">
-            <Shield className="h-4 w-4 text-purple-400" />
-            <h2 className="text-sm font-semibold text-slate-100">
+            <Shield className="h-4 w-4 text-[#EF233C]" />
+            <h2 className="text-sm font-semibold text-[#DFE5EB]">
               {language === 'fa' ? 'حساب کاربری و وضعیت ورود' : 'Account & Session'}
             </h2>
           </div>
@@ -455,10 +455,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
         <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
           <div>
-            <span className="text-slate-400 block mb-0.5">
+            <span className="text-[#98A1AD] block mb-0.5">
               {language === 'fa' ? 'ایمیل ثبت‌نام‌شده:' : 'Registered Email:'}
             </span>
-            <span className="font-mono text-slate-100 font-semibold text-sm">
+            <span className="font-mono text-[#DFE5EB] font-semibold text-sm">
               {currentUser?.email || (language === 'fa' ? 'حساب دمو محلی' : 'Local Demo Session')}
             </span>
           </div>
@@ -467,7 +467,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <button
               type="button"
               onClick={() => setIsSignOutConfirmOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-xl transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-xl transition-colors cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span>{language === 'fa' ? 'خروج از حساب کاربری' : 'Sign Out'}</span>
@@ -479,48 +479,48 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* ========================================================================= */}
       {/* SECTION 4: DATA EXPORT & HOUSEKEEPING                                     */}
       {/* ========================================================================= */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
-          <Download className="h-4 w-4 text-blue-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-4">
+        <div className="flex items-center gap-2.5 border-b border-[#252833] pb-3">
+          <Download className="h-4 w-4 text-[#EF233C]" />
+          <h2 className="text-sm font-semibold text-[#DFE5EB]">
             {t('settings.exportTitle')}
           </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-800 bg-slate-950">
+          <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12]">
             <div>
-              <span className="text-xs font-semibold text-slate-200 block">
+              <span className="text-xs font-semibold text-[#DFE5EB] block">
                 {t('settings.exportCSV')}
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-[#6C7482]">
                 {t('settings.exportCSVDesc')}
               </span>
             </div>
             <button
               type="button"
               onClick={onExportCSV}
-              className="p-2 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+              <FileSpreadsheet className="h-4 w-4 text-[#EF233C]" />
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-800 bg-slate-950">
+          <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12]">
             <div>
-              <span className="text-xs font-semibold text-slate-200 block">
+              <span className="text-xs font-semibold text-[#DFE5EB] block">
                 {t('settings.exportJSON')}
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-[#6C7482]">
                 {t('settings.exportJSONDesc')}
               </span>
             </div>
             <button
               type="button"
               onClick={onExportJSON}
-              className="p-2 text-slate-300 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
             >
-              <FileJson className="h-4 w-4 text-blue-400" />
+              <FileJson className="h-4 w-4 text-[#EF233C]" />
             </button>
           </div>
         </div>

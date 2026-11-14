@@ -187,16 +187,16 @@ export const NewsPage: React.FC = () => {
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Top Section: Market Sessions & Global Timezone */}
       <section className="space-y-3">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2 border-b border-slate-800/80">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2 border-b border-[#252833]">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
               <Clock className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-100 tracking-tight">
+              <h2 className="text-base sm:text-lg font-bold text-[#DFE5EB] tracking-tight">
                 {t('economicCalendar.marketSessionsTitle')}
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#98A1AD]">
                 {t('economicCalendar.marketSessionsDesc')}
               </p>
             </div>
@@ -214,16 +214,16 @@ export const NewsPage: React.FC = () => {
 
       {/* Bottom Section: Economic Calendar */}
       <section className="space-y-4 pt-2">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2 border-b border-slate-800/80">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2 border-b border-[#252833]">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
               <Newspaper className="h-4.5 w-4.5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-100 tracking-tight">
+              <h2 className="text-base sm:text-lg font-bold text-[#DFE5EB] tracking-tight">
                 {t('economicCalendar.calendarTitle')}
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[#98A1AD]">
                 {t('economicCalendar.calendarDesc')}
               </p>
             </div>
@@ -231,17 +231,17 @@ export const NewsPage: React.FC = () => {
 
           {/* Separate Provider Sync vs Local App Refresh Timestamps & Refresh Button */}
           <div className="flex items-center gap-3 shrink-0">
-            <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-slate-400">
+            <div className="hidden sm:flex items-center gap-2 text-[11px] font-mono text-[#98A1AD]">
               <span>
                 {t('economicCalendar.providerSynced')}{' '}
-                <strong className="text-slate-300">
+                <strong className="text-[#C8D0DA]">
                   {providerSyncTime ? formatTime24(providerSyncTime, timeZone) : '—'}
                 </strong>
               </span>
-              <span className="text-slate-600">·</span>
+              <span className="text-[#6C7482]">·</span>
               <span>
                 {t('economicCalendar.appRefreshed')}{' '}
-                <strong className="text-slate-300">
+                <strong className="text-[#C8D0DA]">
                   {localRefreshTime ? formatTime24(localRefreshTime, timeZone) : '—'}
                 </strong>
               </span>
@@ -250,9 +250,9 @@ export const NewsPage: React.FC = () => {
               type="button"
               onClick={() => loadCalendar(true)}
               disabled={isRefreshing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-200 border border-slate-700/80 transition-colors cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#161820] hover:bg-[#20232C] text-xs font-medium text-[#DFE5EB] border border-[#2D313E] transition-colors cursor-pointer disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 text-emerald-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 text-[#EF233C] ${isRefreshing ? 'animate-spin' : ''}`} />
               <span>{isRefreshing ? t('economicCalendar.updating') : t('economicCalendar.refresh')}</span>
             </button>
           </div>
@@ -260,15 +260,15 @@ export const NewsPage: React.FC = () => {
 
         {/* Error notification banner if any */}
         {fetchError && (
-          <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex items-center justify-between text-xs text-rose-300">
+          <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 flex items-center justify-between text-xs text-rose-600 dark:text-rose-300">
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#EF233C]" />
               <span>{fetchError}</span>
             </div>
             <button
               type="button"
               onClick={() => loadCalendar(true)}
-              className="px-2.5 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 font-medium transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded bg-[#EF233C]/15 hover:bg-[#EF233C]/25 text-[#EF233C] font-medium transition-colors cursor-pointer"
             >
               {t('economicCalendar.retry')}
             </button>

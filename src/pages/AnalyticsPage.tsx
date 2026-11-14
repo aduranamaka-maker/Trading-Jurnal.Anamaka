@@ -142,26 +142,26 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
       {/* Demo notice banner */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/40 px-4 py-3 flex items-center justify-between text-xs text-slate-400">
+      <div className="tj-card rounded-xl border border-[#252833] bg-[#161820] px-4 py-3 flex items-center justify-between text-xs text-[#98A1AD]">
         <div className="flex items-center gap-2">
-          <Info className="h-4 w-4 text-cyan-400 shrink-0" />
+          <Info className="h-4 w-4 text-[#EF233C] shrink-0" />
           <span>
-            <strong className="text-slate-200">{t('analytics.demoEngine')}: </strong>
+            <strong className="text-[#DFE5EB]">{t('analytics.demoEngine')}: </strong>
             {t('analytics.demoNotice', { count: filteredTrades.length })}
           </span>
         </div>
       </div>
 
       {/* Filter Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-2xl border border-slate-800 bg-slate-900/50 p-4 text-xs">
+      <div className="tj-card grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-2xl border border-[#252833] bg-[#161820] p-4 text-xs">
         <div>
-          <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
+          <label className="block text-[10px] text-[#6C7482] uppercase font-mono mb-1">
             {t('analytics.dateRange')}
           </label>
           <select
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as any)}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2.5 py-1.5 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
           >
             <option value="all">{t('analytics.allHistory')}</option>
             <option value="today">{t('analytics.today')}</option>
@@ -172,13 +172,13 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         </div>
 
         <div>
-          <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
+          <label className="block text-[10px] text-[#6C7482] uppercase font-mono mb-1">
             {t('analytics.journal')}
           </label>
           <select
             value={selectedJournalId}
             onChange={(e) => onSelectJournal(e.target.value)}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2.5 py-1.5 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
           >
             <option value="all">{t('analytics.allJournals')}</option>
             {journals.map((j) => (
@@ -190,13 +190,13 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         </div>
 
         <div>
-          <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
+          <label className="block text-[10px] text-[#6C7482] uppercase font-mono mb-1">
             {t('analytics.symbol')}
           </label>
           <select
             value={symbolFilter}
             onChange={(e) => setSymbolFilter(e.target.value)}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2.5 py-1.5 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
           >
             <option value="ALL">{t('trades.allSymbols')}</option>
             {allSymbols.map((s) => (
@@ -208,13 +208,13 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         </div>
 
         <div>
-          <label className="block text-[10px] text-slate-500 uppercase font-mono mb-1">
+          <label className="block text-[10px] text-[#6C7482] uppercase font-mono mb-1">
             {t('analytics.strategy')}
           </label>
           <select
             value={strategyFilter}
             onChange={(e) => setStrategyFilter(e.target.value)}
-            className="w-full rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2.5 py-1.5 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
           >
             <option value="ALL">{t('trades.allReviews')}</option>
             {allStrategies.map((s) => (
@@ -272,14 +272,14 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
       </div>
 
       {/* Equity & Drawdown Chart */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-emerald-400" />
+            <h2 className="text-sm font-semibold text-[#DFE5EB] flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-[#EF233C]" />
               {t('analytics.equityCurveTitle')}
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#98A1AD]">
               {t('analytics.equityCurveSubtitle')}
             </p>
           </div>
@@ -290,20 +290,20 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
       {/* 2-Column: Long vs Short & Day of Week */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Long vs Short Comparison (5 cols) */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-4">
-          <h2 className="text-sm font-semibold text-slate-100">
+        <div className="lg:col-span-5 tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 space-y-4">
+          <h2 className="text-sm font-semibold text-[#DFE5EB]">
             {t('analytics.directionalBiasTitle')}
           </h2>
 
           <div className="grid grid-cols-2 gap-3 font-mono text-xs">
             {/* Longs */}
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-2">
+            <div className="p-4 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-emerald-400 uppercase">{t('trades.longBuy')}</span>
-                <span className="text-[11px] text-slate-500">{metrics.longTradesCount} {t('common.trades')}</span>
+                <span className="text-[11px] text-[#6C7482]">{metrics.longTradesCount} {t('common.trades')}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 block uppercase">{t('trades.pnl')}</span>
+                <span className="text-[10px] text-[#6C7482] block uppercase">{t('trades.pnl')}</span>
                 <span
                   className={`text-lg font-bold tabular-nums ${
                     metrics.longNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -313,22 +313,22 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                   {formatCurrency(metrics.longNetPnl)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
+              <div className="flex justify-between text-[#98A1AD] pt-1 border-t border-[#252833]">
                 <span>{t('overview.winRate')}:</span>
-                <span className="text-slate-200 font-semibold">
+                <span className="text-[#DFE5EB] font-semibold">
                   {formatPercent(metrics.longWinRate)}
                 </span>
               </div>
             </div>
 
             {/* Shorts */}
-            <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/60 space-y-2">
+            <div className="p-4 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-rose-400 uppercase">{t('trades.shortSell')}</span>
-                <span className="text-[11px] text-slate-500">{metrics.shortTradesCount} {t('common.trades')}</span>
+                <span className="text-[11px] text-[#6C7482]">{metrics.shortTradesCount} {t('common.trades')}</span>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 block uppercase">{t('trades.pnl')}</span>
+                <span className="text-[10px] text-[#6C7482] block uppercase">{t('trades.pnl')}</span>
                 <span
                   className={`text-lg font-bold tabular-nums ${
                     metrics.shortNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
@@ -338,27 +338,27 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                   {formatCurrency(metrics.shortNetPnl)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
+              <div className="flex justify-between text-[#98A1AD] pt-1 border-t border-[#252833]">
                 <span>{t('overview.winRate')}:</span>
-                <span className="text-slate-200 font-semibold">
+                <span className="text-[#DFE5EB] font-semibold">
                   {formatPercent(metrics.shortWinRate)}
                 </span>
               </div>
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <p className="text-[11px] text-[#6C7482] leading-relaxed">
             {t('analytics.directionalBiasDesc')}
           </p>
         </div>
 
         {/* Day of Week Performance (7 cols) */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
+        <div className="lg:col-span-7 tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-100">
+            <h2 className="text-sm font-semibold text-[#DFE5EB]">
               {t('analytics.dayOfWeekTitle')}
             </h2>
-            <span className="text-xs font-mono text-slate-500">{t('analytics.dayOfWeekSubtitle')}</span>
+            <span className="text-xs font-mono text-[#6C7482]">{t('analytics.dayOfWeekSubtitle')}</span>
           </div>
           <BarChart
             data={weekdayBarData}
@@ -371,8 +371,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
       {/* Performance by Symbol and Strategy */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* By Symbol (6 cols) */}
-        <div className="lg:col-span-6 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-slate-100">
+        <div className="lg:col-span-6 tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-[#DFE5EB]">
             {t('analytics.symbolPerformanceTitle')}
           </h2>
           <BarChart
@@ -382,22 +382,22 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           />
           <div className="overflow-x-auto pt-2">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="border-b border-slate-800 text-slate-500">
+              <thead className="border-b border-[#252833] text-[#7E8794]">
                 <tr>
-                  <th className="pb-1.5">{t('analytics.symbolCol')}</th>
-                  <th className="pb-1.5">{t('analytics.tradesCol')}</th>
-                  <th className="pb-1.5">{t('analytics.winRateCol')}</th>
-                  <th className="pb-1.5 text-right">{t('analytics.netPnlCol')}</th>
+                  <th className="pb-1.5 px-2 py-1">{t('analytics.symbolCol')}</th>
+                  <th className="pb-1.5 px-2 py-1">{t('analytics.tradesCol')}</th>
+                  <th className="pb-1.5 px-2 py-1">{t('analytics.winRateCol')}</th>
+                  <th className="pb-1.5 px-2 py-1 text-right">{t('analytics.netPnlCol')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-[#252833]/70">
                 {symbolStats.map((s) => (
-                  <tr key={s.symbol} className="hover:bg-slate-800/30">
-                    <td className="py-2 font-bold text-slate-200">{s.symbol}</td>
-                    <td className="py-2 text-slate-400">{s.tradesCount}</td>
-                    <td className="py-2 text-slate-300">{formatPercent(s.winRate)}</td>
+                  <tr key={s.symbol} className="hover:bg-[#20232C]/50">
+                    <td className="py-2 px-2 font-bold text-[#DFE5EB]">{s.symbol}</td>
+                    <td className="py-2 px-2 text-[#98A1AD]">{s.tradesCount}</td>
+                    <td className="py-2 px-2 text-[#C8D0DA]">{formatPercent(s.winRate)}</td>
                     <td
-                      className={`py-2 text-right font-semibold tabular-nums ${
+                      className={`py-2 px-2 text-right font-semibold tabular-nums ${
                         s.totalNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
                       }`}
                     >
@@ -412,8 +412,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         </div>
 
         {/* By Strategy (6 cols) */}
-        <div className="lg:col-span-6 rounded-2xl border border-slate-800 bg-slate-900/50 p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-slate-100">
+        <div className="lg:col-span-6 tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-[#DFE5EB]">
             {t('analytics.strategyPerformanceTitle')}
           </h2>
           <BarChart
@@ -423,24 +423,24 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           />
           <div className="overflow-x-auto pt-2">
             <table className="w-full text-left font-mono text-xs">
-              <thead className="border-b border-slate-800 text-slate-500">
+              <thead className="border-b border-[#252833] text-[#7E8794]">
                 <tr>
-                  <th className="pb-1.5">{t('analytics.strategyCol')}</th>
-                  <th className="pb-1.5">{t('analytics.tradesCol')}</th>
-                  <th className="pb-1.5">{t('analytics.winRateCol')}</th>
-                  <th className="pb-1.5 text-right">{t('analytics.netPnlCol')}</th>
+                  <th className="pb-1.5 px-2 py-1">{t('analytics.strategyCol')}</th>
+                  <th className="pb-1.5 px-2 py-1">{t('analytics.tradesCol')}</th>
+                  <th className="pb-1.5 px-2 py-1">{t('analytics.winRateCol')}</th>
+                  <th className="pb-1.5 px-2 py-1 text-right">{t('analytics.netPnlCol')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-[#252833]/70">
                 {strategyStats.map((s) => (
-                  <tr key={s.strategy} className="hover:bg-slate-800/30">
-                    <td className="py-2 text-slate-200 font-sans truncate max-w-[160px]">
+                  <tr key={s.strategy} className="hover:bg-[#20232C]/50">
+                    <td className="py-2 px-2 text-[#DFE5EB] font-sans truncate max-w-[160px]">
                       {s.strategy}
                     </td>
-                    <td className="py-2 text-slate-400">{s.tradesCount}</td>
-                    <td className="py-2 text-slate-300">{formatPercent(s.winRate)}</td>
+                    <td className="py-2 px-2 text-[#98A1AD]">{s.tradesCount}</td>
+                    <td className="py-2 px-2 text-[#C8D0DA]">{formatPercent(s.winRate)}</td>
                     <td
-                      className={`py-2 text-right font-semibold tabular-nums ${
+                      className={`py-2 px-2 text-right font-semibold tabular-nums ${
                         s.totalNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
                       }`}
                     >

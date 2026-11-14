@@ -43,10 +43,10 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
           return (
             <div
               key={config.id}
-              className={`relative overflow-hidden rounded-2xl border transition-all duration-200 p-4 flex flex-col justify-between ${
+              className={`tj-card relative overflow-hidden rounded-2xl border transition-all duration-200 p-4 flex flex-col justify-between ${
                 isOpen
-                  ? 'bg-slate-900/95 border-emerald-500/40 shadow-lg shadow-emerald-500/5 hover:border-emerald-500/60'
-                  : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+                  ? 'bg-[#161820] border-emerald-500/40 shadow-lg shadow-emerald-500/5 hover:border-emerald-500/60'
+                  : 'bg-[#161820] border-[#252833] hover:border-[#343847]'
               }`}
             >
               {/* Subtle accent glow if open */}
@@ -61,10 +61,10 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
                     {config.flag}
                   </span>
                   <div>
-                    <h3 className="text-sm font-bold text-slate-100 tracking-tight flex items-center gap-1.5">
+                    <h3 className="text-sm font-bold text-[#DFE5EB] tracking-tight flex items-center gap-1.5">
                       <span>{sessionName}</span>
                     </h3>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <span className="text-[10px] text-[#98A1AD] font-mono">
                       {config.cityName}
                     </span>
                   </div>
@@ -77,8 +77,8 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
                       isOpen
                         ? 'bg-emerald-400 shadow-xs shadow-emerald-400 animate-pulse'
                         : isWeekend
-                        ? 'bg-amber-500/70'
-                        : 'bg-slate-600'
+                        ? 'bg-amber-500/80'
+                        : 'bg-[#6C7482]'
                     }`}
                   />
                   <span
@@ -86,8 +86,8 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
                       isOpen
                         ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                         : isWeekend
-                        ? 'bg-amber-500/10 text-amber-400/90 border-amber-500/20'
-                        : 'bg-slate-800/80 text-slate-400 border-slate-700/60'
+                        ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25'
+                        : 'bg-[#20232C] text-[#98A1AD] border-[#2D313E]'
                     }`}
                   >
                     {statusLabel}
@@ -96,19 +96,19 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
               </div>
 
               {/* Live Countdown Section */}
-              <div className="my-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80">
+              <div className="my-2 p-2.5 rounded-xl bg-[#0D0E12] border border-[#252833]">
                 <div className="flex items-center justify-between text-[11px] mb-1">
-                  <span className="text-slate-400 font-medium flex items-center gap-1">
-                    <Clock className="h-3 w-3 text-slate-400" />
+                  <span className="text-[#98A1AD] font-medium flex items-center gap-1">
+                    <Clock className="h-3 w-3 text-[#98A1AD]" />
                     <span>{actionLabel}</span>
                   </span>
-                  <span className="text-[10px] font-mono text-slate-500">
+                  <span className="text-[10px] font-mono text-[#6C7482]">
                     {t('economicCalendar.live')}
                   </span>
                 </div>
                 <div
-                  className={`text-lg sm:text-xl font-bold font-mono tracking-wider ${
-                    isOpen ? 'text-emerald-400' : 'text-slate-200'
+                  className={`text-lg sm:text-xl font-bold font-mono tabular-nums tracking-wider ${
+                    isOpen ? 'text-emerald-400' : 'text-[#DFE5EB]'
                   }`}
                 >
                   {countdownFormatted}
@@ -116,7 +116,7 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
 
                 {/* Active Session Progress Bar */}
                 {isOpen && (
-                  <div className="mt-2 w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                  <div className="mt-2 w-full bg-[#20232C] rounded-full h-1.5 overflow-hidden">
                     <div
                       className="bg-emerald-400 h-1.5 rounded-full transition-all duration-1000"
                       style={{ width: `${progressPct}%` }}
@@ -126,24 +126,24 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
               </div>
 
               {/* Schedules */}
-              <div className="mt-2 pt-2 border-t border-slate-800/60 space-y-1.5 text-[11px]">
+              <div className="mt-2 pt-2 border-t border-[#252833] space-y-1.5 text-[11px]">
                 {/* Local City Hours */}
-                <div className="flex items-center justify-between text-slate-400">
-                  <span className="text-slate-400">{t('economicCalendar.localMarketHours')}</span>
-                  <span className="font-mono text-slate-300 font-medium">
+                <div className="flex items-center justify-between text-[#98A1AD]">
+                  <span className="text-[#98A1AD]">{t('economicCalendar.localMarketHours')}</span>
+                  <span className="font-mono text-[#C8D0DA] font-medium">
                     {formattedLocalHours}
                   </span>
                 </div>
 
                 {/* Converted to Global Active Timezone */}
-                <div className="flex items-center justify-between text-slate-400">
-                  <span className="text-slate-400 flex items-center gap-1">
-                    <Globe className="h-3 w-3 text-emerald-400/80" />
+                <div className="flex items-center justify-between text-[#98A1AD]">
+                  <span className="text-[#98A1AD] flex items-center gap-1">
+                    <Globe className="h-3 w-3 text-[#EF233C]" />
                     <span className="truncate max-w-[85px] sm:max-w-[95px]">
                       {currentOption.label.split('(')[0].trim()}:
                     </span>
                   </span>
-                  <span className="font-mono text-emerald-400 font-semibold">
+                  <span className="font-mono text-[#DFE5EB] font-semibold">
                     {formattedUserHours}
                   </span>
                 </div>
