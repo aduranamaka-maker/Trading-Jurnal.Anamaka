@@ -498,8 +498,12 @@ export const en = {
     french: 'Français (French)',
     arabic: 'العربية (Arabic)',
     dataManagement: 'Data Management & Backups',
+    appearanceTitle: 'Appearance & Language',
+    appearanceSubtitle: 'Choose your interface theme (Dark / Light) and display language',
     exportCsv: 'Export Trades as CSV',
+    exportCsvDesc: 'Download spreadsheet-compatible trade history',
     exportJson: 'Export Workspace JSON',
+    exportJsonDesc: 'Full workspace backup including journals and reviews',
     resetData: 'Reset to Clean Demo Seed Data',
     clearAll: 'Clear All Workspace Data',
     saveChanges: 'Save Profile Changes',
@@ -796,6 +800,8 @@ export const en = {
     utcOffsets: 'UTC Offsets',
     noTimezoneFound: 'No matching timezones found.',
     timezoneHint: 'This timezone applies instantly across the economic calendar, sessions, trade records, and charts.',
+    subNavSubtitle: 'Economic Calendar & Forex Market Sessions',
+    subNavTag: 'SESSIONS & CALENDAR',
   },
 };
 

@@ -12,10 +12,9 @@ import {
 import { SupabaseTradeRepository } from './services/supabaseTradeRepository';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import { Journal, Trade, UserSettings, AccountType } from './types';
-import { NavPage } from './components/layout/Sidebar';
 import { BottomNav, MainSection } from './components/layout/BottomNav';
 import { SubNavBar, JournalSubPage } from './components/layout/SubNavBar';
-import { Header } from './components/layout/Header';
+import { JournalFab } from './components/journal/JournalFab';
 import { OverviewPage } from './pages/OverviewPage';
 import { JournalsPage } from './pages/JournalsPage';
 import { TradesPage } from './pages/TradesPage';
@@ -42,7 +41,6 @@ import { BackgroundWaves } from './components/common/BackgroundWaves';
 export default function App() {
   const [mainSection, setMainSection] = useState<MainSection>('journal');
   const [journalSubPage, setJournalSubPage] = useState<JournalSubPage>('overview');
-  const currentPage: NavPage = mainSection === 'settings' ? 'settings' : journalSubPage;
   const [journals, setJournals] = useState<Journal[]>([]);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [settings, setSettings] = useState<UserSettings>(SEED_USER_SETTINGS);
@@ -473,29 +471,6 @@ export default function App() {
         <div className="relative flex h-screen w-full flex-col overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
           <BackgroundWaves />
 
-          {/* Top Header */}
-          <Header
-            currentPage={currentPage}
-            mainSection={mainSection}
-            journals={journals}
-            selectedJournalId={selectedJournalId}
-            onSelectJournal={setSelectedJournalId}
-            onOpenNewTrade={() => {
-              setEditingTrade(null);
-              setIsTradeModalOpen(true);
-            }}
-            settings={settings}
-            onToggleTheme={handleToggleTheme}
-            currentUser={currentUser}
-            isCloudConfigured={isCloudConfigured}
-            onOpenAuthModal={() => {}}
-            onSignOut={handleSignOut}
-            onNavigateToProfile={() => {
-              setMainSection('settings');
-              setInspectingTrade(null);
-            }}
-          />
-
           {/* Top Sub-Navigation Bar */}
           <SubNavBar
             activeSection={mainSection}
@@ -588,7 +563,10 @@ export default function App() {
                 setEditingTrade(null);
                 setIsTradeModalOpen(true);
               }}
-              onOpenNewJournal={() => setIsJournalModalOpen(true)}
+              onOpenNewJournal={() => {
+                setEditingJournal(null);
+                setIsJournalModalOpen(true);
+              }}
               onNavigateToTrades={() => {
                 setMainSection('journal');
                 setJournalSubPage('trades');
@@ -648,6 +626,20 @@ export default function App() {
             />
           )}
         </main>
+
+        {/* Animated Floating Action Button inside Journal section */}
+        {mainSection === 'journal' && !inspectingTrade && !isTradeModalOpen && !isJournalModalOpen && !replayTrade && (
+          <JournalFab
+            onOpenNewTrade={() => {
+              setEditingTrade(null);
+              setIsTradeModalOpen(true);
+            }}
+            onOpenNewJournal={() => {
+              setEditingJournal(null);
+              setIsJournalModalOpen(true);
+            }}
+          />
+        )}
 
         {/* Fixed Bottom Navigation */}
         <BottomNav

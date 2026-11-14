@@ -18,8 +18,9 @@ import {
   Edit2,
   LogOut,
   Check,
-  CheckSquare,
-  Square,
+  Sun,
+  Moon,
+  Palette,
 } from 'lucide-react';
 import { Journal, UserSettings } from '../types';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
@@ -119,7 +120,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-150 max-w-4xl">
+    <div className="mx-auto space-y-6 pb-12 animate-in fade-in duration-150 max-w-4xl">
       {/* Save Notification Banner */}
       {savedNotice && (
         <div className="rounded-xl border border-[#EF233C]/40 bg-[#EF233C]/10 p-3.5 flex items-center gap-2 text-xs text-[#EF233C]">
@@ -127,6 +128,160 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <span>{t('settings.savedNotice')}</span>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* SECTION 0: APPEARANCE (DARK / LIGHT) & INTERFACE LANGUAGE                 */}
+      {/* ========================================================================= */}
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-5">
+        <div className="flex items-center gap-2.5 border-b border-[#252833] pb-3">
+          <Palette className="h-4 w-4 text-[#EF233C]" />
+          <div>
+            <h2 className="text-sm font-semibold text-[#DFE5EB]">
+              {t('settings.appearanceTitle')}
+            </h2>
+            <p className="text-[11px] text-[#98A1AD]">
+              {t('settings.appearanceSubtitle')}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Night / Day Theme Cards */}
+          <div className="lg:col-span-5 space-y-2.5">
+            <label className="block text-xs font-medium text-[#C8D0DA]">
+              {t('settings.theme')}
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              {/* Dark Mode Option */}
+              <button
+                type="button"
+                onClick={() => {
+                  setTheme('dark');
+                  applyTheme('dark');
+                  onUpdateSettings({ theme: 'dark' });
+                }}
+                aria-pressed={theme === 'dark'}
+                className={`group relative flex flex-col gap-2.5 rounded-xl border p-3 text-start transition-all cursor-pointer ${
+                  theme === 'dark'
+                    ? 'border-[#EF233C] bg-[#EF233C]/10 ring-1 ring-[#EF233C]/35'
+                    : 'border-[#252833] bg-[#0D0E12] hover:border-[#343847]'
+                }`}
+              >
+                {/* Miniature Dark UI Preview */}
+                <div className="w-full rounded-lg bg-[#121319] border border-[#2A2E3B] p-2 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="h-1.5 w-6 rounded-full bg-[#EF233C]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#9CA6B4]" />
+                  </div>
+                  <div className="rounded bg-[#1B1D26] p-1.5 space-y-1">
+                    <div className="h-1.5 w-10 rounded bg-[#DFE5EB]/70" />
+                    <div className="h-1 w-14 rounded bg-[#98A1AD]/45" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Moon className={`h-3.5 w-3.5 shrink-0 ${theme === 'dark' ? 'text-[#EF233C]' : 'text-[#98A1AD]'}`} />
+                    <span className="text-xs font-semibold text-[#DFE5EB] truncate">
+                      {t('settings.darkTheme')}
+                    </span>
+                  </div>
+                  {theme === 'dark' && (
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EF233C] text-white">
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    </span>
+                  )}
+                </div>
+              </button>
+
+              {/* Light Mode Option */}
+              <button
+                type="button"
+                onClick={() => {
+                  setTheme('light');
+                  applyTheme('light');
+                  onUpdateSettings({ theme: 'light' });
+                }}
+                aria-pressed={theme === 'light'}
+                className={`group relative flex flex-col gap-2.5 rounded-xl border p-3 text-start transition-all cursor-pointer ${
+                  theme === 'light'
+                    ? 'border-[#EF233C] bg-[#EF233C]/10 ring-1 ring-[#EF233C]/35'
+                    : 'border-[#252833] bg-[#0D0E12] hover:border-[#343847]'
+                }`}
+              >
+                {/* Miniature Light UI Preview */}
+                <div className="w-full rounded-lg bg-[#EEF2F6] border border-[#CBD5E1] p-2 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="h-1.5 w-6 rounded-full bg-[#EF233C]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#64748B]" />
+                  </div>
+                  <div className="rounded bg-[#FFFFFF] border border-[#E2E8F0] p-1.5 space-y-1">
+                    <div className="h-1.5 w-10 rounded bg-[#111217]/80" />
+                    <div className="h-1 w-14 rounded bg-[#64748B]/45" />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Sun className={`h-3.5 w-3.5 shrink-0 ${theme === 'light' ? 'text-[#EF233C]' : 'text-[#98A1AD]'}`} />
+                    <span className="text-xs font-semibold text-[#DFE5EB] truncate">
+                      {t('settings.lightTheme')}
+                    </span>
+                  </div>
+                  {theme === 'light' && (
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EF233C] text-white">
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                    </span>
+                  )}
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* 5-Language Tactile Grid Selector */}
+          <div className="lg:col-span-7 space-y-2.5">
+            <label className="flex items-center gap-1.5 text-xs font-medium text-[#C8D0DA]">
+              <Globe className="h-3.5 w-3.5 text-[#EF233C]" />
+              <span>{t('settings.language')}</span>
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {SUPPORTED_LANGUAGES.map((langItem) => {
+                const isSelected = language === langItem.code;
+                return (
+                  <button
+                    key={langItem.code}
+                    type="button"
+                    onClick={() => setLanguage(langItem.code)}
+                    aria-pressed={isSelected}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-start transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-[#EF233C] bg-[#EF233C]/10 ring-1 ring-[#EF233C]/35'
+                        : 'border-[#252833] bg-[#0D0E12] hover:border-[#343847]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-base leading-none shrink-0">{langItem.flag}</span>
+                      <div className="min-w-0">
+                        <span className={`block text-xs font-semibold truncate ${isSelected ? 'text-[#EF233C]' : 'text-[#DFE5EB]'}`}>
+                          {langItem.nativeName}
+                        </span>
+                        <span className="block text-[10px] font-mono text-[#6C7482] truncate">
+                          {langItem.shortCode}{langItem.isRtl ? ' · RTL' : ''}
+                        </span>
+                      </div>
+                    </div>
+                    {isSelected && (
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#EF233C] text-white">
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
 
       {/* ========================================================================= */}
       {/* SECTION 1: JOURNAL MANAGEMENT & ACTIVE SELECTION (Item 1)                 */}
@@ -363,34 +518,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
           </div>
 
-          {/* Section: Localization & Theme */}
+          {/* Section: Regional Preferences */}
           <div className="pt-3 border-t border-[#252833]">
             <h3 className="text-xs font-semibold text-[#DFE5EB] mb-3 flex items-center gap-2">
-              <Globe className="h-3.5 w-3.5 text-[#EF233C]" />
-              <span>{t('settings.localization')}</span>
+              <Sliders className="h-3.5 w-3.5 text-[#EF233C]" />
+              <span>{t('settings.displayPreferences')}</span>
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[#C8D0DA] mb-1 font-medium">
-                  {t('settings.theme')}
-                </label>
-                <select
-                  value={theme}
-                  onChange={(e) => {
-                    const next = e.target.value as 'dark' | 'light';
-                    setTheme(next);
-                    applyTheme(next);
-                  }}
-                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer"
-                >
-                  <option value="dark">{t('settings.themeDark')}</option>
-                  <option value="light">{t('settings.themeLight')}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[#C8D0DA] mb-1 font-medium">
-                  {t('settings.currency')}
+                  {t('settings.baseCurrency')}
                 </label>
                 <input
                   type="text"
@@ -428,7 +565,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)]"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>{t('settings.savePreferences')}</span>
+              <span>{t('settings.saveChanges')}</span>
             </button>
           </div>
         </form>
@@ -483,42 +620,42 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div className="flex items-center gap-2.5 border-b border-[#252833] pb-3">
           <Download className="h-4 w-4 text-[#EF233C]" />
           <h2 className="text-sm font-semibold text-[#DFE5EB]">
-            {t('settings.exportTitle')}
+            {t('settings.dataManagement')}
           </h2>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12]">
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12]">
             <div>
               <span className="text-xs font-semibold text-[#DFE5EB] block">
-                {t('settings.exportCSV')}
+                {t('settings.exportCsv')}
               </span>
               <span className="text-[11px] text-[#6C7482]">
-                {t('settings.exportCSVDesc')}
+                {t('settings.exportCsvDesc')}
               </span>
             </div>
             <button
               type="button"
               onClick={onExportCSV}
-              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
+              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer shrink-0"
             >
               <FileSpreadsheet className="h-4 w-4 text-[#EF233C]" />
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12]">
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12]">
             <div>
               <span className="text-xs font-semibold text-[#DFE5EB] block">
-                {t('settings.exportJSON')}
+                {t('settings.exportJson')}
               </span>
               <span className="text-[11px] text-[#6C7482]">
-                {t('settings.exportJSONDesc')}
+                {t('settings.exportJsonDesc')}
               </span>
             </div>
             <button
               type="button"
               onClick={onExportJSON}
-              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
+              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer shrink-0"
             >
               <FileJson className="h-4 w-4 text-[#EF233C]" />
             </button>

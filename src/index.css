@@ -159,6 +159,45 @@ html.light .tj-card {
   background-color: var(--chart-bg);
 }
 
+@keyframes tj-fab-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes tj-fab-halo {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  75%, 100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.tj-fab-float {
+  animation: tj-fab-float 3.2s ease-in-out infinite;
+}
+
+.tj-fab-float:hover {
+  animation-play-state: paused;
+}
+
+.tj-fab-halo {
+  animation: tj-fab-halo 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tj-fab-float,
+  .tj-fab-halo {
+    animation: none;
+  }
+}
+
 /* ==========================================================================
    Light Mode Theme Overrides (Red & Gray 60 / 30 / 10)
    Maps neutral dark tokens cleanly to #EEF2F6 / #FFFFFF / #DFE5EB / #111217 / #EF233C

@@ -135,10 +135,12 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
               <span>{t('bottomNav.news')}</span>
             </div>
             <span className="text-[#6C7482]" aria-hidden="true">·</span>
-            <span className="text-[#98A1AD] text-[11px] whitespace-nowrap">تقویم رویدادهای اقتصادی و نشست‌های بازار فارکس</span>
+            <span className="text-[#98A1AD] text-[11px] whitespace-nowrap">
+              {t('economicCalendar.subNavSubtitle')}
+            </span>
           </div>
           <span className="text-[10px] font-mono font-semibold text-[#98A1AD] shrink-0">
-            SESSIONS &amp; CALENDAR
+            {t('economicCalendar.subNavTag')}
           </span>
         </div>
       </div>
