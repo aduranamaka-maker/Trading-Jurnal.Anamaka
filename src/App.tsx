@@ -37,6 +37,7 @@ import { LanguageProvider, applyLanguage, getInitialLanguage, Language } from '.
 import { TimezoneProvider } from './contexts/TimezoneContext';
 import { AlertCircle, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { mt5DeliveryService } from './services/mt5DeliveryService';
+import { BackgroundWaves } from './components/common/BackgroundWaves';
 
 export default function App() {
   const [mainSection, setMainSection] = useState<MainSection>('journal');
@@ -414,8 +415,9 @@ export default function App() {
   if (loading) {
     return (
       <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
-        <div className="flex h-screen w-full items-center justify-center bg-[var(--background)] text-[var(--foreground)]">
-          <div className="flex flex-col items-center gap-3">
+        <div className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+          <BackgroundWaves />
+          <div className="relative z-10 flex flex-col items-center gap-3">
             <div className="h-10 w-10 animate-spin rounded-full border-3 border-[#EF233C] border-t-transparent" />
             <span className="font-mono text-xs text-[#98A1AD]">Loading TradeJournal...</span>
           </div>
@@ -468,7 +470,9 @@ export default function App() {
   return (
     <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
       <TimezoneProvider initialTimezone={settings.timeZone} onUpdateTimezone={handleUpdateTimeZone}>
-        <div className="flex h-screen w-full flex-col overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+        <div className="relative flex h-screen w-full flex-col overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+          <BackgroundWaves />
+
           {/* Top Header */}
           <Header
             currentPage={currentPage}
@@ -507,7 +511,7 @@ export default function App() {
 
           {/* Error Banner when database query fails */}
           {fetchError && (
-            <div className="mx-4 sm:mx-6 mt-3 p-3.5 rounded-xl border border-[#EF233C]/40 bg-[#EF233C]/10 flex items-center justify-between text-xs text-rose-400 dark:text-[#FCA5A5]">
+            <div className="relative z-10 mx-4 sm:mx-6 mt-3 p-3.5 rounded-xl border border-[#EF233C]/40 bg-[#EF233C]/10 flex items-center justify-between text-xs text-rose-400 dark:text-[#FCA5A5]">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-[#EF233C]" />
                 <span>{fetchError}</span>
@@ -523,7 +527,7 @@ export default function App() {
           )}
 
           {/* Dynamic Page Views */}
-          <main className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 pb-24 sm:pb-22">
+          <main className="relative z-10 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 pb-24 sm:pb-22">
             {inspectingTrade ? (
               <TradeDetailPage
                 trade={inspectingTrade}

@@ -60,7 +60,7 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   // If in Journal section: render the 6 feature subtabs
   if (activeSection === 'journal') {
     return (
-      <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
+      <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
           {/* Subtabs list */}
           <div className="flex items-center gap-1.5 min-w-max">
@@ -111,7 +111,7 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   // If in Settings section: render Settings sub-navigation / title indicator
   if (activeSection === 'settings') {
     return (
-      <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
+      <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
             <SettingsIcon className="h-3.5 w-3.5" />
@@ -127,7 +127,7 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   // If in News section: render News & Calendar sub-navigation
   if (activeSection === 'news') {
     return (
-      <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
+      <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
@@ -159,7 +159,7 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   const SectionIcon = currentConfig?.icon || Newspaper;
 
   return (
-    <div className="w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
+    <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
       <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
           <SectionIcon className="h-3.5 w-3.5" />

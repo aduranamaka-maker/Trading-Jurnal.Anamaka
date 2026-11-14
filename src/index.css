@@ -37,6 +37,12 @@
   --chart-bg: #0D0E12;
   --header-bg: rgba(17, 18, 23, 0.92);
   --sidebar-bg: #111217;
+  --wave-neutral: #DFE5EB;
+  --wave-fill-alpha-1: 0.036;
+  --wave-fill-alpha-2: 0.026;
+  --wave-crimson-alpha: 0.05;
+  --wave-line-alpha: 0.08;
+  --wave-crimson-line-alpha: 0.13;
 }
 
 html.light {
@@ -63,6 +69,12 @@ html.light {
   --chart-bg: #F8FAFC;
   --header-bg: rgba(248, 250, 252, 0.94);
   --sidebar-bg: #FFFFFF;
+  --wave-neutral: #64748B;
+  --wave-fill-alpha-1: 0.06;
+  --wave-fill-alpha-2: 0.045;
+  --wave-crimson-alpha: 0.055;
+  --wave-line-alpha: 0.12;
+  --wave-crimson-line-alpha: 0.16;
 }
 
 /* ==========================================================================

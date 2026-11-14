@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, ShieldCheck, Sun, Moon } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { AccountType } from '../types';
+import { BackgroundWaves } from '../components/common/BackgroundWaves';
 
 interface OnboardingAccountPageProps {
   onCreateAccount: (data: {
@@ -67,9 +68,10 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between bg-[var(--background)] text-[var(--foreground)] transition-colors">
+    <div className="relative min-h-screen w-full flex flex-col justify-between overflow-x-hidden bg-[var(--background)] text-[var(--foreground)] transition-colors">
+      <BackgroundWaves />
       {/* Top Header */}
-      <header className="w-full border-b border-[#252833] px-4 sm:px-8 py-3.5 flex items-center justify-between">
+      <header className="relative z-20 w-full border-b border-[#252833] px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EF233C] text-white font-bold font-mono shadow-[0_2px_10px_rgba(239,35,60,0.3)]">
             TJ
@@ -106,7 +108,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
       </header>
 
       {/* Main Form */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+      <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="tj-card w-full max-w-lg rounded-2xl border border-[#252833] bg-[#161820] p-6 sm:p-8 shadow-xl animate-in fade-in duration-200">
           <div className="text-center mb-6">
             <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25 mb-3">
@@ -239,7 +241,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
       </main>
 
       {/* Footer */}
-      <footer className="w-full py-3 px-4 text-center text-[11px] text-[#6C7482] border-t border-[#252833]">
+      <footer className="relative z-10 w-full py-3 px-4 text-center text-[11px] text-[#6C7482] border-t border-[#252833]">
         {t('app.name')} · {t('app.allRightsReserved')}
       </footer>
     </div>
