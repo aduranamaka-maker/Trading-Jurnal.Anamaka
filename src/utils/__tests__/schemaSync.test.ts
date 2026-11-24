@@ -1,6 +1,6 @@
 import { sanitizeAccountType, calculateTradeNetPnl, resolveTradeFinancials } from '../../services/supabaseTradeRepository';
 import { AccountType, CandleBar, Trade } from '../../types';
-import { calculateMetrics, calculateTradeRMultiple, formatRMultiple } from '../calculations';
+import { calculateMetrics, calculateTradeRMultiple, formatRMultiple, gradeToScore, scoreToGrade } from '../calculations';
 import { assessCandleRangeCompleteness, parseUtcTimestampSec } from '../replayEngine';
 
 function runAssertions() {
@@ -124,12 +124,11 @@ function runAssertions() {
   assert(noSlR === undefined, 'Trade without SL returns undefined R/R');
   assert(formatRMultiple(noSlR) === '—', 'Missing R/R formats as "—"');
 
-  // Emotions multi-tag serialization & parsing test
-  const testEmotions = ['Disciplined', 'Patient', 'FOMO'];
-  const serialized = testEmotions.join(', ');
-  const parsed = serialized.split(',').map((s: string) => s.trim()).filter(Boolean);
-  assert(parsed.length === 3, 'Multiple emotions correctly parsed from comma string');
-  assert(parsed[1] === 'Patient', 'Second emotion correctly preserved');
+  // Trade Grade (A+..D) <-> Rating Score (5..1) mapping test
+  assert(gradeToScore('A+') === 5, 'Grade A+ maps to score 5');
+  assert(gradeToScore('A') === 4, 'Grade A maps to score 4');
+  assert(scoreToGrade(3) === 'B', 'Score 3 maps back to grade B');
+  assert(scoreToGrade(1) === 'D', 'Score 1 maps back to grade D');
 
   // 7. MT5 Financial Resolution & Accounting Accuracy
   console.log('\n--- 7. MT5 Financial Resolution & Zero-Loss R/R ---');
@@ -175,9 +174,7 @@ function runAssertions() {
       review: {
         isComplete: true,
         strategy: 'Breakout',
-        entryRationale: '',
         marketConditions: 'Trending Bullish',
-        emotionalState: ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',

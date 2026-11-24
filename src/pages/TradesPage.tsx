@@ -72,7 +72,7 @@ const BlankGrayFallback: React.FC<{
 export function isTradeIncomplete(trade: Trade): boolean {
   if (trade.reviewComplete === false) return true;
   const hasStrategy = Boolean(trade.review?.strategy?.trim());
-  const hasNotes = Boolean((trade.notes || trade.review?.entryRationale || '')?.trim());
+  const hasNotes = Boolean((trade.notes || '')?.trim());
   if (!hasStrategy && !hasNotes) return true;
   return false;
 }
@@ -162,7 +162,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         const matchesSym = trade.symbol.toLowerCase().includes(q);
         const matchesStrat = (trade.review?.strategy || '').toLowerCase().includes(q);
         const matchesTicket = (trade.mt5Ticket || '').toLowerCase().includes(q);
-        const matchesNotes = (trade.notes || trade.review?.entryRationale || '').toLowerCase().includes(q);
+        const matchesNotes = (trade.notes || '').toLowerCase().includes(q);
         if (!matchesSym && !matchesStrat && !matchesTicket && !matchesNotes) {
           return false;
         }

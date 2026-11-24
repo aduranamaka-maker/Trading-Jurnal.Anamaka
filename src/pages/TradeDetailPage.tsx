@@ -12,7 +12,6 @@ import {
   AlertCircle,
   CheckCircle2,
   FileText,
-  Smile,
   Award,
   Layers,
   Clock,
@@ -26,6 +25,7 @@ import {
   formatPrice,
   formatRMultiple,
   calculateTradeRMultiple,
+  scoreToGrade,
 } from '../utils/calculations';
 import { useTranslation } from '../i18n';
 import { isTradeIncomplete } from './TradesPage';
@@ -75,35 +75,14 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
       ? 'fr-FR'
       : 'en-US';
 
-  const EMOTIONS_CONFIG: Record<string, { en: string; fa: string }> = {
-    Disciplined: { en: 'Disciplined', fa: 'منضبط و پایبند' },
-    Confident: { en: 'Confident', fa: 'با اعتماد به نفس' },
-    Patient: { en: 'Patient', fa: 'صبور' },
-    FOMO: { en: 'FOMO', fa: 'ترس از دست دادن (FOMO)' },
-    Greedy: { en: 'Greedy', fa: 'طمع‌کار' },
-    Fearful: { en: 'Fearful', fa: 'مضطرب و ترسو' },
-    Revenge: { en: 'Revenge Trading', fa: 'انتقام‌جو' },
-    Hesitant: { en: 'Hesitant', fa: 'مردد و بی‌تصمیم' },
-    Overconfident: { en: 'Overconfident', fa: 'بیش از حد مطمئن' },
-    Frustrated: { en: 'Frustrated', fa: 'عصبی و کلافه' },
-  };
-
   const strategyName = trade.review?.strategy || '';
-  const notesText = trade.notes || trade.review?.entryRationale || '';
-
-  const emotionsList: string[] = (() => {
-    if (Array.isArray(trade.review?.emotionalState) && trade.review.emotionalState.length > 0) {
-      return trade.review.emotionalState
-        .flatMap((e: string) => e.split(',').map((s) => s.trim()))
-        .filter(Boolean);
-    }
-    if (trade.emotion) {
-      return trade.emotion.split(',').map((s) => s.trim()).filter(Boolean);
-    }
-    return [];
-  })();
-
-  const ratingScore = trade.rating || trade.review?.rating || 0;
+  const notesText = trade.notes || '';
+  const tradeGrade =
+    trade.setupGrade ||
+    trade.review?.setupGrade ||
+    (trade.rating || trade.review?.rating
+      ? scoreToGrade(trade.rating ?? trade.review?.rating)
+      : undefined);
   const exitReason = trade.exitReason || trade.review?.exitReason || '';
 
   const calculatedRMultiple =
@@ -336,34 +315,30 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
             </span>
           </div>
 
-          {/* Psychology & Emotion */}
+          {/* Trade Rating (A+ / A / B / C / D) */}
           <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-3">
             <span className="text-[11px] text-[#6C7482] block mb-1.5 flex items-center gap-1">
-              <Smile className="h-3 w-3 text-[#EF233C]" />
-              <span>{isFa ? 'روانشناسی و احساس' : 'Emotion & Psychology'}</span>
+              <Award className="h-3 w-3 text-[#EF233C]" />
+              <span>{isFa ? 'امتیاز معامله' : 'Trade Rating'}</span>
             </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {emotionsList.length > 0 ? (
-                emotionsList.map((tag) => {
-                  const cfg = EMOTIONS_CONFIG[tag];
-                  const label = isFa ? (cfg?.fa || tag) : (cfg?.en || tag);
-                  return (
-                    <span
-                      key={tag}
-                      className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#20232C] text-[#DFE5EB] border border-[#2D313E]"
-                    >
-                      {label}
-                    </span>
-                  );
-                })
+            <div className="flex items-center gap-2">
+              {tradeGrade ? (
+                <span
+                  className={`px-2.5 py-0.5 rounded-md font-mono text-xs font-bold border ${
+                    tradeGrade === 'A+' || tradeGrade === 'A'
+                      ? 'bg-emerald-500/12 text-emerald-500 dark:text-emerald-400 border-emerald-500/30'
+                      : tradeGrade === 'B'
+                      ? 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/30'
+                      : tradeGrade === 'C'
+                      ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                      : 'bg-rose-500/12 text-rose-500 dark:text-rose-400 border-rose-500/30'
+                  }`}
+                >
+                  {tradeGrade}
+                </span>
               ) : (
                 <span className="text-[#6C7482] italic text-xs">
                   {isFa ? 'مشخص نشده' : 'Not specified'}
-                </span>
-              )}
-              {ratingScore > 0 && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/20">
-                  {ratingScore} ★
                 </span>
               )}
             </div>

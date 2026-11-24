@@ -279,9 +279,7 @@ async function runAllTests() {
       review: {
         isComplete: true,
         strategy: 'FVG',
-        entryRationale: '',
         marketConditions: 'Trending Bullish',
-        emotionalState: ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',

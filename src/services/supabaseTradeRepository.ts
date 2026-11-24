@@ -1,8 +1,8 @@
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, AccountType, TradeSource, EmotionalTag } from '../types';
+import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, AccountType, TradeSource } from '../types';
 import { ITradeRepository } from './tradeRepository';
 import { SEED_USER_SETTINGS } from './seedData';
-import { calculateTradeRMultiple } from '../utils/calculations';
+import { calculateTradeRMultiple, gradeToScore, scoreToGrade } from '../utils/calculations';
 
 export interface AccountDashboardStatsRecord {
   userId: string;
@@ -563,11 +563,11 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const isReviewComplete = t.review_complete !== undefined && t.review_complete !== null
       ? Boolean(t.review_complete)
       : Boolean(t.notes || t.setup);
-    const emotionStr = t.emotion ? String(t.emotion) : undefined;
-    const emotionsArray: EmotionalTag[] = emotionStr
-      ? (emotionStr.split(',').map((e: string) => e.trim()).filter(Boolean) as EmotionalTag[])
-      : ['Disciplined'];
-    const ratingNum = t.rating !== null && t.rating !== undefined ? Number(t.rating) : 4;
+    const ratingNum = t.rating !== null && t.rating !== undefined ? Number(t.rating) : undefined;
+    const setupGrade =
+      ratingNum !== undefined || t.setup_grade
+        ? scoreToGrade(ratingNum, t.setup_grade)
+        : undefined;
     const notesStr = t.notes || '';
     const exitReasonStr = t.exit_reason ? String(t.exit_reason) : undefined;
 
@@ -583,14 +583,13 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const review: TradeReview = {
       isComplete: isReviewComplete,
       strategy: t.setup || '',
-      entryRationale: notesStr,
       marketConditions: 'Trending Bullish',
-      emotionalState: emotionsArray.length > 0 ? emotionsArray : ['Disciplined'],
       ruleAdherence: 'Strictly Followed',
       mistakes: '',
       lessonsLearned: '',
       followUpNotes: '',
       rating: ratingNum,
+      setupGrade,
       exitReason: exitReasonStr,
     };
 
@@ -646,8 +645,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       screenshots,
       review,
       notes: notesStr || undefined,
-      emotion: emotionStr,
       rating: ratingNum,
+      setupGrade,
       reviewComplete: isReviewComplete,
       exitReason: exitReasonStr,
       createdAt: t.created_at,
@@ -730,22 +729,23 @@ export class SupabaseTradeRepository implements ITradeRepository {
       opened_at: data.entryTime,
       closed_at: dbStatus === 'closed' ? (data.exitTime || new Date().toISOString()) : null,
       setup: data.review?.strategy || '',
-      notes: data.notes || data.review?.entryRationale || data.review?.followUpNotes || '',
+      notes: data.notes || data.review?.followUpNotes || '',
       exit_reason: data.exitReason || data.review?.exitReason || null,
       mt5_ticket: (data as any).mt5Ticket || null,
       source: data.source === 'MT5_EA' ? 'MT5' : 'MANUAL',
     };
 
+    const resolvedGrade = data.setupGrade || data.review?.setupGrade;
+    const resolvedRating = data.rating ?? (resolvedGrade ? gradeToScore(resolvedGrade) : undefined);
+
     const enhancedPayload: any = { ...payload };
     if (data.netPnl !== undefined) enhancedPayload.net_pnl = data.netPnl;
     if (data.commission !== undefined) enhancedPayload.commission = data.commission;
     if (data.swap !== undefined) enhancedPayload.swap = data.swap;
-    const emotionToSave = data.emotion || (Array.isArray(data.review?.emotionalState) ? data.review.emotionalState.join(', ') : undefined);
-    if (emotionToSave !== undefined) enhancedPayload.emotion = emotionToSave;
     if (data.exitReason || data.review?.exitReason) {
       enhancedPayload.exit_reason = data.exitReason || data.review?.exitReason;
     }
-    if (data.rating !== undefined) enhancedPayload.rating = data.rating;
+    if (resolvedRating !== undefined) enhancedPayload.rating = resolvedRating;
     if (data.reviewComplete !== undefined) {
       enhancedPayload.review_complete = data.reviewComplete;
     } else {
@@ -791,15 +791,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const isReviewComplete = insertedTrade.review_complete !== undefined && insertedTrade.review_complete !== null
       ? Boolean(insertedTrade.review_complete)
       : Boolean(insertedTrade.notes || insertedTrade.setup);
-    const emotionStr = insertedTrade.emotion ? String(insertedTrade.emotion) : emotionToSave;
-    const emotionsArray: EmotionalTag[] = emotionStr
-      ? (emotionStr.split(',').map((e: string) => e.trim()).filter(Boolean) as EmotionalTag[])
-      : (Array.isArray(data.review?.emotionalState) && data.review.emotionalState.length > 0
-          ? data.review.emotionalState
-          : ['Disciplined']);
     const ratingNum = insertedTrade.rating !== null && insertedTrade.rating !== undefined
       ? Number(insertedTrade.rating)
-      : (data.rating || 4);
+      : (resolvedRating || 4);
+    const setupGrade = scoreToGrade(ratingNum, insertedTrade.setup_grade || resolvedGrade);
     const notesStr = insertedTrade.notes || '';
     const exitReasonStr = insertedTrade.exit_reason || data.exitReason || data.review?.exitReason || undefined;
 
@@ -837,19 +832,18 @@ export class SupabaseTradeRepository implements ITradeRepository {
       review: {
         isComplete: isReviewComplete,
         strategy: insertedTrade.setup || '',
-        entryRationale: notesStr,
         marketConditions: 'Trending Bullish',
-        emotionalState: emotionsArray.length > 0 ? emotionsArray : ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',
         followUpNotes: '',
         rating: ratingNum,
+        setupGrade,
         exitReason: exitReasonStr,
       },
       notes: notesStr || undefined,
-      emotion: emotionStr,
       rating: ratingNum,
+      setupGrade,
       reviewComplete: isReviewComplete,
       exitReason: exitReasonStr,
       createdAt: insertedTrade.created_at,
@@ -880,25 +874,21 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (updates.entryTime !== undefined) payload.opened_at = updates.entryTime;
     if (updates.exitTime !== undefined) payload.closed_at = updates.exitTime;
     if (updates.review?.strategy !== undefined) payload.setup = updates.review.strategy;
-    if (updates.review?.entryRationale !== undefined) payload.notes = updates.review.entryRationale;
     if (updates.notes !== undefined) payload.notes = updates.notes;
     if (updates.exitReason !== undefined) payload.exit_reason = updates.exitReason;
     if (updates.review?.exitReason !== undefined) payload.exit_reason = updates.review.exitReason;
 
-    const emotionToUpdate = updates.emotion !== undefined
-      ? updates.emotion
-      : (Array.isArray(updates.review?.emotionalState) ? updates.review.emotionalState.join(', ') : undefined);
-    if (emotionToUpdate !== undefined) payload.emotion = emotionToUpdate;
+    const resolvedGrade = updates.setupGrade || updates.review?.setupGrade;
+    const resolvedRating = updates.rating ?? updates.review?.rating ?? (resolvedGrade ? gradeToScore(resolvedGrade) : undefined);
 
     const enhancedPayload: any = { ...payload };
     if (updates.netPnl !== undefined) enhancedPayload.net_pnl = updates.netPnl;
     if (updates.commission !== undefined) enhancedPayload.commission = updates.commission;
     if (updates.swap !== undefined) enhancedPayload.swap = updates.swap;
-    if (emotionToUpdate !== undefined) enhancedPayload.emotion = emotionToUpdate;
     if (updates.exitReason !== undefined || updates.review?.exitReason !== undefined) {
       enhancedPayload.exit_reason = updates.exitReason || updates.review?.exitReason;
     }
-    if (updates.rating !== undefined) enhancedPayload.rating = updates.rating;
+    if (resolvedRating !== undefined) enhancedPayload.rating = resolvedRating;
     if (updates.reviewComplete !== undefined) {
       enhancedPayload.review_complete = updates.reviewComplete;
     }
@@ -946,15 +936,10 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const isReviewComplete = updatedTrade.review_complete !== undefined && updatedTrade.review_complete !== null
       ? Boolean(updatedTrade.review_complete)
       : Boolean(updatedTrade.notes || updatedTrade.setup);
-    const emotionStr = updatedTrade.emotion ? String(updatedTrade.emotion) : emotionToUpdate;
-    const emotionsArray: EmotionalTag[] = emotionStr
-      ? (emotionStr.split(',').map((e: string) => e.trim()).filter(Boolean) as EmotionalTag[])
-      : (Array.isArray(updates.review?.emotionalState) && updates.review.emotionalState.length > 0
-          ? updates.review.emotionalState
-          : ['Disciplined']);
     const ratingNum = updatedTrade.rating !== null && updatedTrade.rating !== undefined
       ? Number(updatedTrade.rating)
-      : (updates.rating || 4);
+      : (resolvedRating || 4);
+    const setupGrade = scoreToGrade(ratingNum, updatedTrade.setup_grade || resolvedGrade);
     const notesStr = updatedTrade.notes || '';
     const exitReasonStr = updatedTrade.exit_reason || updates.exitReason || updates.review?.exitReason || undefined;
 
@@ -999,19 +984,18 @@ export class SupabaseTradeRepository implements ITradeRepository {
       review: {
         isComplete: isReviewComplete,
         strategy: updatedTrade.setup || '',
-        entryRationale: notesStr,
         marketConditions: 'Trending Bullish',
-        emotionalState: emotionsArray.length > 0 ? emotionsArray : ['Disciplined'],
         ruleAdherence: 'Strictly Followed',
         mistakes: '',
         lessonsLearned: '',
         followUpNotes: '',
         rating: ratingNum,
+        setupGrade,
         exitReason: exitReasonStr,
       },
       notes: notesStr || undefined,
-      emotion: emotionStr,
       rating: ratingNum,
+      setupGrade,
       reviewComplete: isReviewComplete,
       exitReason: exitReasonStr,
       createdAt: updatedTrade.created_at,
@@ -1229,7 +1213,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       t.takeProfit !== undefined ? t.takeProfit : '',
       t.netPnl,
       t.review?.strategy || '',
-      t.review?.entryRationale || '',
+      t.review?.followUpNotes || '',
     ]);
 
     return [headers.join(','), ...rows.map((r) => r.map(escapeCSV).join(','))].join('\n');
@@ -1432,7 +1416,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
         opened_at: lt.entryTime || new Date().toISOString(),
         closed_at: dbStatus === 'closed' ? (lt.exitTime || new Date().toISOString()) : null,
         setup: lt.review?.strategy || '',
-        notes: lt.review?.entryRationale || lt.review?.followUpNotes || '',
+        notes: lt.review?.followUpNotes || '',
       };
 
       const { error } = await this.client.from('trades').insert(payload);

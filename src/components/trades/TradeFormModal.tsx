@@ -7,7 +7,6 @@ import {
   Check,
   ChevronDown,
   Award,
-  Smile,
   LogOut,
   Tag,
   Search,
@@ -16,11 +15,11 @@ import {
   Image as ImageIcon,
   FileText,
 } from 'lucide-react';
-import { Journal, Trade, TradeDirection, TradeStatus, EmotionalTag, ScreenshotMeta } from '../../types';
+import { Journal, Trade, TradeDirection, TradeStatus, TradeGrade, ScreenshotMeta } from '../../types';
 import { useTranslation } from '../../i18n';
 import { toDateTimeLocalString, fromDateTimeLocalString } from '../../utils/dateUtils';
 import { tradeRepository } from '../../services/tradeRepository';
-import { calculateTradeRMultiple } from '../../utils/calculations';
+import { calculateTradeRMultiple, TRADE_GRADES, gradeToScore, scoreToGrade } from '../../utils/calculations';
 
 interface TradeFormModalProps {
   isOpen: boolean;
@@ -60,18 +59,6 @@ const DEFAULT_STRATEGIES_CATALOG = [
   'Fibonacci Golden Pocket',
 ];
 
-const DEFAULT_RATIONALES_CATALOG = [
-  'Asian Session Liquidity Sweep',
-  '5m FVG Confirmation with Momentum',
-  'H4 Order Block Retest in Trend Direction',
-  'Market Structure Shift (MSS) with Strong Body',
-  'Bullish/Bearish RSI Divergence',
-  'Fibonacci 0.618 Golden Pocket Retest',
-  'Support Turned Resistance Retest',
-  'Post-News Release Trend Continuation',
-  'Institutional Order Flow Confirmation',
-];
-
 const DEFAULT_EXIT_REASONS = [
   'Take Profit Hit (TP)',
   'Stop Loss Hit (SL)',
@@ -81,26 +68,6 @@ const DEFAULT_EXIT_REASONS = [
   'Setup Invalidated',
   'News Volatility Exit',
   'Partial Take Profit',
-];
-
-const EMOTIONAL_TAGS_CONFIG: { id: EmotionalTag; labelFa: string; labelEn: string }[] = [
-  { id: 'Disciplined', labelFa: 'انضباط', labelEn: 'Disciplined' },
-  { id: 'Confidence', labelFa: 'اعتماد‌به‌نفس', labelEn: 'Confidence' },
-  { id: 'Patient', labelFa: 'صبور', labelEn: 'Patient' },
-  { id: 'FOMO', labelFa: 'فومو (ترس جا ماندن)', labelEn: 'FOMO' },
-  { id: 'Greed', labelFa: 'طمع', labelEn: 'Greed' },
-  { id: 'Fear', labelFa: 'ترس', labelEn: 'Fear' },
-  { id: 'Hesitation', labelFa: 'تردید', labelEn: 'Hesitation' },
-  { id: 'Revenge', labelFa: 'انتقامی', labelEn: 'Revenge' },
-  { id: 'Overtrading', labelFa: 'اورترید', labelEn: 'Overtrading' },
-];
-
-const SETUP_GRADES: { grade: 'A+' | 'A' | 'B' | 'C' | 'D'; label: string; score: number }[] = [
-  { grade: 'A+', label: 'A+', score: 5 },
-  { grade: 'A', label: 'A', score: 4 },
-  { grade: 'B', label: 'B', score: 3 },
-  { grade: 'C', label: 'C', score: 2 },
-  { grade: 'D', label: 'D', score: 1 },
 ];
 
 export const TradeFormModal: React.FC<TradeFormModalProps> = ({
@@ -130,11 +97,8 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   const [pnlType, setPnlType] = useState<'PROFIT' | 'LOSS'>('PROFIT');
   const [pnlAmount, setPnlAmount] = useState<string>('');
   const [strategy, setStrategy] = useState<string>('');
-  const [selectedRationales, setSelectedRationales] = useState<string[]>([]);
   const [notes, setNotes] = useState<string>('');
-  const [rating, setRating] = useState<number>(4);
-  const [setupGrade, setSetupGrade] = useState<'A+' | 'A' | 'B' | 'C' | 'D'>('A');
-  const [emotionalState, setEmotionalState] = useState<EmotionalTag[]>(['Disciplined']);
+  const [setupGrade, setSetupGrade] = useState<TradeGrade>('A');
   const [exitReason, setExitReason] = useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -173,29 +137,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   const [newStrategyInput, setNewStrategyInput] = useState('');
   const [showNewStrategyBox, setShowNewStrategyBox] = useState(false);
   const strategyDropdownRef = useRef<HTMLDivElement>(null);
-
-  // --- STARRED & CUSTOM RATIONALES (Item 9) ---
-  const [savedRationales, setSavedRationales] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('tradejournal_custom_rationales');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return Array.from(new Set([...parsed, ...DEFAULT_RATIONALES_CATALOG]));
-      }
-    } catch {}
-    return DEFAULT_RATIONALES_CATALOG;
-  });
-  const [starredRationales, setStarredRationales] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('tradejournal_starred_rationales');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return ['Asian Session Liquidity Sweep', '5m FVG Confirmation with Momentum'];
-  });
-  const [isRationaleDropdownOpen, setIsRationaleDropdownOpen] = useState(false);
-  const [newRationaleInput, setNewRationaleInput] = useState('');
-  const [showNewRationaleBox, setShowNewRationaleBox] = useState(false);
-  const rationaleDropdownRef = useRef<HTMLDivElement>(null);
 
   // --- SCREENSHOTS & IMAGE UPLOAD (Item 2) ---
   const [screenshots, setScreenshots] = useState<ScreenshotMeta[]>([]);
@@ -251,9 +192,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       if (strategyDropdownRef.current && !strategyDropdownRef.current.contains(target)) {
         setIsStrategyDropdownOpen(false);
       }
-      if (rationaleDropdownRef.current && !rationaleDropdownRef.current.contains(target)) {
-        setIsRationaleDropdownOpen(false);
-      }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
@@ -282,30 +220,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
         setPnlAmount(Math.abs(rawPnl).toString());
       }
       setStrategy(editingTrade.review?.strategy || savedStrategies[0] || '');
-      setNotes(editingTrade.notes || editingTrade.review?.entryRationale || '');
-      // Parse rationales
-      const existingRationale = editingTrade.review?.entryRationale || '';
-      if (existingRationale) {
-        const parts = existingRationale.split(' • ').map((s) => s.trim()).filter(Boolean);
-        setSelectedRationales(parts.length > 0 ? parts : [existingRationale]);
-      } else {
-        setSelectedRationales([]);
-      }
-      setRating(editingTrade.rating || editingTrade.review?.rating || 4);
-      setSetupGrade(editingTrade.review?.setupGrade || 'A');
-
-      let initialEmotions: EmotionalTag[] = ['Disciplined'];
-      if (Array.isArray(editingTrade.review?.emotionalState) && editingTrade.review.emotionalState.length > 0) {
-        initialEmotions = editingTrade.review.emotionalState
-          .flatMap((e: string) => e.split(',').map((s) => s.trim()))
-          .filter(Boolean) as EmotionalTag[];
-      } else if (editingTrade.emotion) {
-        initialEmotions = editingTrade.emotion
-          .split(',')
-          .map((e: string) => e.trim())
-          .filter(Boolean) as EmotionalTag[];
-      }
-      setEmotionalState(initialEmotions.length > 0 ? initialEmotions : ['Disciplined']);
+      setNotes(editingTrade.notes || '');
+      setSetupGrade(
+        scoreToGrade(
+          editingTrade.rating ?? editingTrade.review?.rating,
+          editingTrade.setupGrade || editingTrade.review?.setupGrade
+        )
+      );
       setExitReason(editingTrade.exitReason || editingTrade.review?.exitReason || DEFAULT_EXIT_REASONS[0]);
       setScreenshots(editingTrade.screenshots || []);
     } else {
@@ -326,10 +247,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setPnlAmount('');
       setStrategy(starredStrategies[0] || savedStrategies[0] || '');
       setNotes('');
-      setSelectedRationales(starredRationales[0] ? [starredRationales[0]] : []);
-      setRating(4);
       setSetupGrade('A');
-      setEmotionalState(['Disciplined']);
       setExitReason(DEFAULT_EXIT_REASONS[0]);
       setScreenshots([]);
     }
@@ -387,59 +305,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
     setShowNewStrategyBox(false);
   };
 
-  // Toggle star for rationale
-  const handleToggleStarRationale = (rat: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    let updated: string[];
-    if (starredRationales.includes(rat)) {
-      updated = starredRationales.filter((r) => r !== rat);
-    } else {
-      updated = [rat, ...starredRationales];
-    }
-    setStarredRationales(updated);
-    try {
-      localStorage.setItem('tradejournal_starred_rationales', JSON.stringify(updated));
-    } catch {}
-  };
-
-  // Add new custom rationale (Item 9)
-  const handleAddNewRationale = () => {
-    const trimmed = newRationaleInput.trim();
-    if (!trimmed) return;
-    if (!savedRationales.includes(trimmed)) {
-      const updated = [trimmed, ...savedRationales];
-      setSavedRationales(updated);
-      try {
-        localStorage.setItem('tradejournal_custom_rationales', JSON.stringify(updated));
-      } catch {}
-    }
-    if (!selectedRationales.includes(trimmed)) {
-      setSelectedRationales([...selectedRationales, trimmed]);
-    }
-    setNewRationaleInput('');
-    setShowNewRationaleBox(false);
-  };
-
-  // Multi-select toggle for rationale
-  const handleToggleRationaleSelection = (rat: string) => {
-    if (selectedRationales.includes(rat)) {
-      setSelectedRationales(selectedRationales.filter((r) => r !== rat));
-    } else {
-      setSelectedRationales([...selectedRationales, rat]);
-    }
-  };
-
-  // Toggle emotional tags (Item 11)
-  const handleToggleEmotion = (tag: EmotionalTag) => {
-    if (emotionalState.includes(tag)) {
-      if (emotionalState.length > 1) {
-        setEmotionalState(emotionalState.filter((t) => t !== tag));
-      }
-    } else {
-      setEmotionalState([...emotionalState, tag]);
-    }
-  };
-
   // Computed all symbols list ordered by starred first, then filtered
   const sortedSymbols = useMemo(() => {
     const pool = Array.from(
@@ -470,13 +335,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
     const others = savedStrategies.filter((s) => !starredStrategies.includes(s));
     return [...starred, ...others];
   }, [savedStrategies, starredStrategies]);
-
-  // Computed rationales ordered by starred first
-  const sortedRationales = useMemo(() => {
-    const starred = savedRationales.filter((r) => starredRationales.includes(r));
-    const others = savedRationales.filter((r) => !starredRationales.includes(r));
-    return [...starred, ...others];
-  }, [savedRationales, starredRationales]);
 
   if (!isOpen) return null;
 
@@ -522,8 +380,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
     // Calculate R-Multiple using canonical calculator
     const rMultiple = calculateTradeRMultiple(direction, numEntry, numExit, numSl, numTp, status);
 
-    const ratingScore = SETUP_GRADES.find((g) => g.grade === setupGrade)?.score || 4;
-    const joinedRationale = selectedRationales.join(' • ');
+    const ratingScore = gradeToScore(setupGrade);
 
     const tradeData: Partial<Trade> = {
       journalId,
@@ -543,10 +400,10 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       netPnl: numNet,
       rMultiple,
       notes: notes.trim() || undefined,
-      emotion: emotionalState.join(', '),
       exitReason: status === 'CLOSED' ? exitReason : undefined,
-      rating: rating,
-      reviewComplete: Boolean(strategy?.trim() || notes.trim() || joinedRationale.trim()),
+      rating: ratingScore,
+      setupGrade,
+      reviewComplete: Boolean(strategy?.trim() || notes.trim()),
       source: 'MANUAL',
       events: editingTrade?.events || [
         {
@@ -574,18 +431,16 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       ],
       screenshots: screenshots,
       review: {
-        isComplete: Boolean(strategy?.trim() || notes.trim() || joinedRationale.trim()),
+        isComplete: Boolean(strategy?.trim() || notes.trim()),
         strategy,
-        entryRationale: joinedRationale || notes.trim(),
         setupGrade,
         exitReason: status === 'CLOSED' ? exitReason : undefined,
         marketConditions: editingTrade?.review?.marketConditions || 'Trending Bullish',
-        emotionalState,
         ruleAdherence: editingTrade?.review?.ruleAdherence || 'Strictly Followed',
         mistakes: editingTrade?.review?.mistakes || '',
         lessonsLearned: editingTrade?.review?.lessonsLearned || '',
         followUpNotes: editingTrade?.review?.followUpNotes || '',
-        rating: rating,
+        rating: ratingScore,
       },
     };
 
@@ -1020,9 +875,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           </div>
 
           {/* ========================================================================= */}
-          {/* STRATEGY & ENTRY RATIONALE (Items 8 & 9)                                   */}
+          {/* STRATEGY (Item 8)                                                         */}
           {/* ========================================================================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
             {/* Strategy Combobox with + Button and Star on each strategy (Item 8) */}
             <div className="relative" ref={strategyDropdownRef}>
               <div className="flex items-center justify-between mb-1">
@@ -1120,137 +975,6 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Entry Rationale Multi-select with + Button & Stars (Item 9) */}
-            <div className="relative" ref={rationaleDropdownRef}>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-[#C8D0DA]">
-                  {t('trades.entryRationaleLabel')}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowNewRationaleBox(!showNewRationaleBox)}
-                  className="flex items-center gap-1 text-[11px] text-[#EF233C] hover:text-[#D90429] transition-colors cursor-pointer font-medium"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>{isFa ? 'افزودن دلیل' : 'New Rationale'}</span>
-                </button>
-              </div>
-
-              {/* Inline Add Rationale Box */}
-              {showNewRationaleBox && (
-                <div className="mb-2 p-2 rounded-xl bg-[#14161C] border border-[#2D313E] flex items-center gap-1.5 animate-in fade-in duration-150">
-                  <input
-                    type="text"
-                    value={newRationaleInput}
-                    onChange={(e) => setNewRationaleInput(e.target.value)}
-                    placeholder={isFa ? 'دلیل ورود جدید...' : 'New rationale...'}
-                    className="flex-1 rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2 py-1 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddNewRationale}
-                    className="px-2.5 py-1 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer"
-                  >
-                    {isFa ? 'ذخیره' : 'Save'}
-                  </button>
-                </div>
-              )}
-
-              {/* Trigger Input with selected tags chips */}
-              <div
-                onClick={() => setIsRationaleDropdownOpen(!isRationaleDropdownOpen)}
-                className="w-full min-h-[38px] flex flex-wrap items-center justify-between gap-1 rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-1.5 text-xs text-[#DFE5EB] cursor-pointer"
-              >
-                <div className="flex flex-wrap items-center gap-1 flex-1">
-                  {selectedRationales.length === 0 ? (
-                    <span className="text-[#6C7482]">
-                      {isFa ? 'انتخاب دلایل ورود (امکان انتخاب چندگانه)...' : 'Select rationales (multi-select)...'}
-                    </span>
-                  ) : (
-                    selectedRationales.map((item) => (
-                      <span
-                        key={item}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EF233C]/12 border border-[#EF233C]/35 text-[#EF233C] text-[10px] font-medium"
-                      >
-                        <span className="max-w-[140px] truncate">{item}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleRationaleSelection(item);
-                          }}
-                          className="hover:text-[#D90429] cursor-pointer"
-                        >
-                          <X className="h-2.5 w-2.5" />
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-                <ChevronDown className={`h-4 w-4 text-[#98A1AD] shrink-0 transition-transform ${isRationaleDropdownOpen ? 'rotate-180' : ''}`} />
-              </div>
-
-              {/* Rationale Multi-Select Dropdown List */}
-              {isRationaleDropdownOpen && (
-                <div className="absolute top-full start-0 mt-1 w-full max-h-56 overflow-y-auto rounded-xl border border-[#2D313E] bg-[#181A21] shadow-2xl z-50 p-1.5 space-y-0.5 animate-in fade-in zoom-in-95 duration-100">
-                  {/* Top + row in dropdown per Item 9 */}
-                  <div
-                    onClick={() => {
-                      setShowNewRationaleBox(true);
-                      setIsRationaleDropdownOpen(false);
-                    }}
-                    className="flex items-center gap-1.5 p-2 rounded-lg bg-[#EF233C]/12 hover:bg-[#EF233C]/20 border border-[#EF233C]/35 text-[#EF233C] text-xs font-semibold cursor-pointer mb-1"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>{isFa ? '+ افزودن و ذخیره دلیل ورود دلخواه' : '+ Add Custom Rationale'}</span>
-                  </div>
-
-                  {sortedRationales.map((ratItem) => {
-                    const isStarred = starredRationales.includes(ratItem);
-                    const isSelected = selectedRationales.includes(ratItem);
-                    return (
-                      <div
-                        key={ratItem}
-                        onClick={() => handleToggleRationaleSelection(ratItem)}
-                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-[#EF233C]/12 text-[#EF233C] font-semibold'
-                            : 'text-[#DFE5EB] hover:bg-[#20232C]/70'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <div
-                            className={`flex h-4 w-4 items-center justify-center rounded border shrink-0 ${
-                              isSelected
-                                ? 'border-[#EF233C] bg-[#EF233C] text-white'
-                                : 'border-[#343847] bg-[#14161C]'
-                            }`}
-                          >
-                            {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
-                          </div>
-                          <span className="truncate">{ratItem}</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => handleToggleStarRationale(ratItem, e)}
-                          title={isStarred ? 'Unstar' : 'Star'}
-                          className="p-1 hover:scale-110 transition-transform cursor-pointer shrink-0"
-                        >
-                          <Star
-                            className={`h-3.5 w-3.5 ${
-                              isStarred
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-[#6C7482] hover:text-[#98A1AD]'
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </div>
 
           {/* ========================================================================= */}
@@ -1267,74 +991,44 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
               onChange={(e) => setNotes(e.target.value)}
               placeholder={
                 isFa
-                  ? 'نکات کلیدی، شرایط ورود، روانشناسی یا هر توضیح تکمیلی در مورد این معامله...'
-                  : 'Key notes, execution observations, technical context or psychology...'
+                  ? 'نکات کلیدی، شرایط معامله یا هر توضیح تکمیلی در مورد این معامله...'
+                  : 'Key notes, execution observations, or technical context...'
               }
               className="w-full rounded-xl border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] placeholder-[#6C7482] focus:border-[#EF233C] focus:outline-none resize-none leading-relaxed"
             />
           </div>
 
           {/* ========================================================================= */}
-          {/* GRADE, EMOTION, EXIT REASON (Item 11)                                     */}
+          {/* GRADE & EXIT REASON                                                       */}
           {/* ========================================================================= */}
           <div className="pt-3 border-t border-[#252833] space-y-3.5">
-            {/* Rating 1-5 (User request: rating 1-5) */}
+            {/* Trade Rating Grade (A+, A, B, C, D) */}
             <div>
               <label className="block text-xs font-medium text-[#C8D0DA] mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-1.5">
-                  <Star className="h-3.5 w-3.5 text-amber-400 fill-amber-400" />
-                  <span>{isFa ? 'امتیاز اجرای معامله (۱ تا ۵)' : 'Execution Rating (1-5)'}</span>
+                  <Award className="h-3.5 w-3.5 text-[#EF233C]" />
+                  <span>{isFa ? 'امتیاز معامله' : 'Trade Rating'}</span>
                 </span>
-                <span className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">{rating} / 5</span>
+                <span className="font-mono text-xs font-bold text-[#EF233C] bg-[#EF233C]/12 border border-[#EF233C]/30 px-2 py-0.5 rounded-md">
+                  {setupGrade}
+                </span>
               </label>
-              <div className="grid grid-cols-5 gap-2">
-                {[1, 2, 3, 4, 5].map((starNum) => (
-                  <button
-                    key={starNum}
-                    type="button"
-                    onClick={() => {
-                      setRating(starNum);
-                      const matched = SETUP_GRADES.find((g) => g.score === starNum);
-                      if (matched) setSetupGrade(matched.grade);
-                    }}
-                    className={`py-2 px-2 rounded-xl text-xs font-mono font-bold border transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                      rating === starNum
-                        ? 'border-amber-500 bg-amber-500/20 text-amber-700 dark:text-amber-300 shadow-xs ring-1 ring-amber-500/30'
-                        : 'border-[#252833] bg-[#0D0E12] text-[#98A1AD] hover:border-[#343847] hover:text-[#DFE5EB]'
-                    }`}
-                  >
-                    <span>{starNum}</span>
-                    <Star
-                      className={`h-3 w-3 ${
-                        rating >= starNum ? 'fill-amber-400 text-amber-400' : 'text-[#6C7482]'
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Emotional State during trade */}
-            <div>
-              <label className="block text-xs font-medium text-[#C8D0DA] mb-1.5 flex items-center gap-1.5">
-                <Smile className="h-3.5 w-3.5 text-[#EF233C]" />
-                <span>{isFa ? 'احساس موقع معامله (روانشناسی معامله‌گر)' : 'Emotional State During Trade'}</span>
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {EMOTIONAL_TAGS_CONFIG.map((tagItem) => {
-                  const isSelected = emotionalState.includes(tagItem.id);
+              <div className="grid grid-cols-5 gap-2" dir="ltr">
+                {TRADE_GRADES.map((gradeItem) => {
+                  const isSelected = setupGrade === gradeItem.grade;
                   return (
                     <button
-                      key={tagItem.id}
+                      key={gradeItem.grade}
                       type="button"
-                      onClick={() => handleToggleEmotion(tagItem.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                      onClick={() => setSetupGrade(gradeItem.grade)}
+                      aria-pressed={isSelected}
+                      className={`py-2 px-2 rounded-xl text-xs font-mono font-bold border transition-all cursor-pointer flex items-center justify-center ${
                         isSelected
-                          ? 'border-[#EF233C]/50 bg-[#EF233C]/12 text-[#EF233C] font-semibold'
+                          ? 'border-[#EF233C] bg-[#EF233C]/15 text-[#EF233C] shadow-xs ring-1 ring-[#EF233C]/35'
                           : 'border-[#252833] bg-[#0D0E12] text-[#98A1AD] hover:border-[#343847] hover:text-[#DFE5EB]'
                       }`}
                     >
-                      {isFa ? tagItem.labelFa : tagItem.labelEn}
+                      <span>{gradeItem.grade}</span>
                     </button>
                   );
                 })}

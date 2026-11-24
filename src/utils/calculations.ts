@@ -1,4 +1,4 @@
-import { EquityPoint, PerformanceMetrics, Trade } from '../types';
+import { EquityPoint, PerformanceMetrics, Trade, TradeGrade } from '../types';
 
 /**
  * Mathematically consistent metrics calculations based on closed trades.
@@ -664,4 +664,35 @@ export function formatDuration(minutes: number): string {
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
   return `${days}d ${remHours}h`;
+}
+
+export const TRADE_GRADES: { grade: TradeGrade; score: number }[] = [
+  { grade: 'A+', score: 5 },
+  { grade: 'A', score: 4 },
+  { grade: 'B', score: 3 },
+  { grade: 'C', score: 2 },
+  { grade: 'D', score: 1 },
+];
+
+export function gradeToScore(grade?: TradeGrade | string | null): number {
+  if (!grade) return 4;
+  const normalized = String(grade).trim().toUpperCase();
+  const found = TRADE_GRADES.find((g) => g.grade === normalized);
+  return found ? found.score : 4;
+}
+
+export function scoreToGrade(score?: number | string | null, explicitGrade?: TradeGrade | string | null): TradeGrade {
+  if (explicitGrade) {
+    const normalized = String(explicitGrade).trim().toUpperCase() as TradeGrade;
+    if (TRADE_GRADES.some((g) => g.grade === normalized)) {
+      return normalized;
+    }
+  }
+  const num = Number(score);
+  if (!isNaN(num) && num >= 1 && num <= 5) {
+    const rounded = Math.round(num);
+    const found = TRADE_GRADES.find((g) => g.score === rounded);
+    if (found) return found.grade;
+  }
+  return 'A';
 }

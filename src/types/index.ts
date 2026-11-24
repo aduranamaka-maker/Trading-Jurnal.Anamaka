@@ -16,16 +16,7 @@ export type MarketCondition =
   | 'Consolidation'
   | 'News Release';
 
-export type EmotionalTag =
-  | 'Disciplined'
-  | 'Confidence'
-  | 'Patient'
-  | 'FOMO'
-  | 'Greed'
-  | 'Fear'
-  | 'Hesitation'
-  | 'Revenge'
-  | 'Overtrading';
+export type TradeGrade = 'A+' | 'A' | 'B' | 'C' | 'D';
 
 export type RuleAdherence = 'Strictly Followed' | 'Minor Slip' | 'Plan Broken';
 
@@ -62,15 +53,13 @@ export interface TradeEvent {
 export interface TradeReview {
   isComplete: boolean;
   strategy: string;
-  entryRationale: string;
   marketConditions: MarketCondition;
-  emotionalState: EmotionalTag[];
   ruleAdherence: RuleAdherence;
   mistakes: string;
   lessonsLearned: string;
   followUpNotes: string;
-  rating?: number; // 1 to 5
-  setupGrade?: 'A+' | 'A' | 'B' | 'C' | 'D';
+  rating?: number; // 1 to 5 DB compatibility score
+  setupGrade?: TradeGrade;
   exitReason?: string;
 }
 
@@ -107,8 +96,8 @@ export interface Trade {
   screenshots: ScreenshotMeta[];
   review: TradeReview;
   notes?: string;
-  emotion?: string;
   rating?: number;
+  setupGrade?: TradeGrade;
   reviewComplete?: boolean;
   exitReason?: string;
 
