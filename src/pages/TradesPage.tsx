@@ -17,6 +17,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { Journal, Trade } from '../types';
 import {
@@ -45,18 +47,62 @@ interface TradesPageProps {
 type SortField = 'date' | 'pnl' | 'rMultiple' | 'symbol' | 'volume';
 type SortOrder = 'asc' | 'desc';
 
+type GallerySizeLevel = 1 | 2 | 3 | 4 | 5;
+
+const GALLERY_SIZE_CONFIG: Record<
+  GallerySizeLevel,
+  {
+    gridClass: string;
+    colsBadge: string;
+    labelFa: string;
+    labelEn: string;
+  }
+> = {
+  1: {
+    gridClass: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2 sm:gap-2.5',
+    colsBadge: '8×',
+    labelFa: 'خیلی ریز',
+    labelEn: 'Micro',
+  },
+  2: {
+    gridClass: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3',
+    colsBadge: '6×',
+    labelFa: 'ریز',
+    labelEn: 'Compact',
+  },
+  3: {
+    gridClass: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4',
+    colsBadge: '4×',
+    labelFa: 'متوسط',
+    labelEn: 'Standard',
+  },
+  4: {
+    gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5',
+    colsBadge: '3×',
+    labelFa: 'بزرگ',
+    labelEn: 'Large',
+  },
+  5: {
+    gridClass: 'grid-cols-1 md:grid-cols-2 gap-6',
+    colsBadge: '2×',
+    labelFa: 'خیلی بزرگ',
+    labelEn: 'XL',
+  },
+};
+
 /**
  * Clean neutral gray canvas fallback for manual trades with no uploaded screenshots.
  * Replaces simulated chart graphics with a clean, calm blank gray slate.
  */
 const BlankGrayFallback: React.FC<{
   symbol: string;
-}> = ({ symbol }) => {
+  compact?: boolean;
+}> = ({ symbol, compact = false }) => {
   return (
     <div className="relative w-full h-full bg-[#20232C]/80 flex items-center justify-center select-none border-b border-[#252833]/50">
       <div className="flex flex-col items-center justify-center text-[#7E8794]">
-        <ImageIcon className="h-6 w-6 opacity-35 mb-1" />
-        <span className="font-mono text-xs font-semibold tracking-widest uppercase text-[#98A1AD]/60">
+        <ImageIcon className={`${compact ? 'h-4 w-4 mb-0.5' : 'h-6 w-6 mb-1'} opacity-35`} />
+        <span className={`font-mono font-semibold tracking-widest uppercase text-[#98A1AD]/60 ${compact ? 'text-[10px]' : 'text-xs'}`}>
           {symbol}
         </span>
       </div>
@@ -106,8 +152,29 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
   const [deletingTradeId, setDeletingTradeId] = useState<string | null>(null);
 
-  // Items per page & Pagination (Item 5)
-  const [pageSize, setPageSize] = useState<number | 'ALL'>(12);
+  // Gallery thumbnail zoom/density level (1 = Micro/8 cols ... 5 = XL/2 cols)
+  const [gallerySize, setGallerySize] = useState<GallerySizeLevel>(() => {
+    try {
+      const saved = Number(localStorage.getItem('tj_trades_gallery_size'));
+      if (saved >= 1 && saved <= 5) return saved as GallerySizeLevel;
+    } catch {
+      // ignore storage failure
+    }
+    return 3;
+  });
+
+  const handleChangeGallerySize = (nextSize: number) => {
+    const clamped = Math.min(5, Math.max(1, Math.round(nextSize))) as GallerySizeLevel;
+    setGallerySize(clamped);
+    try {
+      localStorage.setItem('tj_trades_gallery_size', String(clamped));
+    } catch {
+      // ignore storage failure
+    }
+  };
+
+  // Pagination (defaults to ALL so zooming out fits many trades in one frame)
+  const [pageSize, setPageSize] = useState<number | 'ALL'>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
 
   // Collect distinct symbols
@@ -435,70 +502,104 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         </div>
       ) : viewMode === 'gallery' ? (
         /* ========================================================================= */
-        /* GALLERY / PHOTO CARD VIEW (ITEM 5)                                        */
-        /* Each trade is a visual card like a screenshot gallery.                   */
-        /* Clicking the image/card enters details.                                  */
-        /* Below the image: Symbol + Net P&L with appropriate coloring.              */
-        /* Edit capability included directly on each trade (Item 4).                */
+        /* GALLERY / PHOTO CARD VIEW                                                 */
+        /* Each trade is a visual card like a photo gallery with live zoom/density   */
+        /* control so users can shrink cards to fit more trades in one frame.        */
         /* ========================================================================= */
         <div className="space-y-4">
-          {/* Gallery Toolbar: Count + Items Per Page Selector (Item 5) */}
+          {/* Gallery Toolbar: Count + Photo-Gallery Zoom / Density Control */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-1 text-xs">
             <div className="flex items-center gap-2 text-[#98A1AD] font-mono text-xs">
               <span className="font-semibold text-[#C8D0DA]">
-                {isFa
+                {pageSize === 'ALL'
+                  ? isFa
+                    ? `${totalItems} معامله`
+                    : `${totalItems} trades`
+                  : isFa
                   ? `نمایش ${startItem} تا ${endItem} از ${totalItems} معامله`
                   : `Showing ${startItem}-${endItem} of ${totalItems} trades`}
               </span>
               <span className="text-[#6C7482] hidden sm:inline">|</span>
-              <span className="text-[#6C7482] text-[11px] hidden sm:inline">
+              <span className="text-[#6C7482] text-[11px] hidden sm:inline font-sans">
                 {t('trades.clickRowHint')}
               </span>
             </div>
 
-            {/* Items Per Page Selector */}
-            <div className="flex items-center gap-2">
+            {/* Gallery Thumbnail Zoom / Card Density Control */}
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="text-xs text-[#98A1AD] font-medium">
-                {isFa ? 'تعداد در هر صفحه:' : 'Per page:'}
+                {isFa ? 'اندازه کارت‌ها:' : 'Card size:'}
               </span>
-              <div className="flex items-center gap-1 bg-[#181A21] border border-[#252833] rounded-lg p-0.5">
-                {([8, 12, 16, 24, 48, 'ALL'] as const).map((size) => {
-                  const isActive = pageSize === size;
-                  return (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() => setPageSize(size)}
-                      className={`px-2 py-1 rounded text-[11px] font-mono font-medium transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[#EF233C] text-white font-bold shadow-xs'
-                          : 'text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C]'
-                      }`}
-                    >
-                      {size === 'ALL' ? (isFa ? 'همه' : 'All') : size}
-                    </button>
-                  );
-                })}
+              <div
+                dir="ltr"
+                className="flex items-center gap-2 bg-[#181A21] border border-[#252833] rounded-xl px-2.5 py-1.5 shadow-xs"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleChangeGallerySize(gallerySize - 1)}
+                  disabled={gallerySize <= 1}
+                  title={isFa ? 'کوچک‌تر کردن کارت‌ها (نمایش بیشتر در یک قاب)' : 'Smaller cards (fit more in view)'}
+                  aria-label={isFa ? 'کوچک‌تر کردن کارت‌ها' : 'Zoom out gallery cards'}
+                  className="p-1 rounded-md text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+
+                <input
+                  type="range"
+                  min={1}
+                  max={5}
+                  step={1}
+                  value={gallerySize}
+                  onChange={(e) => handleChangeGallerySize(Number(e.target.value))}
+                  aria-label={isFa ? 'تنظیم اندازه کارت‌های گالری' : 'Adjust gallery card size'}
+                  className="w-24 sm:w-28 h-1.5 rounded-lg appearance-none bg-[#2D313E] accent-[#EF233C] cursor-pointer"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => handleChangeGallerySize(gallerySize + 1)}
+                  disabled={gallerySize >= 5}
+                  title={isFa ? 'بزرگ‌تر کردن کارت‌ها' : 'Larger cards'}
+                  aria-label={isFa ? 'بزرگ‌تر کردن کارت‌ها' : 'Zoom in gallery cards'}
+                  className="p-1 rounded-md text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+
+                <span className="px-2 py-0.5 rounded-md bg-[#EF233C]/12 border border-[#EF233C]/30 text-[10px] font-mono font-bold text-[#EF233C] min-w-[34px] text-center">
+                  {GALLERY_SIZE_CONFIG[gallerySize].colsBadge}
+                </span>
               </div>
+              <span className="text-[11px] font-medium text-[#98A1AD] hidden md:inline">
+                {isFa ? GALLERY_SIZE_CONFIG[gallerySize].labelFa : GALLERY_SIZE_CONFIG[gallerySize].labelEn}
+              </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+          <div className={`grid ${GALLERY_SIZE_CONFIG[gallerySize].gridClass} transition-all duration-150`}>
             {paginatedTrades.map((tItem) => {
               const isPositive = tItem.netPnl > 0.001;
               const isNegative = tItem.netPnl < -0.001;
               const hasScreenshot = tItem.screenshots && tItem.screenshots.length > 0;
               const screenshotUrl = hasScreenshot ? tItem.screenshots[0].url : null;
+              const isMicro = gallerySize === 1;
+              const isCompact = gallerySize === 2;
+              const isDense = gallerySize <= 2;
 
               return (
                 <div
                   key={tItem.id}
-                  className="tj-card group relative flex flex-col rounded-2xl border border-[#252833] bg-[#161820] hover:border-[#343847] transition-all duration-200 overflow-hidden shadow-md hover:shadow-xl hover:shadow-black/30"
+                  className={`tj-card group relative flex flex-col border border-[#252833] bg-[#161820] hover:border-[#343847] transition-all duration-200 overflow-hidden shadow-md hover:shadow-xl hover:shadow-black/30 ${
+                    isMicro ? 'rounded-xl' : 'rounded-2xl'
+                  }`}
                 >
                   {/* Image / Chart Area (Click to open Trade Details) */}
                   <div
                     onClick={() => onOpenTrade(tItem)}
-                    className="relative aspect-video w-full overflow-hidden bg-[#0D0E12] border-b border-[#252833] cursor-pointer"
+                    className={`relative w-full overflow-hidden bg-[#0D0E12] border-b border-[#252833] cursor-pointer ${
+                      isMicro ? 'aspect-[4/3]' : 'aspect-video'
+                    }`}
                   >
                     {screenshotUrl ? (
                       <img
@@ -508,60 +609,104 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                         loading="lazy"
                       />
                     ) : (
-                      <BlankGrayFallback symbol={tItem.symbol} />
+                      <BlankGrayFallback symbol={tItem.symbol} compact={isDense} />
                     )}
 
                     {/* Direction, Status & Incomplete Badges */}
-                    <div className="absolute top-2.5 start-2.5 z-20 flex flex-wrap items-center gap-1.5 max-w-[70%]">
+                    <div
+                      className={`absolute z-20 flex flex-wrap items-center ${
+                        isMicro ? 'top-1.5 start-1.5 gap-1 max-w-[75%]' : isCompact ? 'top-2 start-2 gap-1 max-w-[70%]' : 'top-2.5 start-2.5 gap-1.5 max-w-[70%]'
+                      }`}
+                    >
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold tracking-wider uppercase shadow-xs flex items-center gap-1 ${
+                        className={`rounded font-mono font-bold tracking-wider uppercase shadow-xs flex items-center ${
+                          isMicro
+                            ? 'px-1 py-0.5 text-[9px] gap-0.5'
+                            : isCompact
+                            ? 'px-1.5 py-0.5 text-[9px] gap-1'
+                            : 'px-2 py-0.5 text-[10px] gap-1'
+                        } ${
                           tItem.direction === 'LONG'
                             ? 'bg-emerald-500/90 text-white'
                             : 'bg-rose-500/90 text-white'
                         }`}
                       >
                         {tItem.direction === 'LONG' ? (
-                          <TrendingUp className="h-3 w-3 stroke-[2.5]" />
+                          <TrendingUp className={`${isDense ? 'h-2.5 w-2.5' : 'h-3 w-3'} stroke-[2.5]`} />
                         ) : (
-                          <TrendingDown className="h-3 w-3 stroke-[2.5]" />
+                          <TrendingDown className={`${isDense ? 'h-2.5 w-2.5' : 'h-3 w-3'} stroke-[2.5]`} />
                         )}
-                        <span>{tItem.direction === 'LONG' ? t('common.long') : t('common.short')}</span>
+                        {!isMicro && (
+                          <span>{tItem.direction === 'LONG' ? t('common.long') : t('common.short')}</span>
+                        )}
                       </span>
 
-                      {tItem.status === 'OPEN' && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-600/90 text-white shadow-xs">
+                      {tItem.status === 'OPEN' && !isMicro && (
+                        <span
+                          className={`rounded font-mono font-bold bg-sky-600/90 text-white shadow-xs ${
+                            isCompact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]'
+                          }`}
+                        >
                           {t('common.open')}
                         </span>
                       )}
 
-                      {isTradeIncomplete(tItem) && (
-                        <span
-                          title={isFa ? 'معامله ناقص است — فاقد استراتژی یا یادداشت' : 'Incomplete trade — review fields missing'}
-                          className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/95 text-[#111217] shadow-xs flex items-center gap-1"
-                        >
-                          <AlertCircle className="h-3 w-3 stroke-[2.5]" />
-                          <span>{isFa ? 'ناقص (نیازمند تکمیل)' : 'Incomplete'}</span>
-                        </span>
-                      )}
+                      {isTradeIncomplete(tItem) &&
+                        (isDense ? (
+                          <span
+                            title={isFa ? 'معامله ناقص است — فاقد استراتژی یا یادداشت' : 'Incomplete trade — review fields missing'}
+                            className="p-0.5 rounded bg-amber-500/95 text-[#111217] shadow-xs flex items-center justify-center"
+                          >
+                            <AlertCircle className="h-2.5 w-2.5 stroke-[2.5]" />
+                          </span>
+                        ) : (
+                          <span
+                            title={isFa ? 'معامله ناقص است — فاقد استراتژی یا یادداشت' : 'Incomplete trade — review fields missing'}
+                            className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/95 text-[#111217] shadow-xs flex items-center gap-1"
+                          >
+                            <AlertCircle className="h-3 w-3 stroke-[2.5]" />
+                            <span>{isFa ? 'ناقص (نیازمند تکمیل)' : 'Incomplete'}</span>
+                          </span>
+                        ))}
                     </div>
 
                     {/* Top Right Badges: R-Multiple & Screenshot Count */}
-                    <div className="absolute top-2.5 end-2.5 z-20 flex items-center gap-1.5">
-                      {(() => {
-                        const r = tItem.rMultiple ?? calculateTradeRMultiple(tItem.direction, tItem.entryPrice, tItem.exitPrice, tItem.stopLoss, tItem.takeProfit, tItem.status);
-                        if (r === undefined || r === null || isNaN(r)) return null;
-                        return (
-                          <span className="px-1.5 py-0.5 rounded bg-[#111217]/85 backdrop-blur-xs border border-[#343847] text-[10px] font-mono font-semibold text-[#DFE5EB] shadow-xs">
-                            {formatRMultiple(r)}
-                          </span>
-                        );
-                      })()}
+                    <div
+                      className={`absolute z-20 flex items-center ${
+                        isMicro ? 'top-1.5 end-1.5 gap-1' : isCompact ? 'top-2 end-2 gap-1' : 'top-2.5 end-2.5 gap-1.5'
+                      }`}
+                    >
+                      {!isMicro &&
+                        (() => {
+                          const r =
+                            tItem.rMultiple ??
+                            calculateTradeRMultiple(
+                              tItem.direction,
+                              tItem.entryPrice,
+                              tItem.exitPrice,
+                              tItem.stopLoss,
+                              tItem.takeProfit,
+                              tItem.status
+                            );
+                          if (r === undefined || r === null || isNaN(r)) return null;
+                          return (
+                            <span
+                              className={`rounded bg-[#111217]/85 backdrop-blur-xs border border-[#343847] font-mono font-semibold text-[#DFE5EB] shadow-xs ${
+                                isCompact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]'
+                              }`}
+                            >
+                              {formatRMultiple(r)}
+                            </span>
+                          );
+                        })()}
                       {hasScreenshot && (
                         <span
                           title={`${tItem.screenshots.length} screenshot(s)`}
-                          className="px-1.5 py-0.5 rounded bg-[#181A21]/90 backdrop-blur-xs border border-[#EF233C]/40 text-[10px] font-mono text-[#EF233C] flex items-center gap-1 shadow-xs"
+                          className={`rounded bg-[#181A21]/90 backdrop-blur-xs border border-[#EF233C]/40 font-mono text-[#EF233C] flex items-center gap-1 shadow-xs ${
+                            isMicro ? 'px-1 py-0.5 text-[9px]' : isCompact ? 'px-1.5 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]'
+                          }`}
                         >
-                          <Camera className="h-3 w-3" />
+                          <Camera className={isDense ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
                           <span>{tItem.screenshots.length}</span>
                         </span>
                       )}
@@ -569,37 +714,50 @@ export const TradesPage: React.FC<TradesPageProps> = ({
 
                     {/* Subtle hover overlay to cue clicking */}
                     <div className="absolute inset-0 bg-[#111217]/0 group-hover:bg-[#111217]/30 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none z-10">
-                      <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181A21]/95 border border-[#252833] text-xs font-medium text-[#DFE5EB] shadow-lg backdrop-blur-xs">
-                        <Eye className="h-3.5 w-3.5 text-[#EF233C]" />
-                        <span>{t('tradeDetail.tradeOverview')}</span>
-                      </span>
+                      {!isMicro && (
+                        <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181A21]/95 border border-[#252833] text-xs font-medium text-[#DFE5EB] shadow-lg backdrop-blur-xs">
+                          <Eye className="h-3.5 w-3.5 text-[#EF233C]" />
+                          <span>{t('tradeDetail.tradeOverview')}</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {/* Body Beneath the Image (User requirement 5): Symbol and P&L with color */}
-                  <div className="p-4 flex flex-col flex-1 justify-between gap-3">
+                  {/* Body Beneath the Image: Symbol and P&L scaled cleanly to gallery density */}
+                  <div
+                    className={`flex flex-col flex-1 justify-between ${
+                      isMicro ? 'p-2 gap-1' : isCompact ? 'p-2.5 gap-2' : 'p-4 gap-3'
+                    }`}
+                  >
                     {/* Primary Row: Symbol & Net P&L */}
-                    <div
-                      onClick={() => onOpenTrade(tItem)}
-                      className="cursor-pointer space-y-1"
-                    >
-                      <div className="flex items-baseline justify-between gap-2">
+                    <div onClick={() => onOpenTrade(tItem)} className="cursor-pointer space-y-1">
+                      <div className="flex items-baseline justify-between gap-1.5">
                         {/* Symbol */}
-                        <div className="flex items-center gap-1.5">
-                          <h3 className="font-mono text-lg font-black tracking-tight text-[#DFE5EB] group-hover:text-[#EF233C] transition-colors">
+                        <div className="flex items-center gap-1 min-w-0">
+                          <h3
+                            className={`font-mono font-black tracking-tight text-[#DFE5EB] group-hover:text-[#EF233C] transition-colors truncate ${
+                              isMicro ? 'text-xs' : isCompact ? 'text-sm' : 'text-lg'
+                            }`}
+                          >
                             {tItem.symbol}
                           </h3>
                         </div>
 
                         {/* Net Profit / Loss with vibrant appropriate color */}
-                        <div className="text-end">
+                        <div className="text-end shrink-0">
                           {tItem.status === 'OPEN' ? (
-                            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-cyan-400 border border-sky-500/25">
-                              {t('trades.holdingOpenPlaceholder')}
+                            <span
+                              className={`font-mono font-bold rounded bg-sky-500/10 text-sky-600 dark:text-cyan-400 border border-sky-500/25 ${
+                                isMicro ? 'text-[9px] px-1 py-0.5' : 'text-xs px-2 py-0.5'
+                              }`}
+                            >
+                              {isMicro ? t('common.open') : t('trades.holdingOpenPlaceholder')}
                             </span>
                           ) : (
                             <span
-                              className={`font-mono text-base font-bold tracking-tight tabular-nums ${
+                              className={`font-mono font-bold tracking-tight tabular-nums ${
+                                isMicro ? 'text-[11px]' : isCompact ? 'text-xs' : 'text-base'
+                              } ${
                                 isPositive
                                   ? 'text-emerald-400'
                                   : isNegative
@@ -614,119 +772,149 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                         </div>
                       </div>
 
-                      {/* Secondary Meta: Volume, Entry Price, Date */}
-                      <div className="flex items-center justify-between text-[11px] text-[#98A1AD] font-mono">
-                        <span>
-                          {tItem.volume.toFixed(2)} {t('trades.volume')} · @{formatPrice(tItem.entryPrice, tItem.symbol)}
-                        </span>
-                        <span className="text-[#6C7482]">
-                          {formatDate(tItem.entryTime)}
-                        </span>
-                      </div>
+                      {/* Secondary Meta: Volume, Entry Price, Date (hidden in Micro view for photo-wall compactness) */}
+                      {!isMicro && (
+                        <div
+                          className={`flex items-center justify-between text-[#98A1AD] font-mono gap-1 ${
+                            isCompact ? 'text-[10px]' : 'text-[11px]'
+                          }`}
+                        >
+                          <span className="truncate">
+                            {isCompact
+                              ? `${tItem.volume.toFixed(2)}`
+                              : `${tItem.volume.toFixed(2)} ${t('trades.volume')} · @${formatPrice(tItem.entryPrice, tItem.symbol)}`}
+                          </span>
+                          <span className="text-[#6C7482] shrink-0">
+                            {formatDate(tItem.entryTime)}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Bottom strip: Journal name + Action buttons (Edit, Replay, Delete) */}
-                    <div className="pt-2 border-t border-[#252833] flex items-center justify-between text-xs">
-                      <span className="text-[11px] text-[#6C7482] truncate max-w-[120px]">
-                        {getJournalName(tItem.journalId)}
-                      </span>
-
-                      {/* Action buttons (Item 4: Edit trade button) */}
+                    {/* Bottom strip: Journal name + Action buttons (hidden in Micro view so thumbnails fit tightly in one frame) */}
+                    {!isMicro && (
                       <div
-                        className="flex items-center gap-1"
-                        onClick={(e) => e.stopPropagation()}
+                        className={`border-t border-[#252833] flex items-center justify-between text-xs ${
+                          isCompact ? 'pt-1.5' : 'pt-2'
+                        }`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => onOpenReplay(tItem)}
-                          title={t('trades.replay')}
-                          className="p-1.5 text-[#98A1AD] hover:text-[#EF233C] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
+                        <span
+                          className={`text-[#6C7482] truncate ${
+                            isCompact ? 'text-[10px] max-w-[72px]' : 'text-[11px] max-w-[120px]'
+                          }`}
                         >
-                          <Play className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onEditTrade(tItem)}
-                          title={t('trades.edit')}
-                          className="p-1.5 text-[#98A1AD] hover:text-[#EF233C] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeletingTradeId(tItem.id)}
-                          title={t('trades.delete')}
-                          className="p-1.5 text-[#98A1AD] hover:text-rose-400 rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          {getJournalName(tItem.journalId)}
+                        </span>
+
+                        {/* Action buttons */}
+                        <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => onOpenReplay(tItem)}
+                            title={t('trades.replay')}
+                            className={`${isCompact ? 'p-1' : 'p-1.5'} text-[#98A1AD] hover:text-[#EF233C] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer`}
+                          >
+                            <Play className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onEditTrade(tItem)}
+                            title={t('trades.edit')}
+                            className={`${isCompact ? 'p-1' : 'p-1.5'} text-[#98A1AD] hover:text-[#EF233C] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer`}
+                          >
+                            <Edit2 className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingTradeId(tItem.id)}
+                            title={t('trades.delete')}
+                            className={`${isCompact ? 'p-1' : 'p-1.5'} text-[#98A1AD] hover:text-rose-400 rounded-md hover:bg-[#20232C] transition-colors cursor-pointer`}
+                          >
+                            <Trash2 className={isCompact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+                          </button>
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Pagination Controls (Item 5) */}
-          {pageSize !== 'ALL' && totalPages > 1 && (
+          {/* Optional Pagination & Per-Page Footer (shown when trades > 24 or paginated) */}
+          {(totalItems > 24 || pageSize !== 'ALL') && (
             <div className="pt-4 border-t border-[#252833] flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="text-[#98A1AD] font-mono text-xs">
-                {isFa ? `صفحه ${safeCurrentPage} از ${totalPages}` : `Page ${safeCurrentPage} of ${totalPages}`}
+              <div className="flex items-center gap-2 text-[#98A1AD]">
+                <span>{isFa ? 'تعداد در صفحه:' : 'Per page:'}</span>
+                <select
+                  value={String(pageSize)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPageSize(val === 'ALL' ? 'ALL' : Number(val));
+                  }}
+                  className="rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2 py-1 text-xs font-mono text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer"
+                >
+                  <option value="ALL">{isFa ? 'همه' : 'All'}</option>
+                  <option value="24">24</option>
+                  <option value="48">48</option>
+                  <option value="96">96</option>
+                </select>
+                {pageSize !== 'ALL' && totalPages > 1 && (
+                  <span className="font-mono text-[#6C7482]">
+                    · {isFa ? `صفحه ${safeCurrentPage} از ${totalPages}` : `Page ${safeCurrentPage} of ${totalPages}`}
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center gap-1.5">
-                {/* Previous Button */}
-                <button
-                  type="button"
-                  disabled={safeCurrentPage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  className="px-3 py-1.5 rounded-lg border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
-                >
-                  <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
-                  <span>{isFa ? 'قبلی' : 'Previous'}</span>
-                </button>
+              {pageSize !== 'ALL' && totalPages > 1 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safeCurrentPage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1.5 rounded-lg border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+                    <span>{isFa ? 'قبلی' : 'Previous'}</span>
+                  </button>
 
-                {/* Page Number Buttons */}
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter((p) => {
-                      return p === 1 || p === totalPages || Math.abs(p - safeCurrentPage) <= 2;
-                    })
-                    .map((p, index, array) => {
-                      const prevPage = array[index - 1];
-                      const showEllipsis = prevPage && p - prevPage > 1;
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((p) => p === 1 || p === totalPages || Math.abs(p - safeCurrentPage) <= 2)
+                      .map((p, index, array) => {
+                        const prevPage = array[index - 1];
+                        const showEllipsis = prevPage && p - prevPage > 1;
 
-                      return (
-                        <React.Fragment key={p}>
-                          {showEllipsis && <span className="px-1 text-[#6C7482]">...</span>}
-                          <button
-                            type="button"
-                            onClick={() => setCurrentPage(p)}
-                            className={`w-7 h-7 rounded-lg text-xs font-mono font-medium transition-colors cursor-pointer flex items-center justify-center ${
-                              safeCurrentPage === p
-                                ? 'bg-[#EF233C] text-white font-bold shadow-xs'
-                                : 'border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB]'
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        </React.Fragment>
-                      );
-                    })}
+                        return (
+                          <React.Fragment key={p}>
+                            {showEllipsis && <span className="px-1 text-[#6C7482]">...</span>}
+                            <button
+                              type="button"
+                              onClick={() => setCurrentPage(p)}
+                              className={`w-7 h-7 rounded-lg text-xs font-mono font-medium transition-colors cursor-pointer flex items-center justify-center ${
+                                safeCurrentPage === p
+                                  ? 'bg-[#EF233C] text-white font-bold shadow-xs'
+                                  : 'border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB]'
+                              }`}
+                            >
+                              {p}
+                            </button>
+                          </React.Fragment>
+                        );
+                      })}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={safeCurrentPage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-3 py-1.5 rounded-lg border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
+                  >
+                    <span>{isFa ? 'بعدی' : 'Next'}</span>
+                    <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+                  </button>
                 </div>
-
-                {/* Next Button */}
-                <button
-                  type="button"
-                  disabled={safeCurrentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-3 py-1.5 rounded-lg border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
-                >
-                  <span>{isFa ? 'بعدی' : 'Next'}</span>
-                  <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
-                </button>
-              </div>
+              )}
             </div>
           )}
         </div>

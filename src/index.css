@@ -467,7 +467,7 @@ html.light .bg-emerald-600.text-white {
 }
 
 /* Inputs, Textareas, and Dropdown Controls */
-html.light input:not([type="checkbox"]):not([type="radio"]),
+html.light input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 html.light select,
 html.light textarea {
   background-color: #FFFFFF !important;
