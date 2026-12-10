@@ -25,6 +25,7 @@ import {
   Code,
   X,
   Clock,
+  Loader2,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SupabaseTradeRepository, MT5ConnectionRecord } from '../services/supabaseTradeRepository';
@@ -50,6 +51,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
   const [newAccountLabel, setNewAccountLabel] = useState('');
   const [newBrokerServer, setNewBrokerServer] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
+  const [isSubmittingConnection, setIsSubmittingConnection] = useState(false);
 
   // Generated token reveal modal
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
 
   // Revoke / delete state
   const [deletingConnectionId, setDeletingConnectionId] = useState<string | null>(null);
+  const [isDeletingConnection, setIsDeletingConnection] = useState(false);
 
   useEffect(() => {
     if (isConfigured && supabase) {
@@ -85,67 +88,77 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
 
   const handleCreateConnection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAccountLabel.trim()) return;
+    if (isSubmittingConnection || !newAccountLabel.trim()) return;
     setCreateError(null);
+    setIsSubmittingConnection(true);
 
-    if (isConfigured && supabase && currentUser) {
-      try {
-        const repo = new SupabaseTradeRepository(supabase);
-        const connection = await repo.createMt5Connection(newAccountLabel, newBrokerServer);
+    try {
+      if (isConfigured && supabase && currentUser) {
         try {
-          // Generate initial ingest token (SHA-256 hashed on server)
-          const { plaintextToken } = await repo.generateMt5Token(connection.id, `${newAccountLabel} EA Token`);
-          setRevealedToken(plaintextToken);
-          setIsAddConnectionOpen(false);
-          setNewAccountLabel('');
-          setNewBrokerServer('');
-          await loadConnections(currentUser.id);
-        } catch (tokenErr: any) {
-          // Safely rollback orphaned connection
+          const repo = new SupabaseTradeRepository(supabase);
+          const connection = await repo.createMt5Connection(newAccountLabel, newBrokerServer);
           try {
-            await repo.deleteMt5Connection(connection.id);
-          } catch {
-            // ignore rollback error
+            // Generate initial ingest token (SHA-256 hashed on server)
+            const { plaintextToken } = await repo.generateMt5Token(connection.id, `${newAccountLabel} EA Token`);
+            setRevealedToken(plaintextToken);
+            setIsAddConnectionOpen(false);
+            setNewAccountLabel('');
+            setNewBrokerServer('');
+            await loadConnections(currentUser.id);
+          } catch (tokenErr: any) {
+            // Safely rollback orphaned connection
+            try {
+              await repo.deleteMt5Connection(connection.id);
+            } catch {
+              // ignore rollback error
+            }
+            throw new Error(`خطا در صدور توکن اتصال: ${tokenErr?.message || 'نامشخص'}. اتصال بازنشانی شد.`);
           }
-          throw new Error(`خطا در صدور توکن اتصال: ${tokenErr?.message || 'نامشخص'}. اتصال بازنشانی شد.`);
+        } catch (err: any) {
+          setCreateError(err?.message || 'Failed to create connection');
         }
-      } catch (err: any) {
-        setCreateError(err?.message || 'Failed to create connection');
+      } else {
+        // Demo prototype local mock connection
+        const randomSuffix = Math.random().toString(36).substr(2, 16);
+        const mockToken = `tj_live_ea_${randomSuffix}`;
+        const mockConn: MT5ConnectionRecord = {
+          id: `mock-conn-${Date.now()}`,
+          accountLabel: newAccountLabel.trim(),
+          brokerServer: newBrokerServer.trim() || 'Demo-MT5-Server',
+          status: 'DISCONNECTED',
+          createdAt: new Date().toISOString(),
+        };
+        setConnections([mockConn, ...connections]);
+        setRevealedToken(mockToken);
+        setIsAddConnectionOpen(false);
+        setNewAccountLabel('');
+        setNewBrokerServer('');
       }
-    } else {
-      // Demo prototype local mock connection
-      const randomSuffix = Math.random().toString(36).substr(2, 16);
-      const mockToken = `tj_live_ea_${randomSuffix}`;
-      const mockConn: MT5ConnectionRecord = {
-        id: `mock-conn-${Date.now()}`,
-        accountLabel: newAccountLabel.trim(),
-        brokerServer: newBrokerServer.trim() || 'Demo-MT5-Server',
-        status: 'DISCONNECTED',
-        createdAt: new Date().toISOString(),
-      };
-      setConnections([mockConn, ...connections]);
-      setRevealedToken(mockToken);
-      setIsAddConnectionOpen(false);
-      setNewAccountLabel('');
-      setNewBrokerServer('');
+    } finally {
+      setIsSubmittingConnection(false);
     }
   };
 
   const handleDeleteConnection = async () => {
-    if (!deletingConnectionId) return;
+    if (isDeletingConnection || !deletingConnectionId) return;
+    setIsDeletingConnection(true);
 
-    if (isConfigured && supabase && currentUser) {
-      try {
-        const repo = new SupabaseTradeRepository(supabase);
-        await repo.deleteMt5Connection(deletingConnectionId);
-        await loadConnections(currentUser.id);
-      } catch (err: any) {
-        console.error('Failed to delete connection:', err);
+    try {
+      if (isConfigured && supabase && currentUser) {
+        try {
+          const repo = new SupabaseTradeRepository(supabase);
+          await repo.deleteMt5Connection(deletingConnectionId);
+          await loadConnections(currentUser.id);
+        } catch (err: any) {
+          console.error('Failed to delete connection:', err);
+        }
+      } else {
+        setConnections(connections.filter((c) => c.id !== deletingConnectionId));
       }
-    } else {
-      setConnections(connections.filter((c) => c.id !== deletingConnectionId));
+      setDeletingConnectionId(null);
+    } finally {
+      setIsDeletingConnection(false);
     }
-    setDeletingConnectionId(null);
   };
 
   const copyToClipboard = (text: string) => {
@@ -446,7 +459,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
       {isAddConnectionOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs"
-          onClick={() => setIsAddConnectionOpen(false)}
+          onClick={() => {
+            if (!isSubmittingConnection) setIsAddConnectionOpen(false);
+          }}
           role="dialog"
           aria-modal="true"
         >
@@ -465,8 +480,9 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               </div>
               <button
                 type="button"
+                disabled={isSubmittingConnection}
                 onClick={() => setIsAddConnectionOpen(false)}
-                className="p-1.5 rounded-lg text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
                 aria-label={t('common.cancel')}
               >
                 <X className="h-4 w-4" />
@@ -488,10 +504,11 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 <input
                   type="text"
                   required
+                  disabled={isSubmittingConnection}
                   value={newAccountLabel}
                   onChange={(e) => setNewAccountLabel(e.target.value)}
                   placeholder={t('connections.accountLabelPlaceholder')}
-                  className="w-full rounded-xl border border-[#2D313E] bg-[#0D0E12] px-3 py-2.5 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
+                  className="w-full rounded-xl border border-[#2D313E] bg-[#0D0E12] px-3 py-2.5 text-[#DFE5EB] disabled:opacity-60 focus:border-[#EF233C] focus:outline-none"
                 />
               </div>
 
@@ -501,26 +518,34 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 </label>
                 <input
                   type="text"
+                  disabled={isSubmittingConnection}
                   value={newBrokerServer}
                   onChange={(e) => setNewBrokerServer(e.target.value)}
                   placeholder={t('connections.brokerServerPlaceholder')}
-                  className="w-full rounded-xl border border-[#2D313E] bg-[#0D0E12] px-3 py-2.5 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
+                  className="w-full rounded-xl border border-[#2D313E] bg-[#0D0E12] px-3 py-2.5 text-[#DFE5EB] disabled:opacity-60 focus:border-[#EF233C] focus:outline-none"
                 />
               </div>
 
               <div className="pt-2 flex justify-end gap-3">
                 <button
                   type="button"
+                  disabled={isSubmittingConnection}
                   onClick={() => setIsAddConnectionOpen(false)}
-                  className="px-4 py-2 text-xs text-[#98A1AD] hover:text-[#DFE5EB] rounded-xl border border-[#252833] bg-[#20232C] cursor-pointer"
+                  className="px-4 py-2 text-xs text-[#98A1AD] hover:text-[#DFE5EB] rounded-xl border border-[#252833] bg-[#20232C] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-xl shadow-sm cursor-pointer"
+                  disabled={isSubmittingConnection}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shadow-sm cursor-pointer transition-colors"
                 >
-                  {t('connections.registerButton')}
+                  {isSubmittingConnection && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+                  <span>
+                    {isSubmittingConnection
+                      ? isFa ? 'در حال ساخت توکن...' : 'Generating Token...'
+                      : t('connections.registerButton')}
+                  </span>
                 </button>
               </div>
             </form>
@@ -590,8 +615,11 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         message={t('connections.deleteConnectionMessage')}
         confirmLabel={t('connections.deleteConnectionTitle')}
         isDestructive={true}
+        isLoading={isDeletingConnection}
         onConfirm={handleDeleteConnection}
-        onCancel={() => setDeletingConnectionId(null)}
+        onCancel={() => {
+          if (!isDeletingConnection) setDeletingConnectionId(null);
+        }}
       />
     </div>
   );

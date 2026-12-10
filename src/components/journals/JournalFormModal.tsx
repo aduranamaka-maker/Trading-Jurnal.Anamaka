@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { X, AlertCircle } from 'lucide-react';
+import { X, AlertCircle, Loader2 } from 'lucide-react';
 import { Journal, AccountType } from '../../types';
 import { useTranslation } from '../../i18n';
 
 interface JournalFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>) => void;
+  onSave: (data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>) => void | Promise<void>;
   editingJournal?: Journal | null;
 }
 
@@ -36,6 +36,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
   const [colorTag, setColorTag] = useState('#3B82F6');
   const [status, setStatus] = useState<'active' | 'archived'>('active');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (editingJournal) {
@@ -60,6 +61,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
       setStatus('active');
     }
     setErrors({});
+    setIsSaving(false);
   }, [editingJournal, isOpen]);
 
   if (!isOpen) return null;
@@ -75,28 +77,33 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (isSaving || !validate()) return;
 
     const numBal = parseFloat(initialBalance);
     const balanceDiff = editingJournal
       ? editingJournal.currentBalance - editingJournal.initialBalance
       : 0;
 
-    onSave({
-      name: name.trim(),
-      description: description.trim(),
-      accountType,
-      broker: broker.trim(),
-      accountLabel: accountLabel.trim() || broker.trim() || accountType,
-      currency,
-      initialBalance: numBal,
-      currentBalance: numBal + balanceDiff,
-      status,
-      colorTag,
-    });
-    onClose();
+    setIsSaving(true);
+    try {
+      await onSave({
+        name: name.trim(),
+        description: description.trim(),
+        accountType,
+        broker: broker.trim(),
+        accountLabel: accountLabel.trim() || broker.trim() || accountType,
+        currency,
+        initialBalance: numBal,
+        currentBalance: numBal + balanceDiff,
+        status,
+        colorTag,
+      });
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -112,8 +119,10 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
             </p>
           </div>
           <button
+            type="button"
+            disabled={isSaving}
             onClick={onClose}
-            className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
+            className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -276,16 +285,25 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
           <div className="pt-4 border-t border-[#252833] flex items-center justify-end gap-3">
             <button
               type="button"
+              disabled={isSaving}
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-medium text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-sm cursor-pointer"
+              disabled={isSaving}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-medium text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-60 disabled:cursor-not-allowed rounded-lg transition-colors shadow-sm cursor-pointer"
             >
-              {editingJournal ? t('journals.updateJournalBtn') : t('journals.createJournalBtn')}
+              {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+              <span>
+                {isSaving
+                  ? t('common.loading')
+                  : editingJournal
+                  ? t('journals.updateJournalBtn')
+                  : t('journals.createJournalBtn')}
+              </span>
             </button>
           </div>
         </form>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, ShieldCheck, Sun, Moon } from 'lucide-react';
+import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, ShieldCheck, Sun, Moon, Loader2 } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { AccountType } from '../types';
 import { BackgroundWaves } from '../components/common/BackgroundWaves';
@@ -225,10 +225,13 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-4 py-3 px-4 text-xs font-bold text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-50 rounded-xl transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mt-4 py-3 px-4 text-xs font-bold text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-60 disabled:cursor-not-allowed rounded-xl transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
-                <span>{t('common.loading')}</span>
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                  <span>{t('common.loading')}</span>
+                </>
               ) : (
                 <>
                   <span>{t('onboarding.createAccountButton')}</span>

@@ -17,6 +17,7 @@ import {
   Clock,
   DollarSign,
   Activity,
+  Loader2,
 } from 'lucide-react';
 import { ScreenshotMeta, Trade } from '../types';
 import {
@@ -35,7 +36,7 @@ interface TradeDetailPageProps {
   trade: Trade;
   journalName: string;
   onBack: () => void;
-  onSaveReview: (tradeId: string, updatedTrade: Partial<Trade>) => void;
+  onSaveReview: (tradeId: string, updatedTrade: Partial<Trade>) => void | Promise<void>;
   onOpenReplay: (trade: Trade) => void;
   onEditTrade?: (trade: Trade) => void;
   timeZone?: string;
@@ -54,6 +55,7 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
   const { formatDateTime: tzFormatDateTime, formatTime: tzFormatTime } = useTimezone();
   const isFa = language === 'fa';
   const [zoomedScreenshot, setZoomedScreenshot] = useState<string | null>(null);
+  const [isUploadingScreenshot, setIsUploadingScreenshot] = useState(false);
 
   const durationMin =
     trade.entryTime && trade.exitTime
@@ -476,35 +478,67 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 </span>
               </h2>
 
-              <label className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#EF233C] bg-[#EF233C]/10 hover:bg-[#EF233C]/20 rounded-lg border border-[#EF233C]/30 cursor-pointer transition-colors shadow-xs">
-                <Plus className="h-3.5 w-3.5" />
-                <span>{isFa ? 'افزودن تصویر' : 'Upload'}</span>
+              <label
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#EF233C] bg-[#EF233C]/10 rounded-lg border border-[#EF233C]/30 transition-colors shadow-xs ${
+                  isUploadingScreenshot
+                    ? 'opacity-60 cursor-not-allowed pointer-events-none'
+                    : 'hover:bg-[#EF233C]/20 cursor-pointer'
+                }`}
+              >
+                {isUploadingScreenshot ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {isUploadingScreenshot
+                    ? isFa
+                      ? 'در حال بارگذاری...'
+                      : 'Uploading...'
+                    : isFa
+                    ? 'افزودن تصویر'
+                    : 'Upload'}
+                </span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
+                  disabled={isUploadingScreenshot}
                   className="hidden"
                   onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
+                    const inputEl = e.currentTarget;
+                    const file = inputEl.files?.[0];
+                    if (!file || isUploadingScreenshot) return;
 
+                    setIsUploadingScreenshot(true);
                     try {
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        const base64Url = reader.result as string;
-                        const newSc: ScreenshotMeta = {
-                          id: `sc-${Date.now()}`,
-                          type: (trade.screenshots?.length || 0) === 0 ? 'ENTRY' : 'EXIT',
-                          timeframe: 'M5',
-                          timestamp: new Date().toISOString(),
-                          caption: `Manual Chart: ${file.name}`,
-                          url: base64Url,
+                      const base64Url = await new Promise<string>((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          if (typeof reader.result === 'string') {
+                            resolve(reader.result);
+                          } else {
+                            reject(new Error('Failed to read file'));
+                          }
                         };
-                        const updated = [...(trade.screenshots || []), newSc];
-                        onSaveReview(trade.id, { screenshots: updated });
+                        reader.onerror = () => reject(reader.error || new Error('Failed to read file'));
+                        reader.readAsDataURL(file);
+                      });
+
+                      const newSc: ScreenshotMeta = {
+                        id: `sc-${Date.now()}`,
+                        type: (trade.screenshots?.length || 0) === 0 ? 'ENTRY' : 'EXIT',
+                        timeframe: 'M5',
+                        timestamp: new Date().toISOString(),
+                        caption: `Manual Chart: ${file.name}`,
+                        url: base64Url,
                       };
-                      reader.readAsDataURL(file);
+                      const updated = [...(trade.screenshots || []), newSc];
+                      await onSaveReview(trade.id, { screenshots: updated });
                     } catch (err) {
                       console.error('Failed to read file:', err);
+                    } finally {
+                      inputEl.value = '';
+                      setIsUploadingScreenshot(false);
                     }
                   }}
                 />

@@ -21,6 +21,7 @@ import {
   Sun,
   Moon,
   Palette,
+  Loader2,
 } from 'lucide-react';
 import { Journal, UserSettings } from '../types';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
@@ -31,11 +32,11 @@ import { TIMEZONE_OPTIONS } from '../utils/timezoneUtils';
 
 interface SettingsPageProps {
   settings: UserSettings;
-  onUpdateSettings: (newSettings: Partial<UserSettings>) => void;
-  onExportJSON: () => void;
-  onExportCSV: () => void;
-  onResetSeedData: () => void;
-  onClearAllData: () => void;
+  onUpdateSettings: (newSettings: Partial<UserSettings>) => void | Promise<void>;
+  onExportJSON: () => void | Promise<void>;
+  onExportCSV: () => void | Promise<void>;
+  onResetSeedData: () => void | Promise<void>;
+  onClearAllData: () => void | Promise<void>;
   currentUser?: any | null;
   isCloudConfigured?: boolean;
   onImportLocalToCloud?: () => Promise<{ importedJournals: number; importedTrades: number }>;
@@ -44,8 +45,8 @@ interface SettingsPageProps {
   onSelectJournal?: (id: string) => void;
   onOpenNewJournal?: () => void;
   onEditJournal?: (journal: Journal) => void;
-  onDeleteJournal?: (id: string) => void;
-  onSignOut?: () => void;
+  onDeleteJournal?: (id: string) => void | Promise<void>;
+  onSignOut?: () => void | Promise<void>;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -89,6 +90,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [isImportConfirmOpen, setIsImportConfirmOpen] = useState(false);
   const [deletingJournalId, setDeletingJournalId] = useState<string | null>(null);
   const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
+  const [isSavingPrefs, setIsSavingPrefs] = useState(false);
+  const [isExportingCsv, setIsExportingCsv] = useState(false);
+  const [isExportingJson, setIsExportingJson] = useState(false);
 
   // Sync state if settings prop or currentUser changes
   useEffect(() => {
@@ -101,22 +105,48 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     }
   }, [currentUser?.email]);
 
-  const handleSavePreferences = (e: React.FormEvent) => {
+  const handleSavePreferences = async (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateSettings({
-      traderName,
-      email,
-      tradingBio,
-      experienceLevel,
-      currency,
-      timeZone,
-      dateFormat,
-      defaultRiskPercent: Number(defaultRiskPercent),
-      theme,
-      language,
-    });
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 2500);
+    if (isSavingPrefs) return;
+    setIsSavingPrefs(true);
+    try {
+      await onUpdateSettings({
+        traderName,
+        email,
+        tradingBio,
+        experienceLevel,
+        currency,
+        timeZone,
+        dateFormat,
+        defaultRiskPercent: Number(defaultRiskPercent),
+        theme,
+        language,
+      });
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 2500);
+    } finally {
+      setIsSavingPrefs(false);
+    }
+  };
+
+  const handleExportCsvClick = async () => {
+    if (isExportingCsv) return;
+    setIsExportingCsv(true);
+    try {
+      await onExportCSV();
+    } finally {
+      setIsExportingCsv(false);
+    }
+  };
+
+  const handleExportJsonClick = async () => {
+    if (isExportingJson) return;
+    setIsExportingJson(true);
+    try {
+      await onExportJSON();
+    } finally {
+      setIsExportingJson(false);
+    }
   };
 
   return (
@@ -562,10 +592,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="pt-2 flex justify-end">
             <button
               type="submit"
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)]"
+              disabled={isSavingPrefs}
+              className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Save className="h-3.5 w-3.5" />
-              <span>{t('settings.saveChanges')}</span>
+              {isSavingPrefs ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              ) : (
+                <Save className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {isSavingPrefs
+                  ? language === 'fa'
+                    ? 'در حال ذخیره...'
+                    : 'Saving...'
+                  : t('settings.saveChanges')}
+              </span>
             </button>
           </div>
         </form>
@@ -636,10 +677,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
             <button
               type="button"
-              onClick={onExportCSV}
-              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer shrink-0"
+              disabled={isExportingCsv}
+              onClick={handleExportCsvClick}
+              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <FileSpreadsheet className="h-4 w-4 text-[#EF233C]" />
+              {isExportingCsv ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#EF233C]" />
+              ) : (
+                <FileSpreadsheet className="h-4 w-4 text-[#EF233C]" />
+              )}
             </button>
           </div>
 
@@ -654,10 +700,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
             <button
               type="button"
-              onClick={onExportJSON}
-              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer shrink-0"
+              disabled={isExportingJson}
+              onClick={handleExportJsonClick}
+              className="p-2 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <FileJson className="h-4 w-4 text-[#EF233C]" />
+              {isExportingJson ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#EF233C]" />
+              ) : (
+                <FileJson className="h-4 w-4 text-[#EF233C]" />
+              )}
             </button>
           </div>
         </div>
@@ -674,9 +725,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         }
         confirmLabel={language === 'fa' ? 'حذف دائمی' : 'Delete Permanently'}
         isDestructive={true}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deletingJournalId && onDeleteJournal) {
-            onDeleteJournal(deletingJournalId);
+            await onDeleteJournal(deletingJournalId);
             setDeletingJournalId(null);
           }
         }}
@@ -693,9 +744,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         }
         confirmLabel={language === 'fa' ? 'خروج از حساب' : 'Sign Out'}
         isDestructive={true}
-        onConfirm={() => {
+        onConfirm={async () => {
+          if (onSignOut) await onSignOut();
           setIsSignOutConfirmOpen(false);
-          if (onSignOut) onSignOut();
         }}
         onCancel={() => setIsSignOutConfirmOpen(false)}
       />
@@ -706,8 +757,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         message={t('settings.resetConfirmMessage')}
         confirmLabel={t('settings.resetData')}
         isDestructive={false}
-        onConfirm={() => {
-          onResetSeedData();
+        onConfirm={async () => {
+          await onResetSeedData();
           setIsResetConfirmOpen(false);
         }}
         onCancel={() => setIsResetConfirmOpen(false)}
@@ -719,8 +770,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         message={t('settings.clearConfirmMessage')}
         confirmLabel={t('settings.clearAll')}
         isDestructive={true}
-        onConfirm={() => {
-          onClearAllData();
+        onConfirm={async () => {
+          await onClearAllData();
           setIsClearConfirmOpen(false);
         }}
         onCancel={() => setIsClearConfirmOpen(false)}

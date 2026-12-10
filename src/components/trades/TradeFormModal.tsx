@@ -14,6 +14,7 @@ import {
   Trash2,
   Image as ImageIcon,
   FileText,
+  Loader2,
 } from 'lucide-react';
 import { Journal, Trade, TradeDirection, TradeStatus, TradeGrade, ScreenshotMeta } from '../../types';
 import { useTranslation } from '../../i18n';
@@ -24,7 +25,7 @@ import { calculateTradeRMultiple, TRADE_GRADES, gradeToScore, scoreToGrade } fro
 interface TradeFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (tradeData: Partial<Trade>) => void;
+  onSave: (tradeData: Partial<Trade>) => void | Promise<void>;
   journals: Journal[];
   editingTrade?: Trade | null;
   strategies: string[];
@@ -101,6 +102,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
   const [setupGrade, setSetupGrade] = useState<TradeGrade>('A');
   const [exitReason, setExitReason] = useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSaving, setIsSaving] = useState(false);
 
   // --- STARRED & CUSTOM SYMBOLS (Item 7) ---
   const [starredSymbols, setStarredSymbols] = useState<string[]>(() => {
@@ -252,6 +254,7 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       setScreenshots([]);
     }
     setErrors({});
+    setIsSaving(false);
   }, [editingTrade, isOpen, journals]);
 
   // Toggle star for symbol
@@ -360,9 +363,9 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (isSaving || !validate()) return;
 
     const numEntry = parseFloat(entryPrice);
     const numExit = status === 'CLOSED' ? parseFloat(exitPrice) : undefined;
@@ -444,8 +447,13 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       },
     };
 
-    onSave(tradeData);
-    onClose();
+    setIsSaving(true);
+    try {
+      await onSave(tradeData);
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -462,8 +470,10 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
             </p>
           </div>
           <button
+            type="button"
+            disabled={isSaving}
             onClick={onClose}
-            className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
+            className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <X className="h-5 w-5" />
           </button>
@@ -1170,16 +1180,27 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
           <div className="pt-4 border-t border-[#252833] flex items-center justify-end gap-3">
             <button
               type="button"
+              disabled={isSaving}
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-sm cursor-pointer"
+              disabled={isSaving}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {editingTrade ? t('trades.saveChangesBtn') : t('trades.recordTradeBtn')}
+              {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
+              <span>
+                {isSaving
+                  ? isFa
+                    ? 'در حال ثبت...'
+                    : 'Saving...'
+                  : editingTrade
+                  ? t('trades.saveChangesBtn')
+                  : t('trades.recordTradeBtn')}
+              </span>
             </button>
           </div>
         </form>

@@ -402,38 +402,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           )}
         </div>
       </div>
-
-      {/* Call to action footer strip */}
-      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
-            <Plus className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-[#DFE5EB]">
-              {t('app.tagline')}
-            </h3>
-            <p className="text-xs text-[#98A1AD]">
-              {t('overview.reviewPrompt')}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onOpenNewJournal}
-            className="px-3.5 py-2 text-xs font-medium text-[#C8D0DA] hover:text-[#DFE5EB] rounded-lg border border-[#2D313E] bg-[#20232C] hover:bg-[#252833] transition-colors cursor-pointer"
-          >
-            {t('journals.createJournal')}
-          </button>
-          <button
-            onClick={onOpenNewTrade}
-            className="px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] cursor-pointer"
-          >
-            {t('header.logTrade')}
-          </button>
-        </div>
-      </div>
     </div>
   );
 };

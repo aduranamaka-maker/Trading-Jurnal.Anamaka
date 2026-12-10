@@ -37,7 +37,7 @@ interface TradesPageProps {
   onOpenTrade: (trade: Trade) => void;
   onOpenNewTrade: () => void;
   onEditTrade: (trade: Trade) => void;
-  onDeleteTrade: (id: string) => void;
+  onDeleteTrade: (id: string) => void | Promise<void>;
   onOpenReplay: (trade: Trade) => void;
   selectedJournalId: string;
   onSelectJournal: (id: string) => void;
@@ -1181,9 +1181,9 @@ export const TradesPage: React.FC<TradesPageProps> = ({
         message={t('trades.deleteConfirmMessage')}
         confirmLabel={t('trades.delete')}
         isDestructive={true}
-        onConfirm={() => {
+        onConfirm={async () => {
           if (deletingTradeId) {
-            onDeleteTrade(deletingTradeId);
+            await onDeleteTrade(deletingTradeId);
             setDeletingTradeId(null);
           }
         }}

@@ -13,6 +13,7 @@ import {
   Database,
   ChevronDown,
   Check,
+  Loader2,
 } from 'lucide-react';
 import { supabase, isSupabaseConfigured, getSupabaseConfigState } from '../lib/supabase';
 import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../i18n';
@@ -457,10 +458,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-50 rounded-xl transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full mt-2 py-2.5 px-4 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-60 disabled:cursor-not-allowed rounded-xl transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
-                <span>{t('auth.processing')}</span>
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                  <span>{t('auth.processing')}</span>
+                </>
               ) : (
                 <>
                   <span>

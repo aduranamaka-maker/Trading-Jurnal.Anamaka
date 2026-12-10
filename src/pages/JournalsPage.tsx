@@ -26,9 +26,9 @@ interface JournalsPageProps {
   journals: Journal[];
   trades: Trade[];
   onSelectJournal: (id: string) => void;
-  onCreateJournal: (data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>) => void;
-  onUpdateJournal: (id: string, updates: Partial<Journal>) => void;
-  onDeleteJournal: (id: string) => void;
+  onCreateJournal: (data: Omit<Journal, 'id' | 'createdAt' | 'updatedAt'>) => void | Promise<void>;
+  onUpdateJournal: (id: string, updates: Partial<Journal>) => void | Promise<void>;
+  onDeleteJournal: (id: string) => void | Promise<void>;
   onOpenTrade: (trade: Trade) => void;
   onOpenReplay: (trade: Trade) => void;
 }
@@ -92,9 +92,9 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
     setDeletingJournal(j);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (deletingJournal) {
-      onDeleteJournal(deletingJournal.id);
+      await onDeleteJournal(deletingJournal.id);
       if (inspectingJournalId === deletingJournal.id) {
         setInspectingJournalId(null);
       }
@@ -479,11 +479,11 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
         editingJournal={editingJournal}
-        onSave={(data) => {
+        onSave={async (data) => {
           if (editingJournal) {
-            onUpdateJournal(editingJournal.id, data);
+            await onUpdateJournal(editingJournal.id, data);
           } else {
-            onCreateJournal(data);
+            await onCreateJournal(data);
           }
         }}
       />
