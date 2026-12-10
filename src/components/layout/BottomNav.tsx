@@ -2,11 +2,10 @@ import React from 'react';
 import {
   BookOpen,
   Newspaper,
-  Video,
-  MessageSquare,
   GraduationCap,
   Settings,
 } from 'lucide-react';
+import { ReelsIcon, InstagramMessageIcon } from '../common/SocialIcons';
 import { useTranslation } from '../../i18n';
 
 export type MainSection =
@@ -31,8 +30,8 @@ interface BottomNavItem {
 const NAV_ITEMS: BottomNavItem[] = [
   { id: 'journal', labelKey: 'journal', icon: BookOpen },
   { id: 'news', labelKey: 'news', icon: Newspaper },
-  { id: 'video', labelKey: 'video', icon: Video },
-  { id: 'messages', labelKey: 'messages', icon: MessageSquare },
+  { id: 'video', labelKey: 'video', icon: ReelsIcon },
+  { id: 'messages', labelKey: 'messages', icon: InstagramMessageIcon },
   { id: 'education', labelKey: 'education', icon: GraduationCap },
   { id: 'settings', labelKey: 'settings', icon: Settings },
 ];
@@ -73,13 +72,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 title={label}
                 aria-label={label}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex items-center justify-center p-2.5 sm:p-3 rounded-xl transition-all duration-150 cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#EF233C]/50 ${
+                className={`relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl transition-all duration-150 cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#EF233C]/50 ${
                   isActive
                     ? 'bg-[#EF233C]/14 text-[#EF233C] border border-[#EF233C]/35 dark:bg-[#EF233C] dark:text-white dark:border-transparent dark:shadow-[0_2px_14px_rgba(239,35,60,0.45)]'
                     : 'text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] border border-transparent'
                 }`}
               >
-                <Icon className={`h-5 w-5 sm:h-5.5 sm:w-5.5 transition-transform duration-150 ${isActive ? 'scale-105' : 'group-hover:scale-105'}`} />
+                <Icon className={`h-5 w-5 sm:h-[22px] sm:w-[22px] shrink-0 transition-transform duration-150 ${isActive ? 'scale-105' : 'group-hover:scale-105'}`} />
               </button>
             </div>
           );

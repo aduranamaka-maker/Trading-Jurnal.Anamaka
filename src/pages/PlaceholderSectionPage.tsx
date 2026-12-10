@@ -1,17 +1,12 @@
 import React from 'react';
 import {
   Newspaper,
-  Video,
-  MessageSquare,
   GraduationCap,
   Sparkles,
   ArrowRight,
   ArrowLeft,
-  CheckCircle2,
-  Clock,
-  Layers,
 } from 'lucide-react';
-import { MainSection } from '../components/layout/BottomNav';
+import { ReelsIcon, InstagramMessageIcon } from '../components/common/SocialIcons';
 import { useTranslation } from '../i18n';
 
 interface PlaceholderSectionPageProps {
@@ -31,7 +26,6 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
       icon: React.ComponentType<{ className?: string }>;
       title: string;
       desc: string;
-      features: string[];
       accentColor: string;
       tag: string;
     }
@@ -40,35 +34,20 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
       icon: Newspaper,
       title: t('placeholder.newsTitle'),
       desc: t('placeholder.newsDesc'),
-      features: [
-        t('placeholder.newsFeature1'),
-        t('placeholder.newsFeature2'),
-        t('placeholder.newsFeature3'),
-      ],
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
       tag: 'Macro & Feed',
     },
     video: {
-      icon: Video,
+      icon: ReelsIcon,
       title: t('placeholder.videoTitle'),
       desc: t('placeholder.videoDesc'),
-      features: [
-        t('placeholder.videoFeature1'),
-        t('placeholder.videoFeature2'),
-        t('placeholder.videoFeature3'),
-      ],
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
       tag: 'Visual Breakdowns',
     },
     messages: {
-      icon: MessageSquare,
+      icon: InstagramMessageIcon,
       title: t('placeholder.messagesTitle'),
       desc: t('placeholder.messagesDesc'),
-      features: [
-        t('placeholder.messagesFeature1'),
-        t('placeholder.messagesFeature2'),
-        t('placeholder.messagesFeature3'),
-      ],
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
       tag: 'Collaboration',
     },
@@ -76,11 +55,6 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
       icon: GraduationCap,
       title: t('placeholder.educationTitle'),
       desc: t('placeholder.educationDesc'),
-      features: [
-        t('placeholder.educationFeature1'),
-        t('placeholder.educationFeature2'),
-        t('placeholder.educationFeature3'),
-      ],
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
       tag: 'Academy & Mastery',
     },
@@ -137,43 +111,6 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
               <span>{t('placeholder.backToJournal')}</span>
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Planned Feature Roadmap Cards */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#98A1AD] uppercase tracking-wider px-1">
-          <Layers className="h-4 w-4 text-[#EF233C]" />
-          <span>نقشه راه و قابلیت‌های کلیدی • Upcoming Capabilities</span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          {details.features.map((featureText, idx) => (
-            <div
-              key={idx}
-              className="tj-card flex flex-col justify-between p-4 rounded-xl border border-[#252833] bg-[#161820] hover:border-[#343847] transition-colors space-y-3"
-            >
-              <div className="flex items-start gap-3">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25 text-xs font-mono font-bold">
-                  0{idx + 1}
-                </div>
-                <p className="text-xs text-[#DFE5EB] leading-relaxed font-medium">
-                  {featureText}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 border-t border-[#252833] text-[11px] text-[#6C7482]">
-                <span className="inline-flex items-center gap-1 text-[#EF233C]">
-                  <CheckCircle2 className="h-3 w-3" />
-                  <span>Q2 Planned</span>
-                </span>
-                <span className="inline-flex items-center gap-1 font-mono">
-                  <Clock className="h-3 w-3" />
-                  <span>v4.2</span>
-                </span>
-              </div>
-            </div>
-          ))}
         </div>
       </div>
     </div>

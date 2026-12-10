@@ -10,10 +10,9 @@ import {
   ArrowLeft,
   Settings as SettingsIcon,
   Newspaper,
-  Video,
-  MessageSquare,
   GraduationCap,
 } from 'lucide-react';
+import { ReelsIcon, InstagramMessageIcon } from '../common/SocialIcons';
 import { MainSection } from './BottomNav';
 import { useTranslation } from '../../i18n';
 
@@ -152,8 +151,8 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
     'video' | 'messages' | 'education',
     { icon: React.ComponentType<{ className?: string }>; titleKey: string }
   > = {
-    video: { icon: Video, titleKey: 'bottomNav.video' },
-    messages: { icon: MessageSquare, titleKey: 'bottomNav.messages' },
+    video: { icon: ReelsIcon, titleKey: 'bottomNav.video' },
+    messages: { icon: InstagramMessageIcon, titleKey: 'bottomNav.messages' },
     education: { icon: GraduationCap, titleKey: 'bottomNav.education' },
   };
 
