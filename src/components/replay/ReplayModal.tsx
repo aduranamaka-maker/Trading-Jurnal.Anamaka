@@ -366,6 +366,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
                 currentReplayTime={currentReplayTime}
                 entryCandleTime={entryCandleTime}
                 exitCandleTime={exitCandleTime}
+                timeframe={selectedTimeframe}
                 height={460}
                 theme={theme}
               />

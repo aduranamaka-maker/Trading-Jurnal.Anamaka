@@ -9,9 +9,10 @@ import {
   CandlestickSeries,
   HistogramSeries,
 } from 'lightweight-charts';
-import { CandleBar, Trade } from '../../types';
+import { CandleBar, ReplayTimeframe, Trade } from '../../types';
 import { formatCurrency, formatPrice } from '../../utils/calculations';
-import { formatUtcTime } from '../../utils/replayEngine';
+import { formatUtcTime, parseUtcTimestampSec } from '../../utils/replayEngine';
+import { ReplayPositionData, ReplayPositionPrimitive } from './ReplayPositionPrimitive';
 
 interface ReplayCandleChartProps {
   bars: CandleBar[];
@@ -19,6 +20,7 @@ interface ReplayCandleChartProps {
   currentReplayTime?: number;
   entryCandleTime?: number;
   exitCandleTime?: number;
+  timeframe?: ReplayTimeframe;
   height?: number;
   theme?: 'dark' | 'light';
 }
@@ -29,6 +31,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
   currentReplayTime,
   entryCandleTime,
   exitCandleTime,
+  timeframe = 'M5',
   height = 480,
   theme = 'dark',
 }) => {
@@ -36,8 +39,42 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const positionPrimitiveRef = useRef<ReplayPositionPrimitive | null>(null);
 
   const [hoveredBar, setHoveredBar] = useState<CandleBar | null>(null);
+
+  const buildPositionData = (): ReplayPositionData => {
+    const entryTimeSec = parseUtcTimestampSec(trade.entryTime);
+    const exitTimeSec = parseUtcTimestampSec(trade.exitTime);
+    const hasValidSLTP =
+      typeof trade.stopLoss === 'number' &&
+      Number.isFinite(trade.stopLoss) &&
+      trade.stopLoss > 0 &&
+      typeof trade.takeProfit === 'number' &&
+      Number.isFinite(trade.takeProfit) &&
+      trade.takeProfit > 0 &&
+      typeof trade.entryPrice === 'number' &&
+      Number.isFinite(trade.entryPrice) &&
+      trade.entryPrice > 0 &&
+      entryTimeSec > 0;
+
+    return {
+      enabled: hasValidSLTP,
+      direction: trade.direction,
+      symbol: trade.symbol,
+      entryPrice: trade.entryPrice,
+      stopLoss: trade.stopLoss || 0,
+      takeProfit: trade.takeProfit || 0,
+      exitPrice: trade.exitPrice,
+      entryTimeSec,
+      exitTimeSec,
+      isOpenTrade: trade.status === 'OPEN' || !exitTimeSec || exitTimeSec <= entryTimeSec,
+      bars,
+      timeframe,
+      currentReplayTime: currentReplayTime || entryTimeSec,
+      theme,
+    };
+  };
 
   // Initialize Lightweight Chart
   useEffect(() => {
@@ -78,6 +115,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
         borderColor: isDark ? '#252833' : '#D2DAE2',
         timeVisible: true,
         secondsVisible: false,
+        rightOffset: 6,
       },
       rightPriceScale: {
         borderColor: isDark ? '#252833' : '#D2DAE2',
@@ -108,6 +146,13 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
         });
 
     candleSeriesRef.current = candleSeries;
+
+    // Attach TradingView-style Long/Short Position box primitive
+    const positionPrimitive = new ReplayPositionPrimitive(buildPositionData());
+    if (typeof (candleSeries as any).attachPrimitive === 'function') {
+      (candleSeries as any).attachPrimitive(positionPrimitive);
+    }
+    positionPrimitiveRef.current = positionPrimitive;
 
     // Volume Series
     const volumeSeries = (chart as any).addSeries
@@ -205,10 +250,18 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
 
     return () => {
       resizeObserver.disconnect();
+      if (positionPrimitiveRef.current && candleSeriesRef.current && typeof (candleSeriesRef.current as any).detachPrimitive === 'function') {
+        try {
+          (candleSeriesRef.current as any).detachPrimitive(positionPrimitiveRef.current);
+        } catch {
+          // ignore cleanup failure if chart already disposed
+        }
+      }
       chart.remove();
       chartRef.current = null;
       candleSeriesRef.current = null;
       volumeSeriesRef.current = null;
+      positionPrimitiveRef.current = null;
     };
   }, [trade, height]); // Re-create if trade changes
 
@@ -292,7 +345,11 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
     if ((candleSeriesRef.current as any).setMarkers) {
       (candleSeriesRef.current as any).setMarkers(markers);
     }
-  }, [bars, entryCandleTime, exitCandleTime, trade]);
+
+    if (positionPrimitiveRef.current) {
+      positionPrimitiveRef.current.updateData(buildPositionData());
+    }
+  }, [bars, entryCandleTime, exitCandleTime, trade, currentReplayTime, timeframe, theme]);
 
   const activeBar = hoveredBar || (bars.length > 0 ? bars[bars.length - 1] : null);
 
