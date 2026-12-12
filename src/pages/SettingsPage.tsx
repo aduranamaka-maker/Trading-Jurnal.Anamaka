@@ -22,13 +22,25 @@ import {
   Moon,
   Palette,
   Loader2,
+  Upload,
+  FileArchive,
+  AlertCircle,
+  HardDriveUpload,
+  X,
 } from 'lucide-react';
-import { Journal, UserSettings } from '../types';
+import { Journal, Trade, UserSettings } from '../types';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { applyTheme } from '../utils/theme';
 import { useTranslation, Language, SUPPORTED_LANGUAGES } from '../i18n';
 import { formatCurrency } from '../utils/calculations';
 import { TIMEZONE_OPTIONS } from '../utils/timezoneUtils';
+import { importMt5HistoryToJournal } from '../services/mt5ImportService';
+import {
+  BackupInspectionResult,
+  exportFullBackupZip,
+  inspectFullBackupZip,
+  restoreFullBackupZip,
+} from '../services/fullBackupService';
 
 interface SettingsPageProps {
   settings: UserSettings;
@@ -38,6 +50,9 @@ interface SettingsPageProps {
   onResetSeedData: () => void | Promise<void>;
   onClearAllData: () => void | Promise<void>;
   currentUser?: any | null;
+  userId?: string;
+  trades?: Trade[];
+  onDataImported?: () => Promise<void> | void;
   isCloudConfigured?: boolean;
   onImportLocalToCloud?: () => Promise<{ importedJournals: number; importedTrades: number }>;
   journals?: Journal[];
@@ -57,6 +72,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onResetSeedData,
   onClearAllData,
   currentUser,
+  userId = 'demo_local',
+  trades = [],
+  onDataImported,
   isCloudConfigured = false,
   onImportLocalToCloud,
   journals = [],
@@ -94,6 +112,32 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [isExportingCsv, setIsExportingCsv] = useState(false);
   const [isExportingJson, setIsExportingJson] = useState(false);
 
+  // MT5 CSV/HTML Import State
+  const mt5FileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [mt5TargetJournalId, setMt5TargetJournalId] = useState<string>(() =>
+    selectedJournalId !== 'all' ? selectedJournalId : journals[0]?.id || ''
+  );
+  const [isImportingMt5, setIsImportingMt5] = useState(false);
+  const [mt5StatusMsg, setMt5StatusMsg] = useState<{
+    type: 'success' | 'warning' | 'error';
+    text: string;
+  } | null>(null);
+
+  // Full Backup / Restore ZIP State
+  const zipFileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [isExportingZip, setIsExportingZip] = useState(false);
+  const [isInspectingZip, setIsInspectingZip] = useState(false);
+  const [isRestoringZip, setIsRestoringZip] = useState(false);
+  const [backupProgressLabel, setBackupProgressLabel] = useState<string | null>(null);
+  const [backupStatusMsg, setBackupStatusMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<{
+    file: File;
+    inspection: BackupInspectionResult;
+  } | null>(null);
+
   // Sync state if settings prop or currentUser changes
   useEffect(() => {
     setTheme(settings.theme);
@@ -104,6 +148,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       setEmail(currentUser.email);
     }
   }, [currentUser?.email]);
+
+  useEffect(() => {
+    if (selectedJournalId && selectedJournalId !== 'all' && journals.some((j) => j.id === selectedJournalId)) {
+      setMt5TargetJournalId(selectedJournalId);
+    } else if (!mt5TargetJournalId || !journals.some((j) => j.id === mt5TargetJournalId)) {
+      setMt5TargetJournalId(journals[0]?.id || '');
+    }
+  }, [selectedJournalId, journals, mt5TargetJournalId]);
 
   const handleSavePreferences = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +198,160 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       await onExportJSON();
     } finally {
       setIsExportingJson(false);
+    }
+  };
+
+  const mapBackupStageLabel = (stage: string): string => {
+    switch (stage) {
+      case 'collecting_data':
+        return t('settings.backupStageCollecting');
+      case 'packaging_screenshots':
+        return t('settings.backupStageScreenshots');
+      case 'packaging_candles':
+        return t('settings.backupStageCandles');
+      case 'compressing_zip':
+        return t('settings.backupStageCompressing');
+      case 'reading_archive':
+        return t('settings.restoreStageReading');
+      case 'restoring_settings':
+        return t('settings.restoreStageSettings');
+      case 'restoring_journals':
+        return t('settings.restoreStageJournals');
+      case 'restoring_trades':
+        return t('settings.restoreStageTrades');
+      case 'restoring_candles':
+        return t('settings.restoreStageCandles');
+      default:
+        return t('common.loading');
+    }
+  };
+
+  const handleMt5FileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || isImportingMt5) return;
+
+    setMt5StatusMsg(null);
+    setIsImportingMt5(true);
+    try {
+      const summary = await importMt5HistoryToJournal(file, mt5TargetJournalId, trades);
+      await onDataImported?.();
+
+      if (summary.importedCount === 0) {
+        setMt5StatusMsg({
+          type: 'warning',
+          text: t('settings.mt5ImportZeroWarning').replace(
+            '{duplicates}',
+            String(summary.skippedDuplicatesCount)
+          ),
+        });
+      } else {
+        setMt5StatusMsg({
+          type: 'success',
+          text: t('settings.mt5ImportSuccess')
+            .replace('{imported}', String(summary.importedCount))
+            .replace('{format}', summary.format)
+            .replace('{duplicates}', String(summary.skippedDuplicatesCount)),
+        });
+      }
+    } catch (err: any) {
+      setMt5StatusMsg({
+        type: 'error',
+        text: err?.message || t('common.error'),
+      });
+    } finally {
+      setIsImportingMt5(false);
+    }
+  };
+
+  const handleExportFullZipClick = async () => {
+    if (isExportingZip || isRestoringZip) return;
+    setBackupStatusMsg(null);
+    setIsExportingZip(true);
+    setBackupProgressLabel(t('settings.backupStageCollecting'));
+    try {
+      const { blob, filename, manifest } = await exportFullBackupZip({
+        userId,
+        onProgress: (stage) => setBackupProgressLabel(mapBackupStageLabel(stage)),
+      });
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      setBackupStatusMsg({
+        type: 'success',
+        text: t('settings.backupExportSuccess')
+          .replace('{journals}', String(manifest.counts.journals))
+          .replace('{trades}', String(manifest.counts.trades))
+          .replace('{screenshots}', String(manifest.counts.screenshots))
+          .replace('{candles}', String(manifest.counts.candleBars)),
+      });
+    } catch (err: any) {
+      setBackupStatusMsg({
+        type: 'error',
+        text: err?.message || t('common.error'),
+      });
+    } finally {
+      setIsExportingZip(false);
+      setBackupProgressLabel(null);
+    }
+  };
+
+  const handleZipFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || isInspectingZip || isRestoringZip) return;
+
+    setBackupStatusMsg(null);
+    setIsInspectingZip(true);
+    try {
+      const inspection = await inspectFullBackupZip(file);
+      setPendingRestore({ file, inspection });
+    } catch (err: any) {
+      setBackupStatusMsg({
+        type: 'error',
+        text: err?.message || t('common.error'),
+      });
+    } finally {
+      setIsInspectingZip(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestore || isRestoringZip) return;
+    setIsRestoringZip(true);
+    setBackupProgressLabel(t('settings.restoreStageReading'));
+    try {
+      const summary = await restoreFullBackupZip(pendingRestore.file, {
+        userId,
+        onProgress: (stage) => setBackupProgressLabel(mapBackupStageLabel(stage)),
+      });
+      setPendingRestore(null);
+      await onDataImported?.();
+
+      setBackupStatusMsg({
+        type: 'success',
+        text: t('settings.restoreSuccessSummary')
+          .replace('{journals}', String(summary.journalsRestored))
+          .replace('{trades}', String(summary.tradesRestored))
+          .replace('{screenshots}', String(summary.screenshotsRestored))
+          .replace('{candles}', String(summary.candleBarsRestored)),
+      });
+    } catch (err: any) {
+      setPendingRestore(null);
+      setBackupStatusMsg({
+        type: 'error',
+        text: err?.message || t('common.error'),
+      });
+    } finally {
+      setIsRestoringZip(false);
+      setBackupProgressLabel(null);
     }
   };
 
@@ -655,9 +861,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* SECTION 4: DATA EXPORT & HOUSEKEEPING                                     */}
+      {/* SECTION 4: MT5 IMPORT, FULL ZIP BACKUP & DATA EXPORT                      */}
       {/* ========================================================================= */}
-      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-4">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-6 space-y-5">
         <div className="flex items-center gap-2.5 border-b border-[#252833] pb-3">
           <Download className="h-4 w-4 text-[#EF233C]" />
           <h2 className="text-sm font-semibold text-[#DFE5EB]">
@@ -665,6 +871,187 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </h2>
         </div>
 
+        {/* 4A: Import from MetaTrader 5 (CSV / HTML) */}
+        <div className="rounded-xl border border-[#252833] bg-[#0D0E12] p-4 space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
+              <FileSpreadsheet className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-xs font-semibold text-[#DFE5EB]">
+                {t('settings.mt5ImportTitle')}
+              </h3>
+              <p className="text-[11px] text-[#98A1AD] mt-0.5 leading-relaxed">
+                {t('settings.mt5ImportDesc')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 pt-1">
+            <div className="flex-1 min-w-0">
+              <label className="block text-[11px] font-medium text-[#C8D0DA] mb-1">
+                {t('settings.mt5TargetJournal')}
+              </label>
+              <select
+                value={mt5TargetJournalId}
+                onChange={(e) => setMt5TargetJournalId(e.target.value)}
+                disabled={isImportingMt5 || journals.length === 0}
+                className="w-full rounded-lg border border-[#2D313E] bg-[#161820] px-3 py-2 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer disabled:opacity-50"
+              >
+                {journals.length === 0 ? (
+                  <option value="">{t('settings.mt5NoJournalsWarning')}</option>
+                ) : (
+                  journals.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.name} {j.accountLabel ? `(${j.accountLabel})` : ''}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <input
+              ref={mt5FileInputRef}
+              type="file"
+              accept=".csv,.html,.htm,.txt"
+              onChange={handleMt5FileChange}
+              className="hidden"
+            />
+
+            <button
+              type="button"
+              disabled={isImportingMt5 || !mt5TargetJournalId || journals.length === 0}
+              onClick={() => mt5FileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)] disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+            >
+              {isImportingMt5 ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                  <span>{t('settings.mt5Importing')}</span>
+                </>
+              ) : (
+                <>
+                  <Upload className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t('settings.mt5UploadButton')}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {mt5StatusMsg && (
+            <div
+              className={`rounded-lg border px-3 py-2 text-[11px] flex items-center gap-2 ${
+                mt5StatusMsg.type === 'success'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                  : mt5StatusMsg.type === 'warning'
+                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-400'
+              }`}
+            >
+              {mt5StatusMsg.type === 'error' ? (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{mt5StatusMsg.text}</span>
+            </div>
+          )}
+        </div>
+
+        {/* 4B: Full Backup & Restore (ZIP Archive) */}
+        <div className="rounded-xl border border-[#252833] bg-[#0D0E12] p-4 space-y-3">
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
+              <FileArchive className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-xs font-semibold text-[#DFE5EB]">
+                {t('settings.fullBackupTitle')}
+              </h3>
+              <p className="text-[11px] text-[#98A1AD] mt-0.5 leading-relaxed">
+                {t('settings.fullBackupDesc')}
+              </p>
+            </div>
+          </div>
+
+          <input
+            ref={zipFileInputRef}
+            type="file"
+            accept=".zip,application/zip"
+            onChange={handleZipFileSelect}
+            className="hidden"
+          />
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              disabled={isExportingZip || isInspectingZip || isRestoringZip}
+              onClick={handleExportFullZipClick}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)] disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isExportingZip ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                  <span>{t('settings.exportingFullZip')}</span>
+                </>
+              ) : (
+                <>
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t('settings.exportFullZipButton')}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={isExportingZip || isInspectingZip || isRestoringZip}
+              onClick={() => zipFileInputRef.current?.click()}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-[#DFE5EB] bg-[#161820] hover:bg-[#20232C] border border-[#343847] rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isInspectingZip || isRestoringZip ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EF233C] shrink-0" />
+                  <span>
+                    {isInspectingZip
+                      ? t('settings.inspectingFullZip')
+                      : t('settings.restoringFullZip')}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <HardDriveUpload className="h-3.5 w-3.5 text-[#EF233C] shrink-0" />
+                  <span>{t('settings.restoreFullZipButton')}</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {backupProgressLabel && (isExportingZip || isRestoringZip) && (
+            <div className="flex items-center gap-2 text-[11px] text-[#98A1AD] pt-0.5">
+              <Loader2 className="h-3 w-3 animate-spin text-[#EF233C] shrink-0" />
+              <span>{backupProgressLabel}</span>
+            </div>
+          )}
+
+          {backupStatusMsg && (
+            <div
+              className={`rounded-lg border px-3 py-2 text-[11px] flex items-center gap-2 ${
+                backupStatusMsg.type === 'success'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-400'
+              }`}
+            >
+              {backupStatusMsg.type === 'error' ? (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span>{backupStatusMsg.text}</span>
+            </div>
+          )}
+        </div>
+
+        {/* 4C: Quick CSV / JSON Exports */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12]">
             <div>
@@ -776,6 +1163,110 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         }}
         onCancel={() => setIsClearConfirmOpen(false)}
       />
+
+      {/* Full Backup Restore Preview & Confirmation Modal */}
+      {pendingRestore && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-xl border border-[#252833] bg-[#181A21] p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C]">
+                  <FileArchive className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#DFE5EB]">
+                    {t('settings.restoreConfirmTitle')}
+                  </h3>
+                  <p className="text-[11px] text-[#98A1AD] mt-0.5">
+                    {t('settings.restoreConfirmDesc')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isRestoringZip}
+                onClick={() => setPendingRestore(null)}
+                className="text-[#6C7482] hover:text-[#DFE5EB] p-1 disabled:opacity-40 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-center">
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatJournals')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.journalsCount}
+                </span>
+              </div>
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatTrades')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.tradesCount}
+                </span>
+              </div>
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatReviews')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.reviewsCount}
+                </span>
+              </div>
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatScreenshots')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.screenshotsCount}
+                </span>
+              </div>
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5 col-span-2 sm:col-span-2">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatCandles')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.candleBarsCount.toLocaleString()}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[#252833] bg-[#0D0E12] px-3 py-2 text-[11px] text-[#98A1AD] flex items-center justify-between gap-2 font-mono">
+              <span>{t('settings.backupVersionLabel')}: v{pendingRestore.inspection.version}</span>
+              {pendingRestore.inspection.exportedAt && (
+                <span>{pendingRestore.inspection.exportedAt.slice(0, 10)}</span>
+              )}
+            </div>
+
+            {isRestoringZip && backupProgressLabel && (
+              <div className="flex items-center gap-2 text-xs text-[#C8D0DA]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EF233C] shrink-0" />
+                <span>{backupProgressLabel}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isRestoringZip}
+                onClick={() => setPendingRestore(null)}
+                className="px-4 py-2 text-xs font-medium text-[#C8D0DA] rounded-lg border border-[#343847] bg-[#20232C] hover:bg-[#2D313E] disabled:opacity-50 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={isRestoringZip}
+                onClick={handleConfirmRestore}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {isRestoringZip ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                    <span>{t('settings.restoringFullZip')}</span>
+                  </>
+                ) : (
+                  <span>{t('settings.restoreConfirmAction')}</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

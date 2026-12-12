@@ -88,18 +88,43 @@ class ReplayCacheService {
             return;
           }
 
-          // Find candidate dataset covering startSec and endSec
+          // 1. Prefer a record whose range covers [startSec, endSec]
           for (const rec of records) {
-            // Strictly check ownership
             if (rec.userId !== safeUser) continue;
-
-            // Check if record covers the requested range
             if (rec.startTime <= startSec && rec.endTime >= endSec && rec.bars && rec.bars.length > 0) {
-              // Update access timestamp asynchronously
               this.touchRecord(rec.cacheKey).catch(() => {});
-              resolve(rec.bars);
+              if (rec.bars.length > 3000) {
+                const sliced = rec.bars.filter((b) => b.time >= startSec && b.time <= endSec);
+                resolve(sliced.length > 0 ? sliced : rec.bars);
+              } else {
+                resolve(rec.bars);
+              }
               return;
             }
+          }
+
+          // 2. Fallback: assemble overlapping bars from restored/partial records matching [startSec, endSec]
+          const mergedByTime = new Map<number, CandleBar>();
+          let matchedAny = false;
+          for (const rec of records) {
+            if (rec.userId !== safeUser || !rec.bars || rec.bars.length === 0) continue;
+            const recMin = Math.min(rec.startTime, rec.bars[0].time);
+            const recMax = Math.max(rec.endTime, rec.bars[rec.bars.length - 1].time);
+            if (recMax < startSec || recMin > endSec) continue;
+
+            for (const bar of rec.bars) {
+              if (bar.time >= startSec && bar.time <= endSec) {
+                mergedByTime.set(bar.time, bar);
+                matchedAny = true;
+              }
+            }
+            this.touchRecord(rec.cacheKey).catch(() => {});
+          }
+
+          if (matchedAny && mergedByTime.size > 0) {
+            const sorted = Array.from(mergedByTime.values()).sort((a, b) => a.time - b.time);
+            resolve(sorted);
+            return;
           }
 
           resolve(null);
@@ -206,6 +231,73 @@ class ReplayCacheService {
         }
       };
     } catch {}
+  }
+
+  /**
+   * Export all cached candle datasets belonging to a user for backup packaging.
+   */
+  async exportAllUserCandles(userId: string): Promise<
+    Array<{
+      symbol: string;
+      timeframe: ReplayTimeframe;
+      startTime: number;
+      endTime: number;
+      bars: CandleBar[];
+    }>
+  > {
+    try {
+      const db = await this.getDB();
+      const safeUser = (userId || 'demo_local').trim().toLowerCase();
+
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const index = store.index('by_user');
+        const req = index.getAll(safeUser);
+
+        req.onsuccess = () => {
+          const records: CachedDatasetRecord[] = req.result || [];
+          const results = records
+            .filter((rec) => rec.userId === safeUser && Array.isArray(rec.bars) && rec.bars.length > 0)
+            .map((rec) => ({
+              symbol: rec.symbol,
+              timeframe: rec.timeframe,
+              startTime: rec.startTime,
+              endTime: rec.endTime,
+              bars: rec.bars,
+            }));
+          resolve(results);
+        };
+        req.onerror = () => resolve([]);
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Restore multiple candle datasets into IndexedDB under the target user ID.
+   */
+  async importCandles(
+    userId: string,
+    datasets: Array<{
+      symbol: string;
+      timeframe: ReplayTimeframe;
+      startTime: number;
+      endTime: number;
+      bars: CandleBar[];
+    }>
+  ): Promise<number> {
+    let savedDatasets = 0;
+    for (const ds of datasets) {
+      if (!ds.symbol || !ds.timeframe || !Array.isArray(ds.bars) || ds.bars.length === 0) continue;
+      const startSec = Number.isFinite(ds.startTime) && ds.startTime > 0 ? ds.startTime : ds.bars[0].time;
+      const endSec =
+        Number.isFinite(ds.endTime) && ds.endTime > 0 ? ds.endTime : ds.bars[ds.bars.length - 1].time;
+      await this.saveCandles(userId, ds.symbol, ds.timeframe, startSec, endSec, ds.bars);
+      savedDatasets++;
+    }
+    return savedDatasets;
   }
 
   /**

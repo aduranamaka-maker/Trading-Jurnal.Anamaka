@@ -457,6 +457,8 @@ export default function App() {
           onCreateAccount={handleCreateInitialAccount}
           onSignOut={handleSignOut}
           userEmail={currentUser.email}
+          userId={currentUser.id}
+          onRestoreComplete={loadData}
           currentTheme={settings.theme}
           onToggleTheme={handleToggleTheme}
         />
@@ -536,6 +538,9 @@ export default function App() {
               onResetSeedData={handleResetSeedData}
               onClearAllData={handleClearAllData}
               currentUser={currentUser}
+              userId={currentUser?.id || 'demo_local'}
+              trades={trades}
+              onDataImported={loadData}
               isCloudConfigured={isCloudConfigured}
               onImportLocalToCloud={handleImportLocalToCloud}
               journals={journals}

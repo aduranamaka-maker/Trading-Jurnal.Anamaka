@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
-import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, ShieldCheck, Sun, Moon, Loader2 } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, Sun, Moon, Loader2, FileArchive, HardDriveUpload, X } from 'lucide-react';
 import { useTranslation } from '../i18n';
 import { AccountType } from '../types';
 import { BackgroundWaves } from '../components/common/BackgroundWaves';
+import {
+  BackupInspectionResult,
+  inspectFullBackupZip,
+  restoreFullBackupZip,
+} from '../services/fullBackupService';
 
 interface OnboardingAccountPageProps {
   onCreateAccount: (data: {
@@ -14,6 +19,8 @@ interface OnboardingAccountPageProps {
   }) => Promise<void>;
   onSignOut: () => void;
   userEmail?: string;
+  userId?: string;
+  onRestoreComplete?: () => Promise<void> | void;
   currentTheme?: 'dark' | 'light';
   onToggleTheme?: () => void;
 }
@@ -22,6 +29,8 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
   onCreateAccount,
   onSignOut,
   userEmail,
+  userId = 'demo_local',
+  onRestoreComplete,
   currentTheme = 'dark',
   onToggleTheme,
 }) => {
@@ -34,6 +43,46 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const zipInputRef = useRef<HTMLInputElement | null>(null);
+  const [inspectingZip, setInspectingZip] = useState(false);
+  const [restoringZip, setRestoringZip] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<{
+    file: File;
+    inspection: BackupInspectionResult;
+  } | null>(null);
+
+  const handleZipSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || inspectingZip || restoringZip) return;
+    setErrorMsg(null);
+    setInspectingZip(true);
+    try {
+      const inspection = await inspectFullBackupZip(file);
+      setPendingRestore({ file, inspection });
+    } catch (err: any) {
+      setErrorMsg(err?.message || t('common.error'));
+    } finally {
+      setInspectingZip(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestore || restoringZip) return;
+    setRestoringZip(true);
+    setErrorMsg(null);
+    try {
+      await restoreFullBackupZip(pendingRestore.file, { userId });
+      setPendingRestore(null);
+      await onRestoreComplete?.();
+    } catch (err: any) {
+      setPendingRestore(null);
+      setErrorMsg(err?.message || t('common.error'));
+    } finally {
+      setRestoringZip(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -224,7 +273,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || restoringZip || inspectingZip}
               className="w-full mt-4 py-3 px-4 text-xs font-bold text-white bg-[#EF233C] hover:bg-[#D90429] disabled:opacity-60 disabled:cursor-not-allowed rounded-xl transition-colors shadow-[0_2px_10px_rgba(239,35,60,0.28)] flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
@@ -240,8 +289,118 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
               )}
             </button>
           </form>
+
+          {onRestoreComplete && (
+            <div className="mt-5 pt-4 border-t border-[#252833] text-center space-y-2.5">
+              <p className="text-[11px] text-[#98A1AD]">{t('onboarding.restoreOrText')}</p>
+              <input
+                ref={zipInputRef}
+                type="file"
+                accept=".zip,application/zip"
+                onChange={handleZipSelect}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={loading || inspectingZip || restoringZip}
+                onClick={() => zipInputRef.current?.click()}
+                className="w-full py-2.5 px-4 text-xs font-semibold text-[#DFE5EB] bg-[#0D0E12] hover:bg-[#20232C] border border-[#2D313E] rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {inspectingZip || restoringZip ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#EF233C] shrink-0" />
+                    <span>
+                      {inspectingZip ? t('settings.inspectingFullZip') : t('settings.restoringFullZip')}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <HardDriveUpload className="h-3.5 w-3.5 text-[#EF233C] shrink-0" />
+                    <span>{t('onboarding.restoreFromBackupButton')}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </main>
+
+      {pendingRestore && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-xl border border-[#252833] bg-[#181A21] p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C]">
+                  <FileArchive className="h-4 w-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#DFE5EB]">
+                    {t('settings.restoreConfirmTitle')}
+                  </h3>
+                  <p className="text-[11px] text-[#98A1AD] mt-0.5">
+                    {t('settings.restoreConfirmDesc')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={restoringZip}
+                onClick={() => setPendingRestore(null)}
+                className="text-[#6C7482] hover:text-[#DFE5EB] p-1 disabled:opacity-40 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-center">
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatJournals')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.journalsCount}
+                </span>
+              </div>
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatTrades')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.tradesCount}
+                </span>
+              </div>
+              <div className="rounded-lg border border-[#252833] bg-[#0D0E12] p-2.5">
+                <span className="block text-[10px] text-[#98A1AD]">{t('settings.restoreStatScreenshots')}</span>
+                <span className="font-mono text-sm font-bold text-[#DFE5EB]">
+                  {pendingRestore.inspection.screenshotsCount}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={restoringZip}
+                onClick={() => setPendingRestore(null)}
+                className="px-4 py-2 text-xs font-medium text-[#C8D0DA] rounded-lg border border-[#343847] bg-[#20232C] hover:bg-[#2D313E] disabled:opacity-50 cursor-pointer"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={restoringZip}
+                onClick={handleConfirmRestore}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {restoringZip ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                    <span>{t('settings.restoringFullZip')}</span>
+                  </>
+                ) : (
+                  <span>{t('settings.restoreConfirmAction')}</span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Footer */}
       <footer className="relative z-10 w-full py-3 px-4 text-center text-[11px] text-[#6C7482] border-t border-[#252833]">
