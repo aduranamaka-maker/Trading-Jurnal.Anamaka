@@ -37,6 +37,9 @@ import { TimezoneProvider } from './contexts/TimezoneContext';
 import { AlertCircle, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { mt5DeliveryService } from './services/mt5DeliveryService';
 import { BackgroundWaves } from './components/common/BackgroundWaves';
+import { useAnnouncements } from './hooks/useAnnouncements';
+import { AnnouncementHeaderBar } from './components/announcements/AnnouncementHeaderBar';
+import { AnnouncementModal } from './components/announcements/AnnouncementModal';
 
 export default function App() {
   const [mainSection, setMainSection] = useState<MainSection>('journal');
@@ -60,6 +63,15 @@ export default function App() {
   const [editingTrade, setEditingTrade] = useState<Trade | null>(null);
   const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
   const [editingJournal, setEditingJournal] = useState<Journal | null>(null);
+
+  const isDashboardActive = Boolean(currentUser && journals.length > 0);
+  const {
+    headerAnnouncements,
+    activeModal: activeAnnouncementModal,
+    modalQueueCount: announcementQueueCount,
+    dismissingId: dismissingAnnouncementId,
+    dismissModal: dismissAnnouncementModal,
+  } = useAnnouncements(currentUser?.id, isDashboardActive);
 
   // Setup repository based on active authentication
   const setupRepositoryForUser = useCallback((user: any | null) => {
@@ -503,6 +515,9 @@ export default function App() {
             </div>
           )}
 
+          {/* Server Header Announcements */}
+          <AnnouncementHeaderBar announcements={headerAnnouncements} />
+
           {/* Dynamic Page Views */}
           <main className="relative z-10 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6 pb-24 sm:pb-22">
             {inspectingTrade ? (
@@ -697,6 +712,17 @@ export default function App() {
           onClose={() => setReplayTrade(null)}
           theme={settings.theme}
         />
+
+        {/* Server Center-Screen Modal Announcements */}
+        <AnnouncementModal
+          announcement={activeAnnouncementModal}
+          queueCount={announcementQueueCount}
+          isDismissing={Boolean(
+            activeAnnouncementModal && dismissingAnnouncementId === activeAnnouncementModal.id
+          )}
+          onDismiss={dismissAnnouncementModal}
+        />
+
         {/* MT5 Sync Real-time Notification Toast */}
         {mt5SyncToast && (
           <div className="fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 bg-[#181A21]/95 dark:bg-[#181A21]/95 border border-[#EF233C]/40 text-[#DFE5EB] rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
