@@ -15,7 +15,12 @@ import {
   Check,
   Loader2,
 } from 'lucide-react';
-import { supabase, isSupabaseConfigured, getSupabaseConfigState } from '../lib/supabase';
+import {
+  supabase,
+  getSupabaseConfigState,
+  signInAcrossServers,
+  signUpOnLeastLoadedServer,
+} from '../lib/supabase';
 import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../i18n';
 import { en } from '../i18n/locales/en';
 import { fa } from '../i18n/locales/fa';
@@ -167,10 +172,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
     try {
       if (mode === 'signin') {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
+        const { data, error } = await signInAcrossServers(cleanEmail, password);
 
         if (error) throw error;
 
@@ -183,16 +185,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           throw new Error('No session returned from login');
         }
       } else if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            data: {
-              full_name: traderName.trim() || 'Trader',
-              display_name: traderName.trim() || 'Trader',
-              name: traderName.trim() || 'Trader',
-            },
-          },
+        const { data, error } = await signUpOnLeastLoadedServer(cleanEmail, password, {
+          full_name: traderName.trim() || 'Trader',
+          display_name: traderName.trim() || 'Trader',
+          name: traderName.trim() || 'Trader',
         });
 
         if (error) throw error;

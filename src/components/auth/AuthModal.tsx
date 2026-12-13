@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { X, Lock, Mail, User, AlertCircle, CheckCircle2, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
-import { supabase, isSupabaseConfigured, getSupabaseConfigState } from '../../lib/supabase';
+import {
+  supabase,
+  isSupabaseConfigured,
+  getSupabaseConfigState,
+  signInAcrossServers,
+  signUpOnLeastLoadedServer,
+  resetPasswordAcrossServers,
+} from '../../lib/supabase';
 import { formatAuthError } from '../../pages/AuthPage';
 
 interface AuthModalProps {
@@ -57,10 +64,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     try {
       if (mode === 'signin') {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanEmail,
-          password,
-        });
+        const { data, error } = await signInAcrossServers(cleanEmail, password);
         if (error) throw error;
         if (data?.session && data?.user) {
           setSuccessMsg('Successfully signed in.');
@@ -72,14 +76,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           throw new Error('No session returned from Supabase Auth.');
         }
       } else if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({
-          email: cleanEmail,
-          password,
-          options: {
-            data: {
-              full_name: traderName.trim() || 'Trader',
-            },
-          },
+        const { data, error } = await signUpOnLeastLoadedServer(cleanEmail, password, {
+          full_name: traderName.trim() || 'Trader',
         });
         if (error) throw error;
         if (data?.session && data?.user) {
@@ -97,9 +95,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }
       } else if (mode === 'reset') {
         const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
-        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-          redirectTo: redirectUrl,
-        });
+        const { error } = await resetPasswordAcrossServers(cleanEmail, redirectUrl);
         if (error) throw error;
         setSuccessMsg('Password reset instructions sent to your email.');
       }

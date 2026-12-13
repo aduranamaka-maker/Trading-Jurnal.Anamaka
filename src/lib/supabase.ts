@@ -1,15 +1,55 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  getActiveServer,
+  getActiveServerId,
+  getActiveSupabaseClient,
+  setActiveServer,
+  getUserCount,
+  pickLeastLoadedServer,
+  signUpOnLeastLoadedServer,
+  signInAcrossServers,
+  resetPasswordAcrossServers,
+  signOutFromActiveServer,
+  subscribeAuthStateChange,
+  subscribeActiveServerChange,
+  getMappedServerForEmail,
+} from './supabaseRouter';
+import { SUPABASE_SERVERS, type SupabaseServerConfig, type SupabaseServerId } from './supabaseServers';
+
+export {
+  SUPABASE_SERVERS,
+  type SupabaseServerConfig,
+  type SupabaseServerId,
+  getActiveServer,
+  getActiveServerId,
+  setActiveServer,
+  getUserCount,
+  pickLeastLoadedServer,
+  signUpOnLeastLoadedServer,
+  signInAcrossServers,
+  resetPasswordAcrossServers,
+  signOutFromActiveServer,
+  subscribeAuthStateChange,
+  subscribeActiveServerChange,
+  getMappedServerForEmail,
+};
 
 /**
- * Canonical public client configuration for TradeJournal.
- * These are public publishable credentials safe for inclusion in client-side web builds.
+ * Dynamic public client configuration for TradeJournal.
+ * Always reflects the currently active Supabase server (defaults to Server 1).
  * (Service role and secret management keys must NEVER be placed here).
  */
 export const SUPABASE_CONFIG = {
-  PROJECT_URL: 'https://zodviluhritleedbqmmw.supabase.co',
-  PROJECT_REF: 'zodviluhritleedbqmmw',
-  PUBLISHABLE_KEY: 'sb_publishable_RMxWxwd4BDcV9rlSorFWuw_ZO5YXnJP',
-} as const;
+  get PROJECT_URL(): string {
+    return getActiveServer().url;
+  },
+  get PROJECT_REF(): string {
+    return getActiveServer().projectRef;
+  },
+  get PUBLISHABLE_KEY(): string {
+    return getActiveServer().publishableKey;
+  },
+};
 
 export type SupabaseConfigState =
   | {
@@ -50,26 +90,12 @@ function isPlaceholderValue(val?: string | null): boolean {
 }
 
 /**
- * Evaluates the configuration state.
- * Uses environment variables (VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY) if defined and non-placeholder,
- * and seamlessly falls back to the canonical public project credentials so that production builds
- * on Cloudflare Workers, Pages, Docker, or CI never fail with "missing environment variables".
+ * Evaluates the configuration state for the active Supabase server.
  */
 export function getSupabaseConfigState(): SupabaseConfigState {
-  const env =
-    typeof import.meta !== 'undefined' && import.meta?.env
-      ? import.meta.env
-      : typeof process !== 'undefined'
-      ? (process.env as any)
-      : ({} as any);
-
-  const envUrl = (env?.VITE_SUPABASE_URL || '').trim();
-  const envKey = (env?.VITE_SUPABASE_PUBLISHABLE_KEY || env?.VITE_SUPABASE_ANON_KEY || '').trim();
-
-  // If environment provides valid non-placeholder values, respect them;
-  // otherwise, fall back to the canonical public project credentials.
-  const rawUrl = !isPlaceholderValue(envUrl) ? envUrl : SUPABASE_CONFIG.PROJECT_URL;
-  const rawKey = !isPlaceholderValue(envKey) ? envKey : SUPABASE_CONFIG.PUBLISHABLE_KEY;
+  const activeServer = getActiveServer();
+  const rawUrl = !isPlaceholderValue(activeServer.url) ? activeServer.url.trim() : '';
+  const rawKey = !isPlaceholderValue(activeServer.publishableKey) ? activeServer.publishableKey.trim() : '';
 
   if (!rawUrl || !rawKey) {
     return {
@@ -81,7 +107,6 @@ export function getSupabaseConfigState(): SupabaseConfigState {
     };
   }
 
-  // Format validation
   if (!rawUrl.startsWith('https://') || !rawUrl.includes('.supabase.co')) {
     return {
       status: 'invalid_format',
@@ -104,7 +129,7 @@ export function getSupabaseConfigState(): SupabaseConfigState {
 
   return {
     status: 'ready',
-    detail: 'Connected to Supabase project zodviluhritleedbqmmw.',
+    detail: `Connected to Supabase project ${activeServer.projectRef}.`,
     url: rawUrl,
     key: rawKey,
   };
@@ -117,17 +142,27 @@ export const isSupabaseConfigured = (): boolean => {
   return getSupabaseConfigState().status === 'ready';
 };
 
-// Initialize single canonical Supabase client if configured
+/**
+ * Returns the currently active SupabaseClient instance for the logged-in/selected server.
+ */
+export function getSupabase(): SupabaseClient {
+  return getActiveSupabaseClient();
+}
+
+/**
+ * Dynamic proxy delegating every Supabase client call (auth, from, storage, rpc, realtime, functions)
+ * exclusively to whichever server is currently active for the session.
+ */
 const configState = getSupabaseConfigState();
 export const supabase: SupabaseClient | null =
   configState.status === 'ready'
-    ? createClient(configState.url, configState.key, {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true,
+    ? (new Proxy({} as SupabaseClient, {
+        get(_target, prop) {
+          const client = getActiveSupabaseClient() as any;
+          const value = Reflect.get(client, prop, client);
+          return typeof value === 'function' ? value.bind(client) : value;
         },
-      })
+      }) as SupabaseClient)
     : null;
 
 export interface ConnectivityResult {
@@ -142,7 +177,7 @@ export interface ConnectivityResult {
 }
 
 /**
- * Tests live connectivity to the Supabase Auth endpoint without creating any test accounts.
+ * Tests live connectivity to the active Supabase Auth endpoint without creating any test accounts.
  */
 export async function testSupabaseConnectivity(): Promise<ConnectivityResult> {
   const state = getSupabaseConfigState();
@@ -197,7 +232,7 @@ export async function testSupabaseConnectivity(): Promise<ConnectivityResult> {
 }
 
 /**
- * Upload a trade screenshot file to the private Supabase Storage bucket.
+ * Upload a trade screenshot file to the private Supabase Storage bucket on the active server.
  * Returns the stable storage path {userId}/{tradeId}/{timestamp}_{filename}.
  */
 export async function uploadTradeScreenshotToStorage(
@@ -205,7 +240,8 @@ export async function uploadTradeScreenshotToStorage(
   userId: string,
   tradeId: string
 ): Promise<{ storagePath: string; error: string | null }> {
-  if (!supabase) {
+  const client = getActiveSupabaseClient();
+  if (!client) {
     return { storagePath: '', error: 'Supabase client is not configured' };
   }
 
@@ -214,7 +250,7 @@ export async function uploadTradeScreenshotToStorage(
     const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storagePath = `${userId}/${tradeId}/${timestamp}_${cleanFileName}`;
 
-    const { error: uploadError } = await supabase.storage
+    const { error: uploadError } = await client.storage
       .from('trade-screenshots')
       .upload(storagePath, file, {
         cacheControl: '3600',
@@ -237,14 +273,15 @@ export async function uploadTradeScreenshotToStorage(
 export async function getScreenshotSignedUrl(
   storagePath: string
 ): Promise<{ signedUrl: string | null; error: string | null }> {
-  if (!supabase) {
+  const client = getActiveSupabaseClient();
+  if (!client) {
     return { signedUrl: null, error: 'Supabase client is not configured' };
   }
 
   try {
-    const { data, error } = await supabase.storage
+    const { data, error } = await client.storage
       .from('trade-screenshots')
-      .createSignedUrl(storagePath, 3600); // 1 hour validity
+      .createSignedUrl(storagePath, 3600);
 
     if (error) {
       return { signedUrl: null, error: error.message };

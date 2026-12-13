@@ -3,14 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   tradeRepository,
   localTradeRepository,
   setActiveRepository,
 } from './services/tradeRepository';
 import { SupabaseTradeRepository } from './services/supabaseTradeRepository';
-import { supabase, isSupabaseConfigured } from './lib/supabase';
+import {
+  supabase,
+  isSupabaseConfigured,
+  subscribeAuthStateChange,
+  signOutFromActiveServer,
+} from './lib/supabase';
 import { Journal, Trade, UserSettings, AccountType } from './types';
 import { BottomNav, MainSection } from './components/layout/BottomNav';
 import { SubNavBar, JournalSubPage } from './components/layout/SubNavBar';
@@ -55,6 +60,7 @@ export default function App() {
   const isCloudConfigured = isSupabaseConfigured();
   const [currentUser, setCurrentUser] = useState<any | null>(null);
   const [mt5SyncToast, setMt5SyncToast] = useState<string | null>(null);
+  const hydratedUserIdRef = useRef<string | null>(null);
 
   // Modals and detail states
   const [inspectingTrade, setInspectingTrade] = useState<Trade | null>(null);
@@ -116,74 +122,78 @@ export default function App() {
     }
   }, []);
 
-  // Initialize auth listener and MT5 delivery service
+  // Manage MT5 real-time delivery service lifecycle for the active authenticated user & server
   useEffect(() => {
-    const startDeliverySync = (userId: string) => {
-      mt5DeliveryService.start(userId, async (msg, matchedTrade) => {
-        if (matchedTrade) {
-          // Instantly update trades list and analytics state in React without full refetch
-          setTrades((prev) => {
-            const exists = prev.some((t) => t.id === matchedTrade.id);
-            if (exists) {
-              return prev.map((t) => (t.id === matchedTrade.id ? matchedTrade : t));
-            }
-            return [matchedTrade, ...prev];
-          });
+    const userId = currentUser?.id;
+    if (!userId) {
+      mt5DeliveryService.stop();
+      return;
+    }
 
-          // If current trade detail view is open for this trade, update it live
-          setInspectingTrade((current) => (current?.id === matchedTrade.id ? matchedTrade : current));
-
-          // Silently refresh account balances in background on close/partial close without locking UI
-          const evType = msg.payload?.event_type;
-          if (evType === 'POSITION_CLOSED' || evType === 'PARTIAL_CLOSE') {
-            tradeRepository
-              .getJournals()
-              .then((freshJournals) => setJournals(freshJournals))
-              .catch(() => {});
+    mt5DeliveryService.start(userId, async (msg, matchedTrade) => {
+      if (matchedTrade) {
+        setTrades((prev) => {
+          const exists = prev.some((t) => t.id === matchedTrade.id);
+          if (exists) {
+            return prev.map((t) => (t.id === matchedTrade.id ? matchedTrade : t));
           }
-        }
+          return [matchedTrade, ...prev];
+        });
 
-        const symbol = msg.payload?.symbol || '';
-        const evType = msg.payload?.event_type || 'TRADE';
-        setMt5SyncToast(`رویداد MT5 دریافت شد: ${symbol} (${evType})`);
-        setTimeout(() => setMt5SyncToast(null), 4500);
-      });
+        setInspectingTrade((current) => (current?.id === matchedTrade.id ? matchedTrade : current));
+
+        const evType = msg.payload?.event_type;
+        if (evType === 'POSITION_CLOSED' || evType === 'PARTIAL_CLOSE') {
+          tradeRepository
+            .getJournals()
+            .then((freshJournals) => setJournals(freshJournals))
+            .catch(() => {});
+        }
+      }
+
+      const symbol = msg.payload?.symbol || '';
+      const evType = msg.payload?.event_type || 'TRADE';
+      setMt5SyncToast(`رویداد MT5 دریافت شد: ${symbol} (${evType})`);
+      setTimeout(() => setMt5SyncToast(null), 4500);
+    });
+
+    return () => {
+      mt5DeliveryService.stop();
+    };
+  }, [currentUser?.id]);
+
+  // Initialize auth listener across active Supabase server
+  useEffect(() => {
+    const applySessionUser = (user: any | null) => {
+      if (user) {
+        const isNewUserSession = hydratedUserIdRef.current !== user.id;
+        hydratedUserIdRef.current = user.id;
+        setCurrentUser(user);
+        setupRepositoryForUser(user);
+        if (isNewUserSession) {
+          loadData();
+        }
+      } else {
+        hydratedUserIdRef.current = null;
+        setCurrentUser(null);
+        setupRepositoryForUser(null);
+        setJournals([]);
+        setTrades([]);
+        setLoading(false);
+      }
     };
 
     if (supabase) {
       supabase.auth.getSession().then(({ data: { session } }) => {
-        const user = session?.user ?? null;
-        setCurrentUser(user);
-        setupRepositoryForUser(user);
-        if (user) {
-          loadData();
-          startDeliverySync(user.id);
-        } else {
-          mt5DeliveryService.stop();
-          setLoading(false);
-        }
+        applySessionUser(session?.user ?? null);
       });
 
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(
-        (_event, session) => {
-          const user = session?.user ?? null;
-          setCurrentUser(user);
-          setupRepositoryForUser(user);
-          if (user) {
-            loadData();
-            startDeliverySync(user.id);
-          } else {
-            mt5DeliveryService.stop();
-            setJournals([]);
-            setTrades([]);
-            setLoading(false);
-          }
-        }
-      );
+      const unsubscribeAuth = subscribeAuthStateChange((_event, session) => {
+        applySessionUser(session?.user ?? null);
+      });
 
       return () => {
-        subscription.unsubscribe();
-        mt5DeliveryService.stop();
+        unsubscribeAuth();
       };
     } else {
       setupRepositoryForUser(null);
@@ -194,8 +204,9 @@ export default function App() {
   // Sign out handler
   const handleSignOut = async () => {
     mt5DeliveryService.stop();
+    hydratedUserIdRef.current = null;
     if (supabase) {
-      await supabase.auth.signOut();
+      await signOutFromActiveServer();
     }
     setCurrentUser(null);
     setupRepositoryForUser(null);
@@ -445,7 +456,8 @@ export default function App() {
             if (supabase) {
               const { data: { session } } = await supabase.auth.getSession();
               const user = session?.user ?? null;
-              if (user) {
+              if (user && hydratedUserIdRef.current !== user.id) {
+                hydratedUserIdRef.current = user.id;
                 setCurrentUser(user);
                 setupRepositoryForUser(user);
                 await loadData();
