@@ -5,6 +5,7 @@ import {
   Sparkles,
   ArrowRight,
   ArrowLeft,
+  HeartHandshake,
 } from 'lucide-react';
 import { ReelsIcon, InstagramMessageIcon } from '../components/common/SocialIcons';
 import { useTranslation } from '../i18n';
@@ -12,11 +13,13 @@ import { useTranslation } from '../i18n';
 interface PlaceholderSectionPageProps {
   section: 'news' | 'video' | 'messages' | 'education';
   onBackToJournal: () => void;
+  onOpenSupport?: () => void;
 }
 
 export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
   section,
   onBackToJournal,
+  onOpenSupport,
 }) => {
   const { t, isRTL } = useTranslation();
 
@@ -100,8 +103,8 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
             </p>
           </div>
 
-          {/* Return to Journal Button */}
-          <div className="pt-2">
+          {/* Actions: Return to Journal & Support Shortcut */}
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={onBackToJournal}
@@ -110,6 +113,17 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
               {isRTL ? <ArrowRight className="h-4 w-4" /> : <ArrowLeft className="h-4 w-4" />}
               <span>{t('placeholder.backToJournal')}</span>
             </button>
+
+            {onOpenSupport && (
+              <button
+                type="button"
+                onClick={onOpenSupport}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#343847] bg-[#0D0E12] hover:bg-[#20232C] hover:border-[#EF233C]/50 text-[#DFE5EB] font-medium text-xs sm:text-sm transition-colors cursor-pointer"
+              >
+                <HeartHandshake className="h-4 w-4 text-[#EF233C] shrink-0" />
+                <span>{t('settings.supportTitle')}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

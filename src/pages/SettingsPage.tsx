@@ -27,6 +27,9 @@ import {
   AlertCircle,
   HardDriveUpload,
   X,
+  HeartHandshake,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Journal, Trade, UserSettings } from '../types';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
@@ -62,6 +65,7 @@ interface SettingsPageProps {
   onEditJournal?: (journal: Journal) => void;
   onDeleteJournal?: (id: string) => void | Promise<void>;
   onSignOut?: () => void | Promise<void>;
+  onOpenSupport?: () => void;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -84,8 +88,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onEditJournal,
   onDeleteJournal,
   onSignOut,
+  onOpenSupport,
 }) => {
-  const { t, language, setLanguage } = useTranslation();
+  const { t, language, setLanguage, isRTL } = useTranslation();
 
   const [traderName, setTraderName] = useState(
     settings.traderName || (currentUser?.email ? currentUser.email.split('@')[0] : 'Trader')
@@ -518,6 +523,42 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* ========================================================================= */}
+      {/* SUPPORT TRADEJOURNAL ENTRY                                                */}
+      {/* ========================================================================= */}
+      {onOpenSupport && (
+        <button
+          type="button"
+          onClick={onOpenSupport}
+          className="tj-card w-full rounded-2xl border border-[#252833] bg-[#161820] hover:border-[#EF233C]/50 p-5 flex items-center justify-between gap-4 text-start transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
+              <HeartHandshake className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <h2 className="text-sm font-semibold text-[#DFE5EB] truncate">
+                {t('settings.supportTitle')}
+              </h2>
+              <p className="text-xs text-[#98A1AD] line-clamp-2">
+                {t('settings.supportDesc')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="hidden sm:inline text-xs font-medium text-[#EF233C]">
+              {t('settings.supportOpenButton')}
+            </span>
+            {isRTL ? (
+              <ChevronLeft className="h-4 w-4 text-[#98A1AD] group-hover:text-[#EF233C] transition-colors shrink-0" />
+            ) : (
+              <ChevronRight className="h-4 w-4 text-[#98A1AD] group-hover:text-[#EF233C] transition-colors shrink-0" />
+            )}
+          </div>
+        </button>
+      )}
 
       {/* ========================================================================= */}
       {/* SECTION 1: JOURNAL MANAGEMENT & ACTIVE SELECTION (Item 1)                 */}

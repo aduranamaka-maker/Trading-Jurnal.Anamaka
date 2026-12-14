@@ -28,6 +28,7 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { ConnectionsPage } from './pages/ConnectionsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SupportPage } from './pages/SupportPage';
 import { NewsPage } from './pages/NewsPage';
 import { PlaceholderSectionPage } from './pages/PlaceholderSectionPage';
 import { AuthPage } from './pages/AuthPage';
@@ -49,6 +50,7 @@ import { AnnouncementModal } from './components/announcements/AnnouncementModal'
 export default function App() {
   const [mainSection, setMainSection] = useState<MainSection>('journal');
   const [journalSubPage, setJournalSubPage] = useState<JournalSubPage>('overview');
+  const [settingsView, setSettingsView] = useState<'main' | 'support'>('main');
   const [journals, setJournals] = useState<Journal[]>([]);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [settings, setSettings] = useState<UserSettings>(SEED_USER_SETTINGS);
@@ -217,6 +219,7 @@ export default function App() {
     setReplayTrade(null);
     setMainSection('journal');
     setJournalSubPage('overview');
+    setSettingsView('main');
     setLoading(false);
   };
 
@@ -550,40 +553,49 @@ export default function App() {
               <PlaceholderSectionPage
                 section={mainSection}
                 onBackToJournal={() => setMainSection('journal')}
+                onOpenSupport={() => {
+                  setMainSection('settings');
+                  setSettingsView('support');
+                }}
               />
           ) : mainSection === 'settings' ? (
-            <SettingsPage
-              settings={settings}
-              onUpdateSettings={async (updates) => {
-                if (updates.theme) applyTheme(updates.theme);
-                if (updates.language) applyLanguage(updates.language);
-                const updated = await tradeRepository.updateUserSettings(updates);
-                setSettings(updated);
-              }}
-              onExportJSON={handleExportJSON}
-              onExportCSV={handleExportCSV}
-              onResetSeedData={handleResetSeedData}
-              onClearAllData={handleClearAllData}
-              currentUser={currentUser}
-              userId={currentUser?.id || 'demo_local'}
-              trades={trades}
-              onDataImported={loadData}
-              isCloudConfigured={isCloudConfigured}
-              onImportLocalToCloud={handleImportLocalToCloud}
-              journals={journals}
-              selectedJournalId={selectedJournalId}
-              onSelectJournal={setSelectedJournalId}
-              onOpenNewJournal={() => {
-                setEditingJournal(null);
-                setIsJournalModalOpen(true);
-              }}
-              onEditJournal={(j) => {
-                setEditingJournal(j);
-                setIsJournalModalOpen(true);
-              }}
-              onDeleteJournal={handleDeleteJournal}
-              onSignOut={handleSignOut}
-            />
+            settingsView === 'support' ? (
+              <SupportPage onBack={() => setSettingsView('main')} />
+            ) : (
+              <SettingsPage
+                settings={settings}
+                onUpdateSettings={async (updates) => {
+                  if (updates.theme) applyTheme(updates.theme);
+                  if (updates.language) applyLanguage(updates.language);
+                  const updated = await tradeRepository.updateUserSettings(updates);
+                  setSettings(updated);
+                }}
+                onExportJSON={handleExportJSON}
+                onExportCSV={handleExportCSV}
+                onResetSeedData={handleResetSeedData}
+                onClearAllData={handleClearAllData}
+                currentUser={currentUser}
+                userId={currentUser?.id || 'demo_local'}
+                trades={trades}
+                onDataImported={loadData}
+                isCloudConfigured={isCloudConfigured}
+                onImportLocalToCloud={handleImportLocalToCloud}
+                journals={journals}
+                selectedJournalId={selectedJournalId}
+                onSelectJournal={setSelectedJournalId}
+                onOpenNewJournal={() => {
+                  setEditingJournal(null);
+                  setIsJournalModalOpen(true);
+                }}
+                onEditJournal={(j) => {
+                  setEditingJournal(j);
+                  setIsJournalModalOpen(true);
+                }}
+                onDeleteJournal={handleDeleteJournal}
+                onSignOut={handleSignOut}
+                onOpenSupport={() => setSettingsView('support')}
+              />
+            )
           ) : journalSubPage === 'overview' ? (
             <OverviewPage
               trades={trades}
@@ -678,6 +690,7 @@ export default function App() {
           activeSection={mainSection}
           onSelectSection={(sec) => {
             setMainSection(sec);
+            setSettingsView('main');
             setInspectingTrade(null);
           }}
         />
