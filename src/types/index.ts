@@ -129,7 +129,7 @@ export interface UserSettings {
   tradingBio: string;
   experienceLevel: 'Beginner' | 'Intermediate' | 'Advanced' | 'Professional';
   theme: 'dark' | 'light';
-  language: 'en' | 'fa' | 'zh-CN' | 'fr' | 'ar';
+  language: 'en' | 'fa' | 'zh-CN' | 'ar';
   currency: string;
   timeZone: string;
   dateFormat: 'YYYY-MM-DD' | 'DD/MM/YYYY' | 'MM/DD/YYYY';

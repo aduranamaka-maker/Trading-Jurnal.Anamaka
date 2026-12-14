@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { formatCurrency, formatPercent } from '../../utils/calculations';
+import { formatCurrency } from '../../utils/calculations';
+import { useTranslation } from '../../i18n';
 
 export interface BarChartItem {
   label: string;
@@ -21,15 +22,18 @@ export const BarChart: React.FC<BarChartProps> = ({
   data,
   height = 180,
   valueFormatter = (val) => formatCurrency(val),
-  secondaryFormatter = (val) => `${val} trades`,
-  emptyMessage = 'No performance data available.',
+  secondaryFormatter,
+  emptyMessage,
 }) => {
+  const { t } = useTranslation();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const resolvedEmptyMessage = emptyMessage || t('charts.noPerformanceData');
+  const formatSecondary = secondaryFormatter || ((val: number) => `${val} ${t('charts.tradesTooltipSuffix')}`);
 
   if (!data || data.length === 0) {
     return (
       <div className="flex h-40 w-full items-center justify-center rounded-xl border border-[#252833] tj-chart-well text-xs text-[#6C7482]">
-        {emptyMessage}
+        {resolvedEmptyMessage}
       </div>
     );
   }
@@ -47,12 +51,12 @@ export const BarChart: React.FC<BarChartProps> = ({
             : {valueFormatter(data[hoverIdx].value)}{' '}
             {data[hoverIdx].secondaryValue !== undefined && (
               <span className="text-[#6C7482]">
-                · {secondaryFormatter(data[hoverIdx].secondaryValue!)}
+                · {formatSecondary(data[hoverIdx].secondaryValue!)}
               </span>
             )}
           </div>
         ) : (
-          <span className="text-[#6C7482] font-mono text-[11px]">Hover over bar for details</span>
+          <span className="text-[#6C7482] font-mono text-[11px]">{t('charts.hoverBarHint')}</span>
         )}
       </div>
 

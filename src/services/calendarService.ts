@@ -18,6 +18,7 @@ import {
   EventStatus,
 } from '../types/calendar';
 import { resolveEventTitle } from '../utils/economicEventAbbreviations';
+import { translateStatic } from '../i18n/staticTranslate';
 
 const BACKEND_PROXY_URL = '/api/calendar';
 const PUBLIC_FALLBACK_URL =
@@ -270,7 +271,7 @@ export async function fetchEconomicCalendarWithMeta(forceRefresh = false): Promi
     return { events: memoryCache.events, meta: memoryCache.meta };
   }
 
-  throw new Error('Unable to retrieve economic calendar data. Check network connection.');
+  throw new Error(translateStatic('economicCalendar.loadError'));
 }
 
 /**

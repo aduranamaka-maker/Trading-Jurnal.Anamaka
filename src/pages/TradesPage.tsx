@@ -54,39 +54,33 @@ const GALLERY_SIZE_CONFIG: Record<
   {
     gridClass: string;
     colsBadge: string;
-    labelFa: string;
-    labelEn: string;
+    labelKey: string;
   }
 > = {
   1: {
     gridClass: 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2 sm:gap-2.5',
     colsBadge: '8×',
-    labelFa: 'خیلی ریز',
-    labelEn: 'Micro',
+    labelKey: 'trades.gallerySizeMicro',
   },
   2: {
     gridClass: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5 sm:gap-3',
     colsBadge: '6×',
-    labelFa: 'ریز',
-    labelEn: 'Compact',
+    labelKey: 'trades.gallerySizeSmall',
   },
   3: {
     gridClass: 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4',
     colsBadge: '4×',
-    labelFa: 'متوسط',
-    labelEn: 'Standard',
+    labelKey: 'trades.gallerySizeMedium',
   },
   4: {
     gridClass: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5',
     colsBadge: '3×',
-    labelFa: 'بزرگ',
-    labelEn: 'Large',
+    labelKey: 'trades.gallerySizeLarge',
   },
   5: {
     gridClass: 'grid-cols-1 md:grid-cols-2 gap-6',
     colsBadge: '2×',
-    labelFa: 'خیلی بزرگ',
-    labelEn: 'XL',
+    labelKey: 'trades.gallerySizeXL',
   },
 };
 
@@ -135,8 +129,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
   onSelectJournal,
   timeZone,
 }) => {
-  const { t, language } = useTranslation();
-  const isFa = language === 'fa';
+  const { t, isRTL } = useTranslation();
 
   // View mode: default to 'gallery' as requested by user
   const [viewMode, setViewMode] = useState<'gallery' | 'table'>('gallery');
@@ -512,12 +505,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
             <div className="flex items-center gap-2 text-[#98A1AD] font-mono text-xs">
               <span className="font-semibold text-[#C8D0DA]">
                 {pageSize === 'ALL'
-                  ? isFa
-                    ? `${totalItems} معامله`
-                    : `${totalItems} trades`
-                  : isFa
-                  ? `نمایش ${startItem} تا ${endItem} از ${totalItems} معامله`
-                  : `Showing ${startItem}-${endItem} of ${totalItems} trades`}
+                  ? t('trades.totalTradesCount', { count: totalItems })
+                  : t('trades.showingRange', { start: startItem, end: endItem, total: totalItems })}
               </span>
               <span className="text-[#6C7482] hidden sm:inline">|</span>
               <span className="text-[#6C7482] text-[11px] hidden sm:inline font-sans">
@@ -528,7 +517,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
             {/* Gallery Thumbnail Zoom / Card Density Control */}
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="text-xs text-[#98A1AD] font-medium">
-                {isFa ? 'اندازه کارت‌ها:' : 'Card size:'}
+                {t('trades.cardSizeLabel')}:
               </span>
               <div
                 dir="ltr"
@@ -538,8 +527,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                   type="button"
                   onClick={() => handleChangeGallerySize(gallerySize - 1)}
                   disabled={gallerySize <= 1}
-                  title={isFa ? 'کوچک‌تر کردن کارت‌ها (نمایش بیشتر در یک قاب)' : 'Smaller cards (fit more in view)'}
-                  aria-label={isFa ? 'کوچک‌تر کردن کارت‌ها' : 'Zoom out gallery cards'}
+                  title={t('trades.zoomOutTitle')}
+                  aria-label={t('trades.zoomOutAria')}
                   className="p-1 rounded-md text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ZoomOut className="h-3.5 w-3.5" />
@@ -552,7 +541,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                   step={1}
                   value={gallerySize}
                   onChange={(e) => handleChangeGallerySize(Number(e.target.value))}
-                  aria-label={isFa ? 'تنظیم اندازه کارت‌های گالری' : 'Adjust gallery card size'}
+                  aria-label={t('trades.zoomSliderLabel')}
                   className="w-24 sm:w-28 h-1.5 rounded-lg appearance-none bg-[#2D313E] accent-[#EF233C] cursor-pointer"
                 />
 
@@ -560,8 +549,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                   type="button"
                   onClick={() => handleChangeGallerySize(gallerySize + 1)}
                   disabled={gallerySize >= 5}
-                  title={isFa ? 'بزرگ‌تر کردن کارت‌ها' : 'Larger cards'}
-                  aria-label={isFa ? 'بزرگ‌تر کردن کارت‌ها' : 'Zoom in gallery cards'}
+                  title={t('trades.zoomInTitle')}
+                  aria-label={t('trades.zoomInAria')}
                   className="p-1 rounded-md text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ZoomIn className="h-3.5 w-3.5" />
@@ -572,7 +561,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                 </span>
               </div>
               <span className="text-[11px] font-medium text-[#98A1AD] hidden md:inline">
-                {isFa ? GALLERY_SIZE_CONFIG[gallerySize].labelFa : GALLERY_SIZE_CONFIG[gallerySize].labelEn}
+                {t(GALLERY_SIZE_CONFIG[gallerySize].labelKey)}
               </span>
             </div>
           </div>
@@ -654,18 +643,18 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       {isTradeIncomplete(tItem) &&
                         (isDense ? (
                           <span
-                            title={isFa ? 'معامله ناقص است — فاقد استراتژی یا یادداشت' : 'Incomplete trade — review fields missing'}
+                            title={t('trades.incompleteTooltip')}
                             className="p-0.5 rounded bg-amber-500/95 text-[#111217] shadow-xs flex items-center justify-center"
                           >
                             <AlertCircle className="h-2.5 w-2.5 stroke-[2.5]" />
                           </span>
                         ) : (
                           <span
-                            title={isFa ? 'معامله ناقص است — فاقد استراتژی یا یادداشت' : 'Incomplete trade — review fields missing'}
+                            title={t('trades.incompleteTooltip')}
                             className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/95 text-[#111217] shadow-xs flex items-center gap-1"
                           >
                             <AlertCircle className="h-3 w-3 stroke-[2.5]" />
-                            <span>{isFa ? 'ناقص (نیازمند تکمیل)' : 'Incomplete'}</span>
+                            <span>{t('trades.incompleteBadge')}</span>
                           </span>
                         ))}
                     </div>
@@ -701,7 +690,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                         })()}
                       {hasScreenshot && (
                         <span
-                          title={`${tItem.screenshots.length} screenshot(s)`}
+                          title={t('trades.screenshotCountTitle', { count: tItem.screenshots.length })}
                           className={`rounded bg-[#181A21]/90 backdrop-blur-xs border border-[#EF233C]/40 font-mono text-[#EF233C] flex items-center gap-1 shadow-xs ${
                             isMicro ? 'px-1 py-0.5 text-[9px]' : isCompact ? 'px-1.5 py-0.5 text-[9px]' : 'px-1.5 py-0.5 text-[10px]'
                           }`}
@@ -782,7 +771,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                           <span className="truncate">
                             {isCompact
                               ? `${tItem.volume.toFixed(2)}`
-                              : `${tItem.volume.toFixed(2)} ${t('trades.volume')} · @${formatPrice(tItem.entryPrice, tItem.symbol)}`}
+                              : `${tItem.volume.toFixed(2)} ${t('common.lotsUnit')} · @${formatPrice(tItem.entryPrice, tItem.symbol)}`}
                           </span>
                           <span className="text-[#6C7482] shrink-0">
                             {formatDate(tItem.entryTime)}
@@ -845,7 +834,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
           {(totalItems > 24 || pageSize !== 'ALL') && (
             <div className="pt-4 border-t border-[#252833] flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-[#98A1AD]">
-                <span>{isFa ? 'تعداد در صفحه:' : 'Per page:'}</span>
+                <span>{t('trades.perPage')}:</span>
                 <select
                   value={String(pageSize)}
                   onChange={(e) => {
@@ -854,14 +843,14 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                   }}
                   className="rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2 py-1 text-xs font-mono text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none cursor-pointer"
                 >
-                  <option value="ALL">{isFa ? 'همه' : 'All'}</option>
+                  <option value="ALL">{t('common.all')}</option>
                   <option value="24">24</option>
                   <option value="48">48</option>
                   <option value="96">96</option>
                 </select>
                 {pageSize !== 'ALL' && totalPages > 1 && (
                   <span className="font-mono text-[#6C7482]">
-                    · {isFa ? `صفحه ${safeCurrentPage} از ${totalPages}` : `Page ${safeCurrentPage} of ${totalPages}`}
+                    · {t('trades.pageOf', { page: safeCurrentPage, total: totalPages })}
                   </span>
                 )}
               </div>
@@ -874,8 +863,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     className="px-3 py-1.5 rounded-lg border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
                   >
-                    <ChevronRight className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
-                    <span>{isFa ? 'قبلی' : 'Previous'}</span>
+                    {isRTL ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+                    <span>{t('common.previous')}</span>
                   </button>
 
                   <div className="flex items-center gap-1">
@@ -910,8 +899,8 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     className="px-3 py-1.5 rounded-lg border border-[#252833] bg-[#181A21] text-[#C8D0DA] hover:bg-[#20232C] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1 text-xs cursor-pointer font-medium"
                   >
-                    <span>{isFa ? 'بعدی' : 'Next'}</span>
-                    <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-0 ltr:rotate-180" />
+                    <span>{t('common.next')}</span>
+                    {isRTL ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                   </button>
                 </div>
               )}
@@ -965,7 +954,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       <ArrowUpDown className="h-3 w-3" />
                     </div>
                   </th>
-                  <th className="p-3 whitespace-nowrap text-start">SL / TP</th>
+                  <th className="p-3 whitespace-nowrap text-start">{t('trades.slShort')} / {t('trades.tpShort')}</th>
                   <th
                     onClick={() => toggleSort('pnl')}
                     className="p-3 cursor-pointer hover:text-[#DFE5EB] text-end whitespace-nowrap"
@@ -1064,10 +1053,10 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       {/* SL / TP */}
                       <td className="p-3 text-[#98A1AD] whitespace-nowrap">
                         <div className="text-rose-400/90 text-[11px]">
-                          SL: {tItem.stopLoss ? formatPrice(tItem.stopLoss, tItem.symbol) : '—'}
+                          {t('trades.slShort')}: {tItem.stopLoss ? formatPrice(tItem.stopLoss, tItem.symbol) : '—'}
                         </div>
                         <div className="text-emerald-400/90 text-[11px]">
-                          TP: {tItem.takeProfit ? formatPrice(tItem.takeProfit, tItem.symbol) : '—'}
+                          {t('trades.tpShort')}: {tItem.takeProfit ? formatPrice(tItem.takeProfit, tItem.symbol) : '—'}
                         </div>
                       </td>
 
@@ -1109,7 +1098,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       <td className="p-3 text-center whitespace-nowrap">
                         {tItem.screenshots && tItem.screenshots.length > 0 ? (
                           <span
-                            title={`${tItem.screenshots.length} screenshot(s)`}
+                            title={t('trades.screenshotCountTitle', { count: tItem.screenshots.length })}
                             className="inline-flex items-center gap-1 text-[#C8D0DA]"
                           >
                             <Camera className="h-3.5 w-3.5 text-[#EF233C]" />
@@ -1124,7 +1113,7 @@ export const TradesPage: React.FC<TradesPageProps> = ({
                       <td className="p-3 text-center whitespace-nowrap">
                         {isTradeIncomplete(tItem) ? (
                           <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                            <AlertCircle className="h-3 w-3" /> {isFa ? 'ناقص (نیازمند تکمیل)' : 'Incomplete'}
+                            <AlertCircle className="h-3 w-3" /> {t('trades.incompleteBadge')}
                           </span>
                         ) : (
                           <span className="text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full inline-flex items-center gap-1">

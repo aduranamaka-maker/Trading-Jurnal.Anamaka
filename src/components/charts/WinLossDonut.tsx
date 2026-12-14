@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatPercent } from '../../utils/calculations';
+import { useTranslation } from '../../i18n';
 
 interface WinLossDonutProps {
   wins: number;
@@ -16,12 +17,13 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
   winRate,
   size = 140,
 }) => {
+  const { t } = useTranslation();
   const total = wins + losses + breakeven;
 
   if (total === 0) {
     return (
       <div className="flex h-36 w-full items-center justify-center text-xs text-[#6C7482]">
-        No trades recorded
+        {t('charts.noTradesRecorded')}
       </div>
     );
   }
@@ -102,7 +104,7 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
             {formatPercent(winRate, 0)}
           </span>
           <span className="text-[10px] uppercase tracking-wider text-[#6C7482]">
-            Win Rate
+            {t('charts.winRateLabel')}
           </span>
         </div>
       </div>
@@ -110,14 +112,14 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
       <div className="flex flex-col gap-2 text-xs">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-          <span className="text-[#98A1AD]">Wins:</span>
+          <span className="text-[#98A1AD]">{t('charts.winsLabel')}</span>
           <span className="font-mono font-semibold text-[#DFE5EB] tabular-nums">
             {wins} ({formatPercent((wins / total) * 100, 0)})
           </span>
         </div>
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-          <span className="text-[#98A1AD]">Losses:</span>
+          <span className="text-[#98A1AD]">{t('charts.lossesLabel')}</span>
           <span className="font-mono font-semibold text-[#DFE5EB] tabular-nums">
             {losses} ({formatPercent((losses / total) * 100, 0)})
           </span>
@@ -125,14 +127,14 @@ export const WinLossDonut: React.FC<WinLossDonutProps> = ({
         {breakeven > 0 && (
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full bg-[#6C7482]" />
-            <span className="text-[#98A1AD]">BE:</span>
+            <span className="text-[#98A1AD]">{t('charts.beLabel')}</span>
             <span className="font-mono font-semibold text-[#DFE5EB] tabular-nums">
               {breakeven}
             </span>
           </div>
         )}
         <div className="border-t border-[#252833] pt-1 text-[11px] text-[#6C7482]">
-          Total: <span className="font-mono tabular-nums text-[#C8D0DA]">{total}</span> trades
+          {t('charts.totalLabel')} <span className="font-mono tabular-nums text-[#C8D0DA]">{total}</span> {t('charts.tradesUnit')}
         </div>
       </div>
     </div>

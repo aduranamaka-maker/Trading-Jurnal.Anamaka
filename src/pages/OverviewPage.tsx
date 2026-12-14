@@ -42,7 +42,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   onOpenNewJournal,
   onNavigateToTrades,
 }) => {
-  const { t, language } = useTranslation();
+  const { t, isRTL } = useTranslation();
+  const { formatDate: tzFormatDate } = useTimezone();
   // Filter trades based on active journal
   const filteredTrades = useMemo(() => {
     return trades.filter((trade) => {
@@ -80,12 +81,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     const list = calculateWeeklyPerformance(filteredTrades);
     return list.map(
       (w): BarChartItem => ({
-        label: w.weekLabel,
+        label: t('overview.weekOfLabel', {
+          date: tzFormatDate(w.date.toISOString(), { month: 'short', day: 'numeric' }),
+        }),
         value: w.netPnl,
         secondaryValue: w.count,
       })
     );
-  }, [filteredTrades]);
+  }, [filteredTrades, t, tzFormatDate]);
 
   // Recent closed trades
   const recentTrades = useMemo(() => {
@@ -109,8 +112,6 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     return sumBal > 0 ? sumBal : initialBalance + metrics.totalNetPnl;
   }, [journals, selectedJournalId, initialBalance, metrics.totalNetPnl]);
 
-  const { formatDate: tzFormatDate } = useTimezone();
-
   const formatDate = (isoString: string) => {
     return tzFormatDate(isoString, {
       month: 'short',
@@ -132,7 +133,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   : t('journals.accountBalance')}
               </span>
               <span className="text-[10px] font-mono font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-[#EF233C] text-white shadow-[0_2px_8px_rgba(239,35,60,0.3)]">
-                LIVE
+                {t('overview.liveBadge')}
               </span>
             </div>
             <div className="mt-2.5 text-4xl sm:text-6xl font-black font-mono tracking-tight tabular-nums text-[#111217] dark:text-[#DFE5EB] flex items-baseline gap-3">
@@ -175,7 +176,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           title={t('overview.winRate')}
           value={formatPercent(metrics.winRate)}
           trend={metrics.winRate >= 50 ? 'positive' : 'neutral'}
-          subtitle={`${metrics.winningTrades}W / ${metrics.losingTrades}L`}
+          subtitle={t('overview.winsLossesCompact', {
+            wins: metrics.winningTrades,
+            losses: metrics.losingTrades,
+          })}
         />
 
         {/* Total Trades */}
@@ -188,10 +192,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
         {/* R/R (Win/Loss Ratio = Avg Win / |Avg Loss|, keeping Average R Multiple separate) */}
         <MetricCard
-          title="R/R"
+          title={t('overview.rrRatioTitle')}
           value={
             metrics.closedTrades === 0 || (metrics.winningTrades === 0 && metrics.losingTrades === 0)
-              ? 'N/A'
+              ? t('overview.notAvailable')
               : metrics.losingTrades === 0 && metrics.avgWin > 0
               ? '∞'
               : metrics.winLossRatio.toFixed(2)
@@ -312,7 +316,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               onClick={onNavigateToTrades}
               className="text-xs text-[#EF233C] hover:opacity-85 font-medium cursor-pointer"
             >
-              {t('overview.viewAllTrades')} ({trades.length}) →
+              {t('overview.viewAllTrades')} ({trades.length}) {isRTL ? '←' : '→'}
             </button>
           </div>
 

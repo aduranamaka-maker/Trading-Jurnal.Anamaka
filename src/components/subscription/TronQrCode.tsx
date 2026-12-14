@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, Check, QrCode as QrIcon } from 'lucide-react';
+import { useTranslation } from '../../i18n';
 
 interface TronQrCodeProps {
   address: string;
@@ -10,6 +11,7 @@ export const TronQrCode: React.FC<TronQrCodeProps> = ({
   address,
   size = 200,
 }) => {
+  const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const [imgError, setImgError] = useState(false);
 
@@ -42,7 +44,7 @@ export const TronQrCode: React.FC<TronQrCodeProps> = ({
         {!imgError ? (
           <img
             src={qrImageUrl}
-            alt={`TRON QR Code for ${address}`}
+            alt={t('subscription.qrCodeAlt')}
             width={size}
             height={size}
             className="rounded-lg object-contain"
@@ -81,12 +83,12 @@ export const TronQrCode: React.FC<TronQrCodeProps> = ({
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
-                <span>کپی شد!</span>
+                <span>{t('common.copied')}</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5 text-slate-400" />
-                <span>کپی آدرس</span>
+                <span>{t('support.copyAddress')}</span>
               </>
             )}
           </button>

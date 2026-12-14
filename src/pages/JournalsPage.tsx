@@ -43,7 +43,7 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
   onOpenTrade,
   onOpenReplay,
 }) => {
-  const { t, language } = useTranslation();
+  const { t, isRTL } = useTranslation();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'archived'>('all');
@@ -304,7 +304,7 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
                       {t('journals.currentBalance')}: {formatCurrency(journal.currentBalance, journal.currency)}
                     </span>
                     <span className="flex items-center gap-1 font-medium text-[#EF233C] hover:opacity-85">
-                      {t('journals.viewJournalTrades')} →
+                      {t('journals.viewJournalTrades')} {isRTL ? '←' : '→'}
                     </span>
                   </div>
                 </div>
@@ -493,7 +493,7 @@ export const JournalsPage: React.FC<JournalsPageProps> = ({
         isOpen={!!deletingJournal}
         title={t('journals.deleteConfirmTitle')}
         message={t('journals.deleteConfirmMessage')}
-        confirmLabel={t('journals.archiveJournal')}
+        confirmLabel={t('common.delete')}
         isDestructive={true}
         onConfirm={confirmDelete}
         onCancel={() => setDeletingJournal(null)}

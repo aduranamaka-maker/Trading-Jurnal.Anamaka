@@ -122,6 +122,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
             type="button"
             disabled={isSaving}
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -137,7 +138,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Apex 100k Challenge, FTMO Swing Account"
+              placeholder={t('journals.namePlaceholder')}
               className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
             />
             {errors.name && (
@@ -172,7 +173,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
                 type="text"
                 value={broker}
                 onChange={(e) => setBroker(e.target.value)}
-                placeholder="e.g. FTMO, Apex, IC Markets"
+                placeholder={t('journals.brokerPlaceholder')}
                 className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
             </div>
@@ -186,7 +187,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Primary rules, killzones, market focus, and risk parameters"
+              placeholder={t('journals.descPlaceholder')}
               className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none resize-none"
             />
           </div>
@@ -299,7 +300,7 @@ export const JournalFormModal: React.FC<JournalFormModalProps> = ({
               {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
               <span>
                 {isSaving
-                  ? t('common.loading')
+                  ? t('common.saving')
                   : editingJournal
                   ? t('journals.updateJournalBtn')
                   : t('journals.createJournalBtn')}

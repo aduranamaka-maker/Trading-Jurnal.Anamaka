@@ -184,7 +184,7 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           onClick={onToggleTheme}
           title={settings.theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
-          aria-label={settings.theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+          aria-label={settings.theme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
           className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg bg-[#181A21] hover:bg-[#20232C] transition-colors border border-[#252833] hover:border-[#343847] cursor-pointer"
         >
           {settings.theme === 'dark' ? (
@@ -199,7 +199,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             onClick={currentUser ? onNavigateToProfile : onOpenAuthModal}
             title={currentUser ? `${currentUser.email} • ${t('nav.settings')}` : t('header.cloudLogin')}
-            aria-label={currentUser ? t('nav.settings') : 'Sign in to cloud'}
+            aria-label={currentUser ? t('nav.settings') : t('header.cloudLogin')}
             className="flex items-center gap-2 text-start group cursor-pointer"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1F222A] text-[#DFE5EB] font-mono text-xs border border-[#343847] group-hover:border-[#EF233C] transition-colors">

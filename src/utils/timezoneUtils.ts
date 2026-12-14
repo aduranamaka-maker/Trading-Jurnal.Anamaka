@@ -4,8 +4,39 @@
  * and fixed UTC offsets (e.g. UTC+3:30, UTC+0, UTC-5).
  */
 
+export type TimezoneLabelKey =
+  | 'ny'
+  | 'london'
+  | 'tokyo'
+  | 'sydney'
+  | 'frankfurt'
+  | 'singapore'
+  | 'dubai'
+  | 'tehran'
+  | 'utc'
+  | 'utcPlus0'
+  | 'utcPlus1'
+  | 'utcPlus2'
+  | 'utcPlus3'
+  | 'utcPlus330'
+  | 'utcPlus4'
+  | 'utcPlus5'
+  | 'utcPlus530'
+  | 'utcPlus8'
+  | 'utcPlus9'
+  | 'utcMinus4'
+  | 'utcMinus5'
+  | 'utcMinus8'
+  | 'chicago'
+  | 'denver'
+  | 'la'
+  | 'istanbul'
+  | 'kolkata'
+  | 'auckland';
+
 export interface TimezoneOption {
   id: string;
+  labelKey?: TimezoneLabelKey;
   label: string;
   offsetLabel: string;
   isIana: boolean;
@@ -14,38 +45,38 @@ export interface TimezoneOption {
 
 export const TIMEZONE_OPTIONS: TimezoneOption[] = [
   // Major Financial Centers (Auto-DST)
-  { id: 'America/New_York', label: 'New York (Wall Street, EST/EDT)', offsetLabel: 'UTC-5 / -4', isIana: true, category: 'financial' },
-  { id: 'Europe/London', label: 'London (City, GMT/BST)', offsetLabel: 'UTC+0 / +1', isIana: true, category: 'financial' },
-  { id: 'Asia/Tokyo', label: 'Tokyo (JST)', offsetLabel: 'UTC+9', isIana: true, category: 'financial' },
-  { id: 'Australia/Sydney', label: 'Sydney (AEST/AEDT)', offsetLabel: 'UTC+10 / +11', isIana: true, category: 'financial' },
-  { id: 'Europe/Frankfurt', label: 'Frankfurt / Paris (CET/CEST)', offsetLabel: 'UTC+1 / +2', isIana: true, category: 'financial' },
-  { id: 'Asia/Singapore', label: 'Singapore / Hong Kong (SGT/HKT)', offsetLabel: 'UTC+8', isIana: true, category: 'financial' },
-  { id: 'Asia/Dubai', label: 'Dubai (GST)', offsetLabel: 'UTC+4', isIana: true, category: 'financial' },
-  { id: 'Asia/Tehran', label: 'Tehran (IRST)', offsetLabel: 'UTC+3:30', isIana: true, category: 'financial' },
+  { id: 'America/New_York', labelKey: 'ny', label: 'New York (Wall Street, EST/EDT)', offsetLabel: 'UTC-5 / -4', isIana: true, category: 'financial' },
+  { id: 'Europe/London', labelKey: 'london', label: 'London (City, GMT/BST)', offsetLabel: 'UTC+0 / +1', isIana: true, category: 'financial' },
+  { id: 'Asia/Tokyo', labelKey: 'tokyo', label: 'Tokyo (JST)', offsetLabel: 'UTC+9', isIana: true, category: 'financial' },
+  { id: 'Australia/Sydney', labelKey: 'sydney', label: 'Sydney (AEST/AEDT)', offsetLabel: 'UTC+10 / +11', isIana: true, category: 'financial' },
+  { id: 'Europe/Frankfurt', labelKey: 'frankfurt', label: 'Frankfurt / Paris (CET/CEST)', offsetLabel: 'UTC+1 / +2', isIana: true, category: 'financial' },
+  { id: 'Asia/Singapore', labelKey: 'singapore', label: 'Singapore / Hong Kong (SGT/HKT)', offsetLabel: 'UTC+8', isIana: true, category: 'financial' },
+  { id: 'Asia/Dubai', labelKey: 'dubai', label: 'Dubai (GST)', offsetLabel: 'UTC+4', isIana: true, category: 'financial' },
+  { id: 'Asia/Tehran', labelKey: 'tehran', label: 'Tehran (IRST)', offsetLabel: 'UTC+3:30', isIana: true, category: 'financial' },
 
   // Fixed UTC Offsets (as requested in spec)
-  { id: 'UTC', label: 'UTC (Coordinated Universal Time)', offsetLabel: 'UTC+0', isIana: true, category: 'fixed' },
-  { id: 'UTC+0', label: 'UTC+0', offsetLabel: 'UTC+0', isIana: false, category: 'fixed' },
-  { id: 'UTC+1', label: 'UTC+1', offsetLabel: 'UTC+1', isIana: false, category: 'fixed' },
-  { id: 'UTC+2', label: 'UTC+2', offsetLabel: 'UTC+2', isIana: false, category: 'fixed' },
-  { id: 'UTC+3', label: 'UTC+3', offsetLabel: 'UTC+3', isIana: false, category: 'fixed' },
-  { id: 'UTC+3:30', label: 'UTC+3:30 (Iran Standard Time)', offsetLabel: 'UTC+3:30', isIana: false, category: 'fixed' },
-  { id: 'UTC+4', label: 'UTC+4 (Gulf Standard Time)', offsetLabel: 'UTC+4', isIana: false, category: 'fixed' },
-  { id: 'UTC+5', label: 'UTC+5 (Pakistan Standard Time)', offsetLabel: 'UTC+5', isIana: false, category: 'fixed' },
-  { id: 'UTC+5:30', label: 'UTC+5:30 (India Standard Time)', offsetLabel: 'UTC+5:30', isIana: false, category: 'fixed' },
-  { id: 'UTC+8', label: 'UTC+8 (China / Singapore Standard Time)', offsetLabel: 'UTC+8', isIana: false, category: 'fixed' },
-  { id: 'UTC+9', label: 'UTC+9 (Japan Standard Time)', offsetLabel: 'UTC+9', isIana: false, category: 'fixed' },
-  { id: 'UTC-4', label: 'UTC-4 (Atlantic / US Eastern Summer)', offsetLabel: 'UTC-4', isIana: false, category: 'fixed' },
-  { id: 'UTC-5', label: 'UTC-5 (US Eastern Standard)', offsetLabel: 'UTC-5', isIana: false, category: 'fixed' },
-  { id: 'UTC-8', label: 'UTC-8 (US Pacific Standard)', offsetLabel: 'UTC-8', isIana: false, category: 'fixed' },
+  { id: 'UTC', labelKey: 'utc', label: 'UTC (Coordinated Universal Time)', offsetLabel: 'UTC+0', isIana: true, category: 'fixed' },
+  { id: 'UTC+0', labelKey: 'utcPlus0', label: 'UTC+0', offsetLabel: 'UTC+0', isIana: false, category: 'fixed' },
+  { id: 'UTC+1', labelKey: 'utcPlus1', label: 'UTC+1', offsetLabel: 'UTC+1', isIana: false, category: 'fixed' },
+  { id: 'UTC+2', labelKey: 'utcPlus2', label: 'UTC+2', offsetLabel: 'UTC+2', isIana: false, category: 'fixed' },
+  { id: 'UTC+3', labelKey: 'utcPlus3', label: 'UTC+3', offsetLabel: 'UTC+3', isIana: false, category: 'fixed' },
+  { id: 'UTC+3:30', labelKey: 'utcPlus330', label: 'UTC+3:30 (Iran Standard Time)', offsetLabel: 'UTC+3:30', isIana: false, category: 'fixed' },
+  { id: 'UTC+4', labelKey: 'utcPlus4', label: 'UTC+4 (Gulf Standard Time)', offsetLabel: 'UTC+4', isIana: false, category: 'fixed' },
+  { id: 'UTC+5', labelKey: 'utcPlus5', label: 'UTC+5 (Pakistan Standard Time)', offsetLabel: 'UTC+5', isIana: false, category: 'fixed' },
+  { id: 'UTC+5:30', labelKey: 'utcPlus530', label: 'UTC+5:30 (India Standard Time)', offsetLabel: 'UTC+5:30', isIana: false, category: 'fixed' },
+  { id: 'UTC+8', labelKey: 'utcPlus8', label: 'UTC+8 (China / Singapore Standard Time)', offsetLabel: 'UTC+8', isIana: false, category: 'fixed' },
+  { id: 'UTC+9', labelKey: 'utcPlus9', label: 'UTC+9 (Japan Standard Time)', offsetLabel: 'UTC+9', isIana: false, category: 'fixed' },
+  { id: 'UTC-4', labelKey: 'utcMinus4', label: 'UTC-4 (Atlantic / US Eastern Summer)', offsetLabel: 'UTC-4', isIana: false, category: 'fixed' },
+  { id: 'UTC-5', labelKey: 'utcMinus5', label: 'UTC-5 (US Eastern Standard)', offsetLabel: 'UTC-5', isIana: false, category: 'fixed' },
+  { id: 'UTC-8', labelKey: 'utcMinus8', label: 'UTC-8 (US Pacific Standard)', offsetLabel: 'UTC-8', isIana: false, category: 'fixed' },
 
   // Regional Named Timezones
-  { id: 'America/Chicago', label: 'Chicago / Central Time', offsetLabel: 'UTC-6 / -5', isIana: true, category: 'regional' },
-  { id: 'America/Denver', label: 'Denver / Mountain Time', offsetLabel: 'UTC-7 / -6', isIana: true, category: 'regional' },
-  { id: 'America/Los_Angeles', label: 'Los Angeles / Pacific Time', offsetLabel: 'UTC-8 / -7', isIana: true, category: 'regional' },
-  { id: 'Europe/Istanbul', label: 'Istanbul / Turkey Time', offsetLabel: 'UTC+3', isIana: true, category: 'regional' },
-  { id: 'Asia/Kolkata', label: 'Mumbai / India Time', offsetLabel: 'UTC+5:30', isIana: true, category: 'regional' },
-  { id: 'Pacific/Auckland', label: 'Auckland / New Zealand Time', offsetLabel: 'UTC+12 / +13', isIana: true, category: 'regional' },
+  { id: 'America/Chicago', labelKey: 'chicago', label: 'Chicago / Central Time', offsetLabel: 'UTC-6 / -5', isIana: true, category: 'regional' },
+  { id: 'America/Denver', labelKey: 'denver', label: 'Denver / Mountain Time', offsetLabel: 'UTC-7 / -6', isIana: true, category: 'regional' },
+  { id: 'America/Los_Angeles', labelKey: 'la', label: 'Los Angeles / Pacific Time', offsetLabel: 'UTC-8 / -7', isIana: true, category: 'regional' },
+  { id: 'Europe/Istanbul', labelKey: 'istanbul', label: 'Istanbul / Turkey Time', offsetLabel: 'UTC+3', isIana: true, category: 'regional' },
+  { id: 'Asia/Kolkata', labelKey: 'kolkata', label: 'Mumbai / India Time', offsetLabel: 'UTC+5:30', isIana: true, category: 'regional' },
+  { id: 'Pacific/Auckland', labelKey: 'auckland', label: 'Auckland / New Zealand Time', offsetLabel: 'UTC+12 / +13', isIana: true, category: 'regional' },
 ];
 
 /**

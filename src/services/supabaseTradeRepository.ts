@@ -3,6 +3,7 @@ import { Journal, Trade, TradeEvent, TradeReview, ScreenshotMeta, UserSettings, 
 import { ITradeRepository } from './tradeRepository';
 import { SEED_USER_SETTINGS } from './seedData';
 import { calculateTradeRMultiple, gradeToScore, scoreToGrade } from '../utils/calculations';
+import { translateStatic } from '../i18n/staticTranslate';
 
 export interface AccountDashboardStatsRecord {
   userId: string;
@@ -200,7 +201,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
   private async getUserId(): Promise<string> {
     const { data: { user }, error } = await this.client.auth.getUser();
     if (error || !user) {
-      throw new Error('کاربر در Supabase احراز هویت نشده است. لطفاً وارد حساب خود شوید.');
+      throw new Error(translateStatic('repoErrors.unauthenticated'));
     }
     return user.id;
   }
@@ -217,7 +218,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .order('created_at', { ascending: false });
 
     if (accError) {
-      throw new Error(`خطا در بارگذاری حساب‌های معاملاتی از Supabase: ${accError.message}`);
+      throw new Error(`${translateStatic('repoErrors.loadAccountsFailed')} (${accError.message})`);
     }
 
     if (!accounts || accounts.length === 0) {
@@ -257,7 +258,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
       return {
         id: row.id,
-        name: row.name || 'حساب معاملاتی',
+        name: row.name || translateStatic('repoErrors.defaultAccountName'),
         description: row.notes || '',
         accountLabel: row.broker || accountType.toUpperCase(),
         accountType,
@@ -297,7 +298,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !inserted) {
-      throw new Error(`خطا در ایجاد حساب معاملاتی در Supabase: ${error?.message || 'خطای ناشناخته'}`);
+      throw new Error(`${translateStatic('repoErrors.createAccountFailed')} ${error?.message || ''}`.trim());
     }
 
     return {
@@ -338,7 +339,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !data) {
-      throw new Error(`خطا در ویرایش حساب معاملاتی: ${error?.message}`);
+      throw new Error(`${translateStatic('repoErrors.updateAccountFailed')} (${error?.message || ''})`);
     }
 
     return {
@@ -376,7 +377,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new Error(`خطا در حذف حساب معاملاتی: ${error.message}`);
+      throw new Error(`${translateStatic('repoErrors.deleteAccountFailed')} (${error.message})`);
     }
     return true;
   }
@@ -664,7 +665,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .order('opened_at', { ascending: false });
 
     if (error) {
-      throw new Error(`خطا در دریافت معاملات از Supabase: ${error.message}`);
+      throw new Error(`${translateStatic('repoErrors.loadTradesFailed')} (${error.message})`);
     }
 
     const tradeList = tradesData || [];
@@ -694,7 +695,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .maybeSingle();
 
     if (error) {
-      throw new Error(`خطا در دریافت معامله از Supabase: ${error.message}`);
+      throw new Error(`${translateStatic('repoErrors.loadTradeFailed')} (${error.message})`);
     }
 
     if (!t) return null;
@@ -770,7 +771,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
         .single();
 
       if (err2 || !res2) {
-        throw new Error(`خطا در ثبت معامله در Supabase: ${err2?.message || err1?.message}`);
+        throw new Error(`${translateStatic('repoErrors.createTradeFailed')} (${err2?.message || err1?.message || ''})`);
       }
       insertedTrade = res2;
     }
@@ -915,7 +916,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
         .single();
 
       if (err2 || !res2) {
-        throw new Error(`خطا در بروزرسانی معامله: ${err2?.message || err1?.message}`);
+        throw new Error(`${translateStatic('repoErrors.updateTradeFailed')} (${err2?.message || err1?.message || ''})`);
       }
       updatedTrade = res2;
     }
@@ -1012,7 +1013,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new Error(`خطا در حذف معامله: ${error.message}`);
+      throw new Error(`${translateStatic('repoErrors.deleteTradeFailed')} (${error.message})`);
     }
     return true;
   }
@@ -1241,7 +1242,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
 
     if (error) {
       // Do not silently swallow missing table or permission errors; re-throw so the UI knows actual DB state
-      throw new Error(`جداول اتصال MT5 در پایگاه داده شناسایی نشدند (${error.message}). لطفاً مایگریشن مربوط به MT5 را بررسی کنید.`);
+      throw new Error(`${translateStatic('repoErrors.mt5TablesMissing')} (${error.message})`);
     }
 
     return (data || []).map((row: any) => ({
@@ -1271,7 +1272,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .single();
 
     if (error || !data) {
-      throw new Error(`خطا در ایجاد اتصال MT5: ${error?.message}`);
+      throw new Error(`${translateStatic('repoErrors.createMt5Failed')} (${error?.message || ''})`);
     }
 
     return {
@@ -1309,7 +1310,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       });
 
     if (error) {
-      throw new Error(`خطا در ذخیره توکن MT5: ${error.message}`);
+      throw new Error(`${translateStatic('repoErrors.saveMt5TokenFailed')} (${error.message})`);
     }
 
     return { plaintextToken };
@@ -1332,7 +1333,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       .eq('user_id', userId);
 
     if (error) {
-      throw new Error(`خطا در حذف اتصال: ${error.message}`);
+      throw new Error(`${translateStatic('repoErrors.deleteMt5Failed')} (${error.message})`);
     }
     return true;
   }

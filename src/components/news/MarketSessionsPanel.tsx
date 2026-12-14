@@ -51,22 +51,19 @@ export const MarketSessionsPanel: React.FC<MarketSessionsPanelProps> = ({ sessio
             >
               {/* Subtle accent glow if open */}
               {isOpen && (
-                <div className="absolute top-0 right-0 h-24 w-24 rounded-bl-full bg-emerald-500/10 pointer-events-none" />
+                <div className="absolute top-0 end-0 h-24 w-24 rounded-es-full bg-emerald-500/10 pointer-events-none" />
               )}
 
               {/* Card Header: Session Name, Flag, and Status Dot */}
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl leading-none" role="img" aria-label={config.cityName}>
+                  <span className="text-xl leading-none" role="img" aria-label={sessionName}>
                     {config.flag}
                   </span>
                   <div>
                     <h3 className="text-sm font-bold text-[#DFE5EB] tracking-tight flex items-center gap-1.5">
                       <span>{sessionName}</span>
                     </h3>
-                    <span className="text-[10px] text-[#98A1AD] font-mono">
-                      {config.cityName}
-                    </span>
                   </div>
                 </div>
 

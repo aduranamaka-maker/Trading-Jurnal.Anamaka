@@ -85,7 +85,7 @@ export const AnnouncementModal: React.FC<AnnouncementModalProps> = ({
           >
             <AnnouncementPoster
               posterPath={announcement.poster_path}
-              alt={announcement.title || 'Announcement'}
+              alt={announcement.title || t('common.announcementPosterAlt')}
               onVisibilityChange={handlePosterVisibility}
               className="w-full max-h-56 sm:max-h-64 object-cover block"
             />

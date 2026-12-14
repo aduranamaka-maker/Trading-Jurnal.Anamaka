@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Lock, Mail, User, AlertCircle, CheckCircle2, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
+import { X, Lock, Mail, User, AlertCircle, CheckCircle2, ArrowRight, ShieldCheck } from 'lucide-react';
 import {
   supabase,
   isSupabaseConfigured,
@@ -9,6 +9,7 @@ import {
   resetPasswordAcrossServers,
 } from '../../lib/supabase';
 import { formatAuthError } from '../../pages/AuthPage';
+import { useTranslation } from '../../i18n';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onAuthSuccess,
 }) => {
+  const { t, isRTL } = useTranslation();
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,7 +43,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const configState = getSupabaseConfigState();
       setErrorMsg(
         configState.detail ||
-        'Supabase is not configured yet. Please check project credentials.'
+        t('auth.errors.notConfigured')
       );
       return;
     }
@@ -49,12 +51,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const cleanEmail = email.trim();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!cleanEmail || !emailRegex.test(cleanEmail)) {
-      setErrorMsg('Please enter a valid email address.');
+      setErrorMsg(t('auth.errors.invalidEmail'));
       return;
     }
 
     if (mode !== 'reset' && (!password || password.length < 6)) {
-      setErrorMsg('Password should be at least 6 characters.');
+      setErrorMsg(t('auth.errors.weakPassword'));
       return;
     }
 
@@ -67,13 +69,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const { data, error } = await signInAcrossServers(cleanEmail, password);
         if (error) throw error;
         if (data?.session && data?.user) {
-          setSuccessMsg('Successfully signed in.');
+          setSuccessMsg(t('common.success'));
           setTimeout(() => {
             onAuthSuccess();
             onClose();
           }, 600);
         } else {
-          throw new Error('No session returned from Supabase Auth.');
+          throw new Error(t('auth.noSessionReturned'));
         }
       } else if (mode === 'signup') {
         const { data, error } = await signUpOnLeastLoadedServer(cleanEmail, password, {
@@ -81,13 +83,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         });
         if (error) throw error;
         if (data?.session && data?.user) {
-          setSuccessMsg('Account created and signed in successfully!');
+          setSuccessMsg(t('auth.signUpSuccess'));
           setTimeout(() => {
             onAuthSuccess();
             onClose();
           }, 800);
         } else {
-          setSuccessMsg('Account created successfully! If email confirmation is enabled, please check your inbox to verify before signing in.');
+          setSuccessMsg(t('auth.signUpSuccessEmailSent'));
           setTimeout(() => {
             setMode('signin');
             setSuccessMsg(null);
@@ -97,10 +99,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const redirectUrl = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
         const { error } = await resetPasswordAcrossServers(cleanEmail, redirectUrl);
         if (error) throw error;
-        setSuccessMsg('Password reset instructions sent to your email.');
+        setSuccessMsg(t('auth.resetPasswordSuccess'));
       }
     } catch (err: any) {
-      setErrorMsg(formatAuthError(err, 'en'));
+      setErrorMsg(formatAuthError(err, t));
     } finally {
       setLoading(false);
     }
@@ -118,18 +120,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div>
               <h2 className="text-base font-bold text-[#DFE5EB] font-sans">
                 {mode === 'signin'
-                  ? 'Sign In to TradeJournal'
+                  ? t('auth.signInTitle')
                   : mode === 'signup'
-                  ? 'Create Cloud Account'
-                  : 'Reset Password'}
+                  ? t('auth.signUpTitle')
+                  : t('auth.resetTitle')}
               </h2>
               <p className="text-xs text-[#98A1AD]">
-                {isConfigured ? 'Secure PostgreSQL Cloud Persistence' : 'Local Demo Mode Active'}
+                {isConfigured ? t('auth.cloudPersistence') : t('header.demoMode')}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -142,22 +145,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="flex items-start gap-2.5 text-xs text-amber-700 dark:text-amber-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-500" />
               <div>
-                <p className="font-semibold text-[#DFE5EB]">Supabase Cloud Unconfigured</p>
+                <p className="font-semibold text-[#DFE5EB]">{t('auth.unconfiguredTitle')}</p>
                 <p className="text-[#98A1AD] mt-1 leading-relaxed">
-                  To connect your real cloud database and enable cloud authentication, add your Supabase credentials into your environment:
+                  {t('auth.unconfiguredDesc')}
                 </p>
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg bg-[#0D0E12] border border-[#252833] font-mono text-[11px] text-[#C8D0DA] space-y-1">
-              <div>VITE_SUPABASE_URL="https://your-project.supabase.co"</div>
-              <div>VITE_SUPABASE_PUBLISHABLE_KEY="your-anon-key"</div>
-            </div>
-
             <div className="pt-1 flex items-center justify-between">
-              <span className="text-[11px] text-[#98A1AD]">Running safely in:</span>
+              <span className="text-[11px] text-[#98A1AD]">{t('auth.runningSafelyIn')}</span>
               <span className="text-xs font-mono font-medium text-[#EF233C] bg-[#EF233C]/10 px-2 py-0.5 rounded border border-[#EF233C]/25">
-                Local Storage Mode
+                {t('auth.localStorageMode')}
               </span>
             </div>
 
@@ -165,7 +163,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={onClose}
               className="w-full mt-2 py-2 text-xs font-medium text-[#DFE5EB] bg-[#20232C] hover:bg-[#252833] rounded-lg transition-colors cursor-pointer"
             >
-              Continue in Demo Mode
+              {t('auth.continueDemoMode')}
             </button>
           </div>
         ) : (
@@ -187,17 +185,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {mode === 'signup' && (
               <div>
                 <label className="block text-[#C8D0DA] mb-1 font-medium">
-                  Trader Name
+                  {t('auth.traderNameLabel')}
                 </label>
                 <div className="relative">
-                  <User className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#6C7482]" />
+                  <User className="absolute start-3 top-2.5 h-3.5 w-3.5 text-[#6C7482]" />
                   <input
                     type="text"
                     required
                     value={traderName}
                     onChange={(e) => setTraderName(e.target.value)}
-                    placeholder="e.g. Alex Vance"
-                    className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] pl-9 pr-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
+                    placeholder={t('auth.traderPlaceholder')}
+                    className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] ps-9 pe-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                   />
                 </div>
               </div>
@@ -205,17 +203,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <div>
               <label className="block text-[#C8D0DA] mb-1 font-medium">
-                Email Address
+                {t('auth.emailLabel')}
               </label>
               <div className="relative">
-                <Mail className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#6C7482]" />
+                <Mail className="absolute start-3 top-2.5 h-3.5 w-3.5 text-[#6C7482]" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="trader@example.com"
-                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] pl-9 pr-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
+                  dir="ltr"
+                  className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] ps-9 pe-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                 />
               </div>
             </div>
@@ -223,19 +222,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {mode !== 'reset' && (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[#C8D0DA] font-medium">Password</label>
+                  <label className="text-[#C8D0DA] font-medium">{t('auth.passwordLabel')}</label>
                   {mode === 'signin' && (
                     <button
                       type="button"
                       onClick={() => setMode('reset')}
                       className="text-[11px] text-[#EF233C] hover:underline cursor-pointer"
                     >
-                      Forgot password?
+                      {t('auth.forgotPassword')}
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#6C7482]" />
+                  <Lock className="absolute start-3 top-2.5 h-3.5 w-3.5 text-[#6C7482]" />
                   <input
                     type="password"
                     required
@@ -243,7 +242,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] pl-9 pr-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
+                    dir="ltr"
+                    className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] ps-9 pe-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
                   />
                 </div>
               </div>
@@ -255,56 +255,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               className="w-full py-2.5 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors shadow-sm disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
-                <span>Processing...</span>
+                <span>{t('auth.processing')}</span>
               ) : mode === 'signin' ? (
                 <>
-                  <span>Sign In</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span>{t('auth.signInButton')}</span>
+                  <ArrowRight className={`h-3.5 w-3.5 ${isRTL ? 'rotate-180' : ''}`} />
                 </>
               ) : mode === 'signup' ? (
                 <>
-                  <span>Create Account</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span>{t('auth.signUpButton')}</span>
+                  <ArrowRight className={`h-3.5 w-3.5 ${isRTL ? 'rotate-180' : ''}`} />
                 </>
               ) : (
-                <>
-                  <span>Send Reset Link</span>
-                </>
+                <span>{t('auth.resetPasswordButton')}</span>
               )}
             </button>
 
             {/* Switch mode links */}
             <div className="text-center pt-2 text-xs text-[#98A1AD]">
               {mode === 'signin' ? (
-                <p>
-                  Don't have a cloud account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('signup');
-                      setErrorMsg(null);
-                      setSuccessMsg(null);
-                    }}
-                    className="text-[#EF233C] hover:underline font-medium cursor-pointer"
-                  >
-                    Sign up
-                  </button>
-                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signup');
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="text-[#EF233C] hover:underline font-medium cursor-pointer"
+                >
+                  {t('auth.dontHaveAccount')}
+                </button>
               ) : (
-                <p>
-                  Already have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('signin');
-                      setErrorMsg(null);
-                      setSuccessMsg(null);
-                    }}
-                    className="text-[#EF233C] hover:underline font-medium cursor-pointer"
-                  >
-                    Sign in
-                  </button>
-                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin');
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="text-[#EF233C] hover:underline font-medium cursor-pointer"
+                >
+                  {t('auth.alreadyHaveAccount')}
+                </button>
               )}
             </div>
           </form>

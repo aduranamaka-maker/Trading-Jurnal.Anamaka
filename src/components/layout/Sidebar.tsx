@@ -35,7 +35,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
-  const { t, isRTL, language } = useTranslation();
+  const { t, isRTL } = useTranslation();
 
   const navItems: { id: NavPage; label: string; icon: React.ReactNode; isSpecial?: boolean }[] = [
     { id: 'overview', label: t('nav.overview'), icon: <LayoutDashboard className="h-4 w-4" /> },
@@ -81,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <button
             onClick={onCloseMobile}
-            aria-label="Close navigation"
+            aria-label={t('common.close')}
             className="p-1 text-[#98A1AD] hover:text-[#DFE5EB] lg:hidden"
           >
             <X className="h-5 w-5" />

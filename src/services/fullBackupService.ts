@@ -13,6 +13,7 @@ import { replayCacheService } from './replayCacheService';
 import { supabase } from '../lib/supabase';
 import { parseUtcTimestampSec, validateCandleBars } from '../utils/replayEngine';
 import { calculateTradeRMultiple, gradeToScore } from '../utils/calculations';
+import { translateStatic } from '../i18n/staticTranslate';
 
 export const BACKUP_FORMAT = 'tradejournal-full-backup';
 export const BACKUP_VERSION = '1.0.0';
@@ -601,29 +602,29 @@ async function readCandlesFromZip(zip: JSZip): Promise<BackupCandleDataset[]> {
  */
 export async function inspectFullBackupZip(file: File): Promise<BackupInspectionResult> {
   if (file.size > MAX_BACKUP_ZIP_BYTES) {
-    throw new Error('Backup ZIP file exceeds the 150 MB limit.');
+    throw new Error(translateStatic('settings.backupTooLarge'));
   }
 
   const zip = await JSZip.loadAsync(file);
 
   const manifestFile = zip.file('manifest.json');
   if (!manifestFile) {
-    throw new Error('Invalid backup archive: missing manifest.json.');
+    throw new Error(translateStatic('settings.backupMissingManifest'));
   }
 
   const manifest = JSON.parse(await manifestFile.async('string')) as BackupManifest;
   if (manifest.format !== BACKUP_FORMAT) {
-    throw new Error('Unsupported backup archive format.');
+    throw new Error(translateStatic('settings.backupUnsupportedFormat'));
   }
 
   const backupFile = zip.file(manifest.files?.backup || 'backup.json');
   if (!backupFile) {
-    throw new Error('Invalid backup archive: missing backup.json.');
+    throw new Error(translateStatic('settings.backupMissingPayload'));
   }
 
   const backup = JSON.parse(await backupFile.async('string')) as BackupJsonPayload;
   if (!Array.isArray(backup.journals) || !Array.isArray(backup.trades)) {
-    throw new Error('Corrupt backup.json: expected journals and trades arrays.');
+    throw new Error(translateStatic('settings.backupCorruptPayload'));
   }
 
   const candleDatasets = await readCandlesFromZip(zip);
@@ -670,7 +671,7 @@ export async function restoreFullBackupZip(
   }
 ): Promise<RestoreSummary> {
   if (file.size > MAX_BACKUP_ZIP_BYTES) {
-    throw new Error('Backup ZIP file exceeds the 150 MB limit.');
+    throw new Error(translateStatic('settings.backupTooLarge'));
   }
 
   const userId = options.userId || 'demo_local';
@@ -681,22 +682,22 @@ export async function restoreFullBackupZip(
   const zip = await JSZip.loadAsync(file);
   const manifestFile = zip.file('manifest.json');
   if (!manifestFile) {
-    throw new Error('Invalid backup archive: missing manifest.json.');
+    throw new Error(translateStatic('settings.backupMissingManifest'));
   }
 
   const manifest = JSON.parse(await manifestFile.async('string')) as BackupManifest;
   if (manifest.format !== BACKUP_FORMAT) {
-    throw new Error('Unsupported backup archive format.');
+    throw new Error(translateStatic('settings.backupUnsupportedFormat'));
   }
 
   const backupFile = zip.file(manifest.files?.backup || 'backup.json');
   if (!backupFile) {
-    throw new Error('Invalid backup archive: missing backup.json.');
+    throw new Error(translateStatic('settings.backupMissingPayload'));
   }
 
   const backup = JSON.parse(await backupFile.async('string')) as BackupJsonPayload;
   if (!Array.isArray(backup.journals) || !Array.isArray(backup.trades)) {
-    throw new Error('Corrupt backup.json: expected journals and trades arrays.');
+    throw new Error(translateStatic('settings.backupCorruptPayload'));
   }
 
   // 1. Restore settings (preserve user's current active theme/language if preferred, while restoring strategies, symbols, currency, timezone, risk)
@@ -723,9 +724,9 @@ export async function restoreFullBackupZip(
 
   for (const oldJournal of backup.journals) {
     const created = await tradeRepository.createJournal({
-      name: oldJournal.name || 'Restored Account',
+      name: oldJournal.name || translateStatic('journals.restoredAccount'),
       description: oldJournal.description || '',
-      accountLabel: oldJournal.accountLabel || oldJournal.broker || 'Trading Account',
+      accountLabel: oldJournal.accountLabel || oldJournal.broker || translateStatic('repoErrors.defaultAccountName'),
       accountType: oldJournal.accountType || 'prop_firm',
       broker: oldJournal.broker || '',
       currency: oldJournal.currency || 'USD',
@@ -741,9 +742,9 @@ export async function restoreFullBackupZip(
   let fallbackJournalId = Array.from(journalIdMap.values())[0];
   if (!fallbackJournalId && backup.trades.length > 0) {
     const createdFallback = await tradeRepository.createJournal({
-      name: 'Restored Journal',
-      description: 'Automatically created during backup restore',
-      accountLabel: 'Standard',
+      name: translateStatic('journals.restoredJournal'),
+      description: translateStatic('journals.restoredJournalDesc'),
+      accountLabel: translateStatic('journals.standardLabel'),
       accountType: 'prop_firm',
       broker: '',
       currency: 'USD',

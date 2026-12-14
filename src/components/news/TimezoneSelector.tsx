@@ -44,18 +44,23 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
     };
   }, [isOpen]);
 
+  const getTimezoneLabel = (opt: TimezoneOption) =>
+    opt.labelKey ? t(`economicCalendar.tzLabels.${opt.labelKey}`) : opt.label;
+
   const filteredOptions = useMemo(() => {
     const query = search.trim().toLowerCase();
     return TIMEZONE_OPTIONS.filter((opt) => {
       if (categoryFilter !== 'all' && opt.category !== categoryFilter) return false;
       if (!query) return true;
+      const localized = (opt.labelKey ? t(`economicCalendar.tzLabels.${opt.labelKey}`) : opt.label).toLowerCase();
       return (
         opt.id.toLowerCase().includes(query) ||
         opt.label.toLowerCase().includes(query) ||
+        localized.includes(query) ||
         opt.offsetLabel.toLowerCase().includes(query)
       );
     });
-  }, [search, categoryFilter]);
+  }, [search, categoryFilter, t]);
 
   const handleSelect = async (opt: TimezoneOption) => {
     await setTimeZone(opt.id);
@@ -70,7 +75,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
-        aria-label="Select global application timezone"
+        aria-label={t('economicCalendar.selectTimezoneAria')}
         className={`flex items-center gap-2 rounded-xl transition-all cursor-pointer border ${
           variant === 'prominent'
             ? 'px-3.5 py-2 bg-[#181A21] hover:bg-[#20232C] text-[#DFE5EB] border-[#2D313E] shadow-md hover:border-[#EF233C]/50 focus:ring-2 focus:ring-[#EF233C]/30'
@@ -82,13 +87,13 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
         </div>
         <div className="flex flex-col text-start min-w-0">
           <span className="text-[10px] text-[#98A1AD] uppercase font-mono tracking-wider flex items-center gap-1">
-            <span>{t('settings.timeZone') || 'Timezone'}</span>
+            <span>{t('settings.timeZone')}</span>
             <span className="text-[9px] px-1 rounded bg-[#20232C] text-[#EF233C] font-semibold">
               {currentOption.offsetLabel}
             </span>
           </span>
           <span className="text-xs font-semibold text-[#DFE5EB] truncate max-w-[170px] sm:max-w-[220px]">
-            {currentOption.label.split('(')[0].trim()}
+            {getTimezoneLabel(currentOption).split(/[(（]/)[0].trim()}
           </span>
         </div>
         <ChevronDown
@@ -170,7 +175,7 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
           </div>
 
           {/* Timezone List */}
-          <div className="max-h-64 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+          <div className="max-h-64 overflow-y-auto space-y-1 pe-1 custom-scrollbar">
             {filteredOptions.length === 0 ? (
               <div className="py-6 text-center text-xs text-[#98A1AD]">
                 {t('economicCalendar.noTimezoneFound')}
@@ -189,15 +194,15 @@ export const TimezoneSelector: React.FC<TimezoneSelectorProps> = ({
                         : 'hover:bg-[#20232C] text-[#C8D0DA] hover:text-[#DFE5EB] border border-transparent'
                     }`}
                   >
-                    <div className="flex flex-col min-w-0 pr-2">
+                    <div className="flex flex-col min-w-0 pe-2">
                       <span className="truncate leading-tight text-[#DFE5EB]">
-                        {opt.label}
+                        {getTimezoneLabel(opt)}
                       </span>
                       <span className="text-[10px] text-[#98A1AD] font-mono flex items-center gap-1 mt-0.5">
                         <span className="text-[#EF233C] font-semibold">{opt.offsetLabel}</span>
                         {opt.isIana && (
                           <span className="text-[9px] px-1 rounded bg-[#20232C] text-[#98A1AD]">
-                            Auto DST
+                            {t('economicCalendar.autoDst')}
                           </span>
                         )}
                       </span>

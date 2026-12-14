@@ -106,7 +106,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
       })
       .catch((err) => {
         if (!isMounted) return;
-        setFetchError(err?.message || 'Failed to retrieve historical candle data');
+        setFetchError(err?.message || t('replay.liveFeedError'));
         setLoading(false);
       });
 
@@ -235,7 +235,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
               <p className="text-xs text-[#98A1AD] font-mono">
                 {trade.symbol} ·{' '}
                 <span className={trade.direction === 'LONG' ? 'text-emerald-400' : 'text-rose-400'}>
-                  {trade.direction}
+                  {trade.direction === 'LONG' ? t('replay.longLabel') : t('replay.shortLabel')}
                 </span>{' '}
                 · {t('replay.entry')}: {formatPrice(trade.entryPrice, trade.symbol)} · {t('replay.result')}:{' '}
                 <strong className={trade.netPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
@@ -267,7 +267,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
                 </>
               )}
               {isOffline && (
-                <span className="flex items-center gap-1 text-amber-400 pl-1 border-l border-[#252833]">
+                <span className="flex items-center gap-1 text-amber-400 ps-1 border-s border-[#252833]">
                   <WifiOff className="h-3 w-3" /> {t('replay.offline')}
                 </span>
               )}
@@ -275,6 +275,7 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
 
             <button
               onClick={onClose}
+              aria-label={t('replay.close')}
               className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
             >
               <X className="h-5 w-5" />

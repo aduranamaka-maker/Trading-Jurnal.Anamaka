@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { TIMEZONE_OPTIONS, TimezoneOption, formatWithTimezone } from '../utils/timezoneUtils';
-import { useTranslation } from '../i18n';
+import { useTranslation, resolveDateLocale } from '../i18n';
 
 interface TimezoneContextValue {
   timeZone: string;
@@ -72,6 +72,8 @@ export const TimezoneProvider: React.FC<TimezoneProviderProps> = ({
     }
   }, [onUpdateTimezone]);
 
+  const dateLocale = resolveDateLocale(language);
+
   const formatDateTime = useCallback((
     dateInput: string | number | Date | null | undefined,
     options?: Intl.DateTimeFormatOptions
@@ -88,9 +90,9 @@ export const TimezoneProvider: React.FC<TimezoneProviderProps> = ({
         hour12: false,
         ...options,
       },
-      language === 'fa' ? 'fa-IR' : language === 'ar' ? 'ar-SA' : 'en-US'
+      dateLocale
     );
-  }, [timeZone, language]);
+  }, [timeZone, dateLocale]);
 
   const formatDate = useCallback((
     dateInput: string | number | Date | null | undefined,
@@ -105,9 +107,9 @@ export const TimezoneProvider: React.FC<TimezoneProviderProps> = ({
         day: 'numeric',
         ...options,
       },
-      language === 'fa' ? 'fa-IR' : language === 'ar' ? 'ar-SA' : 'en-US'
+      dateLocale
     );
-  }, [timeZone, language]);
+  }, [timeZone, dateLocale]);
 
   const formatTime = useCallback((
     dateInput: string | number | Date | null | undefined,
@@ -123,9 +125,9 @@ export const TimezoneProvider: React.FC<TimezoneProviderProps> = ({
         hour12: false,
         ...options,
       },
-      language === 'fa' ? 'fa-IR' : language === 'ar' ? 'ar-SA' : 'en-US'
+      dateLocale
     );
-  }, [timeZone, language]);
+  }, [timeZone, dateLocale]);
 
   const value = useMemo(() => ({
     timeZone,

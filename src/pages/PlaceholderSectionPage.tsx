@@ -30,7 +30,6 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
       title: string;
       desc: string;
       accentColor: string;
-      tag: string;
     }
   > = {
     news: {
@@ -38,28 +37,24 @@ export const PlaceholderSectionPage: React.FC<PlaceholderSectionPageProps> = ({
       title: t('placeholder.newsTitle'),
       desc: t('placeholder.newsDesc'),
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
-      tag: 'Macro & Feed',
     },
     video: {
       icon: ReelsIcon,
       title: t('placeholder.videoTitle'),
       desc: t('placeholder.videoDesc'),
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
-      tag: 'Visual Breakdowns',
     },
     messages: {
       icon: InstagramMessageIcon,
       title: t('placeholder.messagesTitle'),
       desc: t('placeholder.messagesDesc'),
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
-      tag: 'Collaboration',
     },
     education: {
       icon: GraduationCap,
       title: t('placeholder.educationTitle'),
       desc: t('placeholder.educationDesc'),
       accentColor: 'from-[#EF233C]/12 via-[#181A21] to-[#111217]',
-      tag: 'Academy & Mastery',
     },
   };
 

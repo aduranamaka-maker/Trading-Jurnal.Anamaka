@@ -140,7 +140,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
             <button
               onClick={onToggleTheme}
               title={currentTheme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
-              aria-label="Toggle Theme"
+              aria-label={t('onboarding.toggleThemeAria')}
               className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] border border-[#252833] transition-colors cursor-pointer"
             >
               {currentTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -191,7 +191,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Main Live Account / Prop Challenge"
+                  placeholder={t('onboarding.accountNamePlaceholder')}
                   className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none transition-colors"
                 />
               </div>
@@ -208,10 +208,10 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                   onChange={(e) => setAccountType(e.target.value as AccountType)}
                   className="w-full px-3 py-2.5 text-xs rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none transition-colors font-medium cursor-pointer"
                 >
-                  <option value="prop_firm">Prop Firm</option>
-                  <option value="live">Live Account</option>
-                  <option value="demo">Demo Account</option>
-                  <option value="other">Other</option>
+                  <option value="prop_firm">{t('journals.typePropFirm')}</option>
+                  <option value="live">{t('journals.typeLive')}</option>
+                  <option value="demo">{t('journals.typeDemo')}</option>
+                  <option value="other">{t('journals.typeOther')}</option>
                 </select>
               </div>
 
@@ -226,7 +226,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                     type="text"
                     value={broker}
                     onChange={(e) => setBroker(e.target.value)}
-                    placeholder="e.g. FTMO, IC Markets, Topstep"
+                    placeholder={t('onboarding.brokerPlaceholder')}
                     className="w-full ps-9 pe-3 py-2.5 text-xs rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none transition-colors"
                   />
                 </div>
@@ -265,7 +265,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="..."
+                  placeholder={t('onboarding.notesPlaceholder')}
                   className="w-full ps-9 pe-3 py-2 text-xs rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none transition-colors resize-none"
                 />
               </div>
@@ -346,6 +346,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
                 type="button"
                 disabled={restoringZip}
                 onClick={() => setPendingRestore(null)}
+                aria-label={t('common.close')}
                 className="text-[#6C7482] hover:text-[#DFE5EB] p-1 disabled:opacity-40 cursor-pointer"
               >
                 <X className="h-4 w-4" />

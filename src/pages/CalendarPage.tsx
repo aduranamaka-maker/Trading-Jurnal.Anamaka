@@ -16,7 +16,7 @@ import {
   formatPrice,
   formatRMultiple,
 } from '../utils/calculations';
-import { useTranslation } from '../i18n';
+import { useTranslation, resolveDateLocale } from '../i18n';
 import { useTimezone } from '../contexts/TimezoneContext';
 
 interface CalendarPageProps {
@@ -34,7 +34,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
   onSelectJournal,
   onOpenTrade,
 }) => {
-  const { t, language } = useTranslation();
+  const { t, language, isRTL } = useTranslation();
   const { formatTime: tzFormatTime } = useTimezone();
 
   // Current view date anchor (year and month)
@@ -79,9 +79,8 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
     setSelectedDayKey(null);
   };
 
-  // Month navigation labels with locale awareness
-  const localeMap: Record<string, string> = { fa: 'fa-IR', ar: 'ar-SA', 'zh-CN': 'zh-CN', fr: 'fr-FR', en: 'en-US' };
-  const currentLocale = localeMap[language] || 'en-US';
+  // Month navigation labels with locale awareness (uses Gregorian ar-EG for Arabic)
+  const currentLocale = resolveDateLocale(language);
   const monthName = currentDate.toLocaleString(currentLocale, { month: 'long' });
 
   // Compute days of calendar matrix
@@ -184,18 +183,20 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
           <div className="flex items-center gap-1 rounded-lg bg-[#0D0E12] p-1 border border-[#252833]">
             <button
               onClick={handlePrevMonth}
+              aria-label={t('calendar.prevMonth')}
               className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
             >
-              <ChevronLeft className="h-4 w-4" />
+              {isRTL ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
             </button>
             <span className="font-semibold text-sm text-[#DFE5EB] px-3 font-sans">
               {monthName} {year}
             </span>
             <button
               onClick={handleNextMonth}
+              aria-label={t('calendar.nextMonth')}
               className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-md hover:bg-[#20232C] transition-colors cursor-pointer"
             >
-              <ChevronRight className="h-4 w-4" />
+              {isRTL ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             </button>
           </div>
 
@@ -320,7 +321,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
 
                 {/* Day Trade PnL */}
                 {hasData ? (
-                  <div className="my-auto pt-1 font-mono text-right">
+                  <div className="my-auto pt-1 font-mono text-end">
                     <div
                       className={`text-xs md:text-sm font-bold tabular-nums ${
                         isPositive ? 'text-emerald-400' : isNegative ? 'text-rose-400' : 'text-[#98A1AD]'
@@ -384,7 +385,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                           : 'bg-rose-500/10 text-rose-400'
                       }`}
                     >
-                      {tItem.direction}
+                      {tItem.direction === 'LONG' ? t('common.long') : t('common.short')}
                     </span>
                   </div>
                   <span
@@ -416,7 +417,7 @@ export const CalendarPage: React.FC<CalendarPageProps> = ({
                     })}
                   </span>
                   <span className="text-[#EF233C] hover:opacity-85 font-medium">
-                    {t('trades.review')} →
+                    {t('trades.review')} {isRTL ? '←' : '→'}
                   </span>
                 </div>
               </div>

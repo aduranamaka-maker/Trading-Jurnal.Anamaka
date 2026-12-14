@@ -104,7 +104,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
               type="button"
               onClick={() => onChangeFilters((prev) => ({ ...prev, searchQuery: '' }))}
               className={`absolute top-2.5 ${isRTL ? 'left-2.5' : 'right-2.5'} text-[#98A1AD] hover:text-[#DFE5EB] cursor-pointer`}
-              aria-label="Clear search"
+              aria-label={t('economicCalendar.clearSearchAria')}
             >
               <X className="h-4 w-4" />
             </button>
@@ -199,7 +199,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pt-2 border-t border-[#252833]">
         {/* Currencies Bar */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-[#98A1AD] mr-1">
+          <span className="text-[11px] font-semibold text-[#98A1AD] me-1">
             {t('economicCalendar.filterCurrencies')}
           </span>
           {CURRENCIES.map((c) => {
@@ -224,7 +224,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             <button
               type="button"
               onClick={clearCurrencies}
-              className="text-[11px] text-[#6C7482] hover:text-[#DFE5EB] ml-1 underline cursor-pointer"
+              className="text-[11px] text-[#6C7482] hover:text-[#DFE5EB] ms-1 underline cursor-pointer"
             >
               {t('economicCalendar.allCurrencies')}
             </button>
@@ -233,7 +233,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
 
         {/* Impact Level Filters */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-[#98A1AD] mr-1">
+          <span className="text-[11px] font-semibold text-[#98A1AD] me-1">
             {t('economicCalendar.filterImpact')}
           </span>
           {impactsList.map((imp) => {
@@ -257,7 +257,7 @@ export const CalendarFilterBar: React.FC<CalendarFilterBarProps> = ({
             <button
               type="button"
               onClick={clearImpacts}
-              className="text-[11px] text-[#6C7482] hover:text-[#DFE5EB] ml-1 underline cursor-pointer"
+              className="text-[11px] text-[#6C7482] hover:text-[#DFE5EB] ms-1 underline cursor-pointer"
             >
               {t('economicCalendar.allImpacts')}
             </button>

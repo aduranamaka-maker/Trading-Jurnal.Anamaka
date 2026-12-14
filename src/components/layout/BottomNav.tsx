@@ -44,7 +44,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <nav
-      aria-label="Main Bottom Navigation"
+      aria-label={t('bottomNav.journal')}
       className="fixed bottom-0 inset-x-0 z-40 bg-[#111217]/95 backdrop-blur-md border-t border-[#252833] shadow-[0_-8px_24px_rgba(0,0,0,0.4)]"
     >
       <div className="max-w-xl mx-auto flex items-center justify-around px-2 sm:px-6 py-2">

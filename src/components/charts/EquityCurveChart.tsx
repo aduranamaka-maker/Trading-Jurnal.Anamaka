@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { EquityPoint } from '../../types';
 import { formatCurrency, formatPercent } from '../../utils/calculations';
+import { useTranslation } from '../../i18n';
 
 interface EquityCurveChartProps {
   data: EquityPoint[];
@@ -13,13 +14,14 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
   height = 260,
   initialBalance = 100000,
 }) => {
+  const { t } = useTranslation();
   const [hoverPoint, setHoverPoint] = useState<EquityPoint | null>(null);
   const [viewMode, setViewMode] = useState<'equity' | 'drawdown'>('equity');
 
   if (!data || data.length === 0) {
     return (
       <div className="flex h-56 w-full items-center justify-center rounded-xl border border-[#252833] tj-chart-well text-sm text-[#6C7482]">
-        No equity data available for this range.
+        {t('charts.noEquityData')}
       </div>
     );
   }
@@ -92,7 +94,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-[#98A1AD]">View:</span>
+          <span className="text-[#98A1AD]">{t('charts.viewLabel')}</span>
           <div className="inline-flex rounded-lg bg-[#0D0E12] p-0.5 border border-[#252833]">
             <button
               onClick={() => setViewMode('equity')}
@@ -102,7 +104,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                   : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
-              Equity ($)
+              {t('charts.equityButton')}
             </button>
             <button
               onClick={() => setViewMode('drawdown')}
@@ -112,7 +114,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                   : 'font-medium text-[#98A1AD] hover:text-[#DFE5EB]'
               }`}
             >
-              Drawdown (%)
+              {t('charts.drawdownButton')}
             </button>
           </div>
         </div>
@@ -126,7 +128,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
             <span>
               {viewMode === 'equity' ? (
                 <>
-                  Balance:{' '}
+                  {t('charts.balanceTooltip')}{' '}
                   <span className="font-semibold text-[#DFE5EB]">
                     {formatCurrency(hoverPoint.equity)}
                   </span>{' '}
@@ -145,7 +147,7 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
                 </>
               ) : (
                 <>
-                  Drawdown:{' '}
+                  {t('charts.drawdownTooltip')}{' '}
                   <span className="font-semibold text-rose-400">
                     -{formatPercent(hoverPoint.drawdownPercent)}
                   </span>{' '}
@@ -157,8 +159,8 @@ export const EquityCurveChart: React.FC<EquityCurveChartProps> = ({
         ) : (
           <div className="text-xs text-[#6C7482] font-mono tabular-nums">
             {viewMode === 'equity'
-              ? `End Equity: ${formatCurrency(data[data.length - 1].equity)}`
-              : `Max DD: -${formatPercent(
+              ? `${t('charts.endEquityLabel')} ${formatCurrency(data[data.length - 1].equity)}`
+              : `${t('charts.maxDdLabel')} -${formatPercent(
                   Math.max(...data.map((d) => d.drawdownPercent))
                 )}`}
           </div>

@@ -2,10 +2,9 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { en, TranslationKeys } from './locales/en';
 import { fa } from './locales/fa';
 import { zhCN } from './locales/zh-CN';
-import { fr } from './locales/fr';
 import { ar } from './locales/ar';
 
-export type Language = 'en' | 'fa' | 'zh-CN' | 'fr' | 'ar';
+export type Language = 'en' | 'fa' | 'zh-CN' | 'ar';
 
 export const LANGUAGE_STORAGE_KEY = 'tradejournal_language';
 
@@ -44,14 +43,6 @@ export const SUPPORTED_LANGUAGES: LanguageInfo[] = [
     isRtl: false,
   },
   {
-    code: 'fr',
-    label: 'Français (French)',
-    nativeName: 'Français',
-    shortCode: 'FR',
-    flag: '🇫🇷',
-    isRtl: false,
-  },
-  {
     code: 'ar',
     label: 'العربية (Arabic)',
     nativeName: 'العربية',
@@ -74,7 +65,6 @@ const translations: Record<Language, TranslationKeys> = {
   en,
   fa,
   'zh-CN': zhCN,
-  fr,
   ar,
 };
 
@@ -104,7 +94,7 @@ export function isRtlLanguage(lang: Language): boolean {
 export function getInitialLanguage(): Language {
   if (typeof window === 'undefined') return 'en';
 
-  const validLangs: Language[] = ['en', 'fa', 'zh-CN', 'fr', 'ar'];
+  const validLangs: Language[] = ['en', 'fa', 'zh-CN', 'ar'];
 
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) as Language;
@@ -124,7 +114,6 @@ export function getInitialLanguage(): Language {
     if (browserLang.startsWith('fa')) return 'fa';
     if (browserLang.startsWith('ar')) return 'ar';
     if (browserLang.startsWith('zh')) return 'zh-CN';
-    if (browserLang.startsWith('fr')) return 'fr';
   } catch (e) {
     console.warn('Failed to resolve initial language', e);
   }

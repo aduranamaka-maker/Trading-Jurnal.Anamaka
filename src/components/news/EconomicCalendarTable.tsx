@@ -3,6 +3,7 @@ import { EconomicCalendarEvent, EventImpact } from '../../types/calendar';
 import { useTimezone } from '../../contexts/TimezoneContext';
 import { getDateStringInTimezone, formatDayHeader, formatTime24 } from '../../utils/timezoneUtils';
 import { useTranslation } from '../../i18n';
+import { resolveDateLocale } from '../../i18n/staticTranslate';
 import { resolveEventTitle } from '../../utils/economicEventAbbreviations';
 import { AlertTriangle, Calendar as CalendarIcon, Info } from 'lucide-react';
 
@@ -58,7 +59,7 @@ function renderImpactBadge(impact: EventImpact, t: (k: string) => string) {
       return (
         <span
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/35"
-          title="High Impact Event"
+          title={t('economicCalendar.highImpactTitle')}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-[#EF233C]" />
           <span>{t('economicCalendar.high')}</span>
@@ -68,7 +69,7 @@ function renderImpactBadge(impact: EventImpact, t: (k: string) => string) {
       return (
         <span
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/35"
-          title="Medium Impact Event"
+          title={t('economicCalendar.mediumImpactTitle')}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
           <span>{t('economicCalendar.medium')}</span>
@@ -78,7 +79,7 @@ function renderImpactBadge(impact: EventImpact, t: (k: string) => string) {
       return (
         <span
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/35"
-          title="Bank / Market Holiday"
+          title={t('economicCalendar.holidayTitle')}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
           <span>{t('economicCalendar.holiday')}</span>
@@ -89,12 +90,26 @@ function renderImpactBadge(impact: EventImpact, t: (k: string) => string) {
       return (
         <span
           className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#20232C] text-[#98A1AD] border border-[#2D313E]"
-          title="Low Impact Event"
+          title={t('economicCalendar.lowImpactTitle')}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-[#6C7482]" />
           <span>{t('economicCalendar.low')}</span>
         </span>
       );
+  }
+}
+
+function getStatusLabel(status: string, t: (k: string) => string): string {
+  switch (status) {
+    case 'moved':
+      return t('economicCalendar.statusMoved');
+    case 'tentative':
+      return t('economicCalendar.statusTentative');
+    case 'cancelled':
+      return t('economicCalendar.statusCancelled');
+    case 'scheduled':
+    default:
+      return t('economicCalendar.statusScheduled');
   }
 }
 
@@ -122,18 +137,9 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
 
     const sortedKeys = Array.from(map.keys()).sort();
 
-    for (const k of sortedKeys) {
-      const localeCode =
-        language === 'fa'
-          ? 'fa-IR'
-          : language === 'ar'
-          ? 'ar-SA'
-          : language === 'fr'
-          ? 'fr-FR'
-          : language === 'zh-CN'
-          ? 'zh-CN'
-          : 'en-US';
+    const localeCode = resolveDateLocale(language);
 
+    for (const k of sortedKeys) {
       groups.push({
         dateKey: k,
         dateHeader: formatDayHeader(k, timeZone, localeCode),
@@ -245,7 +251,7 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
                       </div>
 
                       {/* Prominent Standard Abbreviation & Subtitle */}
-                      <div className="col-span-5 flex flex-col min-w-0 pr-1" title={fullSubtitle || event.title}>
+                      <div className="col-span-5 flex flex-col min-w-0 pe-1" title={fullSubtitle || event.title}>
                         <div className="flex items-baseline gap-2 flex-wrap">
                           <span className="font-bold text-[#DFE5EB] text-[13px] tracking-tight group-hover:text-[#EF233C] transition-colors">
                             {displayAbbr}
@@ -311,8 +317,8 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
 
                       {/* Status indicator */}
                       <div className="col-span-1 flex md:justify-center items-center">
-                        <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-medium capitalize bg-[#20232C] text-[#98A1AD] border border-[#2D313E]">
-                          {event.status}
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-medium bg-[#20232C] text-[#98A1AD] border border-[#2D313E]">
+                          {getStatusLabel(event.status, t)}
                         </span>
                       </div>
                     </div>

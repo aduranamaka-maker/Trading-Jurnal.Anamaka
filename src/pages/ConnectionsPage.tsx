@@ -39,8 +39,7 @@ interface ConnectionsPageProps {
 export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
   onOpenAuthModal,
 }) => {
-  const { t, language } = useTranslation();
-  const isFa = language === 'fa';
+  const { t } = useTranslation();
   const isConfigured = isSupabaseConfigured();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [connections, setConnections] = useState<MT5ConnectionRecord[]>([]);
@@ -112,10 +111,10 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             } catch {
               // ignore rollback error
             }
-            throw new Error(`خطا در صدور توکن اتصال: ${tokenErr?.message || 'نامشخص'}. اتصال بازنشانی شد.`);
+            throw new Error(`${t('connections.tokenIssueError')} ${tokenErr?.message || ''}`.trim());
           }
         } catch (err: any) {
-          setCreateError(err?.message || 'Failed to create connection');
+          setCreateError(err?.message || t('connections.tokenIssueError'));
         }
       } else {
         // Demo prototype local mock connection
@@ -177,7 +176,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         label: t('connections.statusOffline'),
         badgeClass: 'bg-[#20232C] text-[#98A1AD] border-[#2D313E]',
         dotClass: 'bg-[#6C7482]',
-        detail: isFa ? 'در انتظار اولین همگام‌سازی ترمینال' : 'Awaiting first terminal sync',
+        detail: t('connections.awaitingFirstSync'),
         isHealthy: false,
       };
     }
@@ -190,11 +189,10 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         label: t('connections.statusActive'),
         badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/25',
         dotClass: 'bg-emerald-400',
-        detail: isFa
-          ? ageMinutes === 0
-            ? 'همگام‌سازی فعال · لحظاتی پیش'
-            : `همگام‌سازی فعال · ${ageMinutes} دقیقه پیش`
-          : `Heartbeat received ${ageMinutes}m ago`,
+        detail:
+          ageMinutes === 0
+            ? t('connections.syncActiveMomentsAgo')
+            : t('connections.syncActiveMinutesAgo', { minutes: ageMinutes }),
         isHealthy: true,
       };
     } else {
@@ -202,7 +200,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         label: t('connections.statusOffline'),
         badgeClass: 'bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/25',
         dotClass: 'bg-amber-400',
-        detail: isFa ? `آخرین ارتباط ${ageMinutes} دقیقه پیش` : `Last heartbeat ${ageMinutes}m ago`,
+        detail: t('connections.lastHeartbeatMinutesAgo', { minutes: ageMinutes }),
         isHealthy: false,
       };
     }
@@ -256,10 +254,10 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#252833] text-xs">
           <div className="p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-1">
             <span className="text-[10px] font-medium text-[#6C7482] block">
-              {isFa ? 'پروتکل اتصال' : 'Sync Protocol'}
+              {t('connections.syncProtocol')}
             </span>
             <span className="text-[#C8D0DA] font-semibold truncate block">
-              {isFa ? 'اتصال مستقیم EA (رمزنگاری TLS)' : 'Direct EA Protocol (TLS)'}
+              {t('connections.directEaProtocol')}
             </span>
           </div>
           <div className="p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-1">
@@ -268,8 +266,8 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
             </span>
             <span className={`font-semibold block truncate ${isConfigured ? 'text-emerald-400' : 'text-amber-500 dark:text-amber-400'}`}>
               {isConfigured
-                ? isFa ? 'سرور ابری فعال' : 'Supabase Project Active'
-                : isFa ? 'حالت دمو محلی' : 'Local Demo Fallback'}
+                ? t('connections.supabaseProjectActive')
+                : t('connections.localDemoFallback')}
             </span>
           </div>
           <div className="p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-1">
@@ -288,7 +286,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
               className={`truncate block font-medium ${currentUser ? 'font-mono text-[#C8D0DA]' : 'text-[#C8D0DA]'}`}
               dir={currentUser ? 'ltr' : undefined}
             >
-              {currentUser ? currentUser.email : isFa ? 'نشست دمو محلی' : 'Local Demo Session'}
+              {currentUser ? currentUser.email : t('connections.localDemoSession')}
             </span>
           </div>
         </div>
@@ -361,12 +359,12 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                       <span>
                         {t('connections.brokerServer')}:{' '}
                         <span className="font-mono text-[#C8D0DA]" dir="ltr">
-                          {conn.brokerServer || 'Auto'}
+                          {conn.brokerServer || t('connections.brokerAuto')}
                         </span>
                       </span>
                       {conn.mt5AccountNumber && (
-                        <span className="font-mono text-[#C8D0DA]" dir="ltr">
-                          · Account #{conn.mt5AccountNumber}
+                        <span className="font-mono text-[#C8D0DA]">
+                          · {t('connections.accountNumberPrefix')}{conn.mt5AccountNumber}
                         </span>
                       )}
                       <span className="inline-flex items-center gap-1 text-[#6C7482]">
@@ -412,31 +410,23 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
           {[
             {
               step: 1,
-              title: isFa ? 'دانلود و نصب فایل اکسپرت' : t('connections.downloadEa'),
-              desc: isFa
-                ? 'فایل TradeJournalConnector.mq5 را دانلود کرده، در متاتریدر ۵ در مسیر File → Open Data Folder → MQL5 → Experts قرار دهید و در MetaEditor کامپایل کنید.'
-                : t('connections.setupInstructionsStep1').replace(/^\d+\.\s*/, ''),
+              title: t('connections.step1Title'),
+              desc: t('connections.step1Desc'),
             },
             {
               step: 2,
-              title: isFa ? 'ثبت ترمینال و صدور توکن اختصاصی' : t('connections.registerTerminal'),
-              desc: isFa
-                ? 'دکمه «ثبت ترمینال MT5 جدید» را در بالا بزنید و توکن امن صادرشده را کپی کنید. (آدرس سرور مستقیماً درون اکسپرت تعبیه شده و نیازی به وارد کردن هیچ آدرسی ندارید).'
-                : t('connections.setupInstructionsStep2').replace(/^\d+\.\s*/, ''),
+              title: t('connections.step2Title'),
+              desc: t('connections.step2Desc'),
             },
             {
               step: 3,
-              title: isFa ? 'اجرای اکسپرت و درج توکن' : t('connections.eaGuideTitle'),
-              desc: isFa
-                ? 'اکسپرت را روی هر چارت دلخواهی در MT5 اجرا کنید، گزینه Allow Algo Trading را روشن کنید و توکن اختصاصی خود را در فیلد InpIngestToken قرار دهید.'
-                : t('connections.setupInstructionsStep3').replace(/^\d+\.\s*/, ''),
+              title: t('connections.step3Title'),
+              desc: t('connections.step3Desc'),
             },
             {
               step: 4,
-              title: isFa ? 'همگام‌سازی لحظه‌ای و خودکار' : t('connections.testConnection'),
-              desc: isFa
-                ? 'اتصال برقرار است؛ تمام ورودها، حد سود و ضرر، خروج‌ها و اسکرین‌شات‌های چارت به صورت خودکار و امن به ژورنال منتقل می‌شوند.'
-                : t('connections.setupInstructionsStep4').replace(/^\d+\.\s*/, ''),
+              title: t('connections.step4Title'),
+              desc: t('connections.step4Desc'),
             },
           ].map((item) => (
             <div
@@ -483,7 +473,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 disabled={isSubmittingConnection}
                 onClick={() => setIsAddConnectionOpen(false)}
                 className="p-1.5 rounded-lg text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
-                aria-label={t('common.cancel')}
+                aria-label={t('common.close')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -543,7 +533,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                   {isSubmittingConnection && <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />}
                   <span>
                     {isSubmittingConnection
-                      ? isFa ? 'در حال ساخت توکن...' : 'Generating Token...'
+                      ? t('connections.generatingToken')
                       : t('connections.registerButton')}
                   </span>
                 </button>
@@ -572,7 +562,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
                 type="button"
                 onClick={() => setRevealedToken(null)}
                 className="p-1.5 rounded-lg text-[#98A1AD] hover:text-[#DFE5EB] hover:bg-[#20232C] transition-colors cursor-pointer shrink-0"
-                aria-label={t('common.confirm')}
+                aria-label={t('common.close')}
               >
                 <X className="h-4 w-4" />
               </button>

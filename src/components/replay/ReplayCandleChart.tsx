@@ -13,6 +13,7 @@ import { CandleBar, ReplayTimeframe, Trade } from '../../types';
 import { formatCurrency, formatPrice } from '../../utils/calculations';
 import { formatUtcTime, parseUtcTimestampSec } from '../../utils/replayEngine';
 import { ReplayPositionData, ReplayPositionPrimitive } from './ReplayPositionPrimitive';
+import { useTranslation } from '../../i18n';
 
 interface ReplayCandleChartProps {
   bars: CandleBar[];
@@ -35,6 +36,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
   height = 480,
   theme = 'dark',
 }) => {
+  const { t, language } = useTranslation();
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
@@ -42,6 +44,13 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
   const positionPrimitiveRef = useRef<ReplayPositionPrimitive | null>(null);
 
   const [hoveredBar, setHoveredBar] = useState<CandleBar | null>(null);
+
+  const chartFontFamily =
+    language === 'ar'
+      ? "'IBM Plex Sans Arabic', 'JetBrains Mono', monospace"
+      : language === 'fa'
+      ? "'Vazirmatn', 'JetBrains Mono', monospace"
+      : "'JetBrains Mono', monospace";
 
   const buildPositionData = (): ReplayPositionData => {
     const entryTimeSec = parseUtcTimestampSec(trade.entryTime);
@@ -73,6 +82,17 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       timeframe,
       currentReplayTime: currentReplayTime || entryTimeSec,
       theme,
+      fontFamily: chartFontFamily,
+      labels: {
+        target: t('replay.targetBadge'),
+        stop: t('replay.stopBadge'),
+        long: t('replay.longLabel'),
+        short: t('replay.shortLabel'),
+        durationDay: (count) => t('replay.durationDay', { count }),
+        durationHour: (count) => t('replay.durationHour', { count }),
+        durationMinute: (count) => t('replay.durationMinute', { count }),
+        durationSecond: (count) => t('replay.durationSecond', { count }),
+      },
     };
   };
 
@@ -89,7 +109,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       layout: {
         background: { type: ColorType.Solid, color: isDark ? '#111217' : '#FFFFFF' },
         textColor: isDark ? '#98A1AD' : '#4F5664',
-        fontFamily: "'JetBrains Mono', monospace",
+        fontFamily: chartFontFamily,
         fontSize: 11,
       },
       grid: {
@@ -174,6 +194,8 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
 
     volumeSeriesRef.current = volumeSeries;
 
+    const dirLabel = trade.direction === 'LONG' ? t('replay.longLabel') : t('replay.shortLabel');
+
     // Entry Price Line
     candleSeries.createPriceLine({
       price: trade.entryPrice,
@@ -181,7 +203,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       lineWidth: 2,
       lineStyle: LineStyle.Solid,
       axisLabelVisible: true,
-      title: `ENTRY (${trade.direction})`,
+      title: `${t('replay.entryLineLabel')} (${dirLabel})`,
     });
 
     // Stop Loss Line
@@ -192,7 +214,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
-        title: 'STOP LOSS',
+        title: t('replay.stopLossLineLabel'),
       });
     }
 
@@ -204,7 +226,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
-        title: 'TAKE PROFIT',
+        title: t('replay.takeProfitLineLabel'),
       });
     }
 
@@ -263,7 +285,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       volumeSeriesRef.current = null;
       positionPrimitiveRef.current = null;
     };
-  }, [trade, height]); // Re-create if trade changes
+  }, [trade, height, language]); // Re-create if trade or language changes
 
   // Update theme dynamically without re-creating series
   useEffect(() => {
@@ -322,13 +344,15 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
     // Trade markers: Entry and Exit markers
     const markers: any[] = [];
 
+    const dirLabel = trade.direction === 'LONG' ? t('replay.longLabel') : t('replay.shortLabel');
+
     if (entryCandleTime && bars.some((b) => b.time === entryCandleTime)) {
       markers.push({
         time: entryCandleTime as any,
         position: trade.direction === 'LONG' ? 'belowBar' : 'aboveBar',
         color: trade.direction === 'LONG' ? '#10B981' : '#EF4444',
         shape: trade.direction === 'LONG' ? 'arrowUp' : 'arrowDown',
-        text: `ENTRY ${trade.direction} @ ${formatPrice(trade.entryPrice, trade.symbol)}`,
+        text: `${t('replay.entryMarkerLabel')} ${dirLabel} @ ${formatPrice(trade.entryPrice, trade.symbol)}`,
       });
     }
 
@@ -338,7 +362,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
         position: trade.direction === 'LONG' ? 'aboveBar' : 'belowBar',
         color: trade.netPnl >= 0 ? '#10B981' : '#EF4444',
         shape: 'circle',
-        text: `EXIT ${trade.netPnl >= 0 ? '+' : ''}${formatCurrency(trade.netPnl)}`,
+        text: `${t('replay.exitMarkerLabel')} ${trade.netPnl >= 0 ? '+' : ''}${formatCurrency(trade.netPnl)}`,
       });
     }
 
@@ -349,7 +373,7 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
     if (positionPrimitiveRef.current) {
       positionPrimitiveRef.current.updateData(buildPositionData());
     }
-  }, [bars, entryCandleTime, exitCandleTime, trade, currentReplayTime, timeframe, theme]);
+  }, [bars, entryCandleTime, exitCandleTime, trade, currentReplayTime, timeframe, theme, language]);
 
   const activeBar = hoveredBar || (bars.length > 0 ? bars[bars.length - 1] : null);
 
@@ -393,10 +417,10 @@ export const ReplayCandleChart: React.FC<ReplayCandleChartProps> = ({
       {/* Attribution Footer */}
       <div className="flex flex-wrap items-center justify-between px-3 py-1 bg-[#14161C] border-t border-[#252833] text-[10px] text-[#98A1AD] font-mono gap-2">
         <span>
-          Replay: {bars.length} visible bars
-          {currentReplayTime && ` · Cursor: ${formatUtcTime(currentReplayTime)}`}
+          {t('replay.currentBar')}: {bars.length}
+          {currentReplayTime ? ` · ${t('replay.replayCursor')}: ${formatUtcTime(currentReplayTime)}` : ''}
         </span>
-        <span className="hidden sm:inline">Powered by Lightweight Charts™</span>
+        <span className="hidden sm:inline">{t('replay.poweredBy')}</span>
       </div>
     </div>
   );

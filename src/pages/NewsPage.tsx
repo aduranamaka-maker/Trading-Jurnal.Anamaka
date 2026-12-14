@@ -103,7 +103,7 @@ export const NewsPage: React.FC = () => {
       applyCalendarResult(result);
     } catch (err: any) {
       console.error('Failed to load economic calendar:', err);
-      setFetchError(err?.message || 'Failed to load economic calendar. Check network connection.');
+      setFetchError(err?.message || t('economicCalendar.loadError'));
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);

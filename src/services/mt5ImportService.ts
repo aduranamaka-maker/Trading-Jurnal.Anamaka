@@ -1,6 +1,7 @@
 import { Trade } from '../types';
 import { tradeRepository } from './tradeRepository';
 import { mt5ParsedRowToTradePayload, parseMt5HistoryFile } from '../utils/mt5HistoryParser';
+import { translateStatic } from '../i18n/staticTranslate';
 
 const MAX_MT5_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
 
@@ -28,17 +29,17 @@ export async function importMt5HistoryToJournal(
   onProgress?: (processed: number, total: number) => void
 ): Promise<Mt5ImportSummary> {
   if (!targetJournalId || targetJournalId === 'all') {
-    throw new Error('Please select a target journal before importing.');
+    throw new Error(translateStatic('settings.mt5ImportNeedJournal'));
   }
 
   if (file.size > MAX_MT5_FILE_BYTES) {
-    throw new Error('File exceeds the 25 MB limit.');
+    throw new Error(translateStatic('settings.mt5ImportTooLarge'));
   }
 
   const parsed = await parseMt5HistoryFile(file);
   if (parsed.trades.length === 0) {
     throw new Error(
-      parsed.warnings[0] || 'No valid MetaTrader 5 trades were found in the uploaded file.'
+      parsed.warnings[0] || translateStatic('settings.mt5ImportNoTrades')
     );
   }
 

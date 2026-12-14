@@ -115,20 +115,33 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
   }, [symbolStats]);
 
   const strategyBarData: BarChartItem[] = useMemo(() => {
-    return strategyStats.map((s) => ({
-      label: s.strategy.length > 15 ? s.strategy.slice(0, 15) + '…' : s.strategy,
-      value: s.totalNetPnl,
-      secondaryValue: s.tradesCount,
-    }));
-  }, [strategyStats]);
+    return strategyStats.map((s) => {
+      const displayName =
+        s.strategy === 'Uncategorized' ? t('analytics.uncategorizedStrategy') : s.strategy;
+      return {
+        label: displayName.length > 15 ? displayName.slice(0, 15) + '…' : displayName,
+        value: s.totalNetPnl,
+        secondaryValue: s.tradesCount,
+      };
+    });
+  }, [strategyStats, t]);
 
   const weekdayBarData: BarChartItem[] = useMemo(() => {
+    const dayKeyMap: Record<number, string> = {
+      0: 'calendar.sun',
+      1: 'calendar.mon',
+      2: 'calendar.tue',
+      3: 'calendar.wed',
+      4: 'calendar.thu',
+      5: 'calendar.fri',
+      6: 'calendar.sat',
+    };
     return dayStats.map((d) => ({
-      label: d.dayName.slice(0, 3),
+      label: dayKeyMap[d.dayIndex] ? t(dayKeyMap[d.dayIndex]) : d.dayName.slice(0, 3),
       value: d.totalNetPnl,
       secondaryValue: d.tradesCount,
     }));
-  }, [dayStats]);
+  }, [dayStats, t]);
 
   const distBarData: BarChartItem[] = useMemo(() => {
     return distributionBuckets.map((b) => ({
@@ -216,7 +229,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
             onChange={(e) => setStrategyFilter(e.target.value)}
             className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-2.5 py-1.5 text-xs text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
           >
-            <option value="ALL">{t('trades.allReviews')}</option>
+            <option value="ALL">{t('analytics.allStrategies')}</option>
             {allStrategies.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -247,12 +260,12 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           subtitle={t('analytics.totalProfitSubtitle', { amount: formatCurrency(metrics.totalProfit) })}
         />
         <MetricCard
-          title={t('analytics.avgWinLoss')}
+          title={t('overview.avgWinLoss')}
           value={`${formatCurrency(metrics.avgWin)} / -${formatCurrency(metrics.avgLoss)}`}
           subtitle={t('analytics.ratioLabel', {
             ratio:
               metrics.closedTrades === 0 || (metrics.winningTrades === 0 && metrics.losingTrades === 0)
-                ? 'N/A'
+                ? t('overview.notAvailable')
                 : metrics.losingTrades === 0 && metrics.avgWin > 0
                 ? '∞'
                 : metrics.winLossRatio.toFixed(2),
@@ -381,13 +394,13 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
             secondaryFormatter={(val) => `${val} ${t('common.trades')}`}
           />
           <div className="overflow-x-auto pt-2">
-            <table className="w-full text-left font-mono text-xs">
+            <table className="w-full text-start font-mono text-xs">
               <thead className="border-b border-[#252833] text-[#7E8794]">
                 <tr>
                   <th className="pb-1.5 px-2 py-1">{t('analytics.symbolCol')}</th>
                   <th className="pb-1.5 px-2 py-1">{t('analytics.tradesCol')}</th>
                   <th className="pb-1.5 px-2 py-1">{t('analytics.winRateCol')}</th>
-                  <th className="pb-1.5 px-2 py-1 text-right">{t('analytics.netPnlCol')}</th>
+                  <th className="pb-1.5 px-2 py-1 text-end">{t('analytics.netPnlCol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#252833]/70">
@@ -397,7 +410,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     <td className="py-2 px-2 text-[#98A1AD]">{s.tradesCount}</td>
                     <td className="py-2 px-2 text-[#C8D0DA]">{formatPercent(s.winRate)}</td>
                     <td
-                      className={`py-2 px-2 text-right font-semibold tabular-nums ${
+                      className={`py-2 px-2 text-end font-semibold tabular-nums ${
                         s.totalNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
                       }`}
                     >
@@ -422,25 +435,25 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
             secondaryFormatter={(val) => `${val} ${t('common.trades')}`}
           />
           <div className="overflow-x-auto pt-2">
-            <table className="w-full text-left font-mono text-xs">
+            <table className="w-full text-start font-mono text-xs">
               <thead className="border-b border-[#252833] text-[#7E8794]">
                 <tr>
                   <th className="pb-1.5 px-2 py-1">{t('analytics.strategyCol')}</th>
                   <th className="pb-1.5 px-2 py-1">{t('analytics.tradesCol')}</th>
                   <th className="pb-1.5 px-2 py-1">{t('analytics.winRateCol')}</th>
-                  <th className="pb-1.5 px-2 py-1 text-right">{t('analytics.netPnlCol')}</th>
+                  <th className="pb-1.5 px-2 py-1 text-end">{t('analytics.netPnlCol')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#252833]/70">
                 {strategyStats.map((s) => (
                   <tr key={s.strategy} className="hover:bg-[#20232C]/50">
                     <td className="py-2 px-2 text-[#DFE5EB] font-sans truncate max-w-[160px]">
-                      {s.strategy}
+                      {s.strategy === 'Uncategorized' ? t('analytics.uncategorizedStrategy') : s.strategy}
                     </td>
                     <td className="py-2 px-2 text-[#98A1AD]">{s.tradesCount}</td>
                     <td className="py-2 px-2 text-[#C8D0DA]">{formatPercent(s.winRate)}</td>
                     <td
-                      className={`py-2 px-2 text-right font-semibold tabular-nums ${
+                      className={`py-2 px-2 text-end font-semibold tabular-nums ${
                         s.totalNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'
                       }`}
                     >

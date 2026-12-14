@@ -93,7 +93,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const { t, language, setLanguage, isRTL } = useTranslation();
 
   const [traderName, setTraderName] = useState(
-    settings.traderName || (currentUser?.email ? currentUser.email.split('@')[0] : 'Trader')
+    settings.traderName || (currentUser?.email ? currentUser.email.split('@')[0] : '')
   );
   // Real registered user email (no mock/fake default email)
   const [email, setEmail] = useState(currentUser?.email || settings.email || '');
@@ -569,12 +569,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <BookOpen className="h-4 w-4 text-[#EF233C]" />
             <div>
               <h2 className="text-sm font-semibold text-[#DFE5EB]">
-                {language === 'fa' ? 'انتخاب ژورنال فعال و مدیریت حساب‌ها' : 'Active Journal & Account Management'}
+                {t('journals.activeJournalSectionTitle')}
               </h2>
               <p className="text-[11px] text-[#98A1AD]">
-                {language === 'fa'
-                  ? 'تمام محاسبات، تحلیل‌ها و معاملات نرم‌افزار بر اساس ژورنال فعال انتخابی زیر انجام می‌شود.'
-                  : 'All dashboard calculations and trade records operate based on your selected active journal.'}
+                {t('journals.activeJournalSectionDesc')}
               </p>
             </div>
           </div>
@@ -586,7 +584,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#EF233C] hover:bg-[#D90429] rounded-lg transition-colors cursor-pointer shadow-[0_2px_10px_rgba(239,35,60,0.28)]"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>{language === 'fa' ? 'ایجاد ژورنال جدید' : 'New Journal'}</span>
+              <span>{t('journals.newJournalBtn')}</span>
             </button>
           )}
         </div>
@@ -617,16 +615,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   {t('header.allJournals')}
                 </span>
                 <span className="text-[11px] text-[#98A1AD]">
-                  {language === 'fa'
-                    ? `ترکیب کل حساب‌های معاملاتی (${journals.length} حساب)`
-                    : `Consolidated view across all (${journals.length}) trading accounts`}
+                  {t('journals.allAccountsConsolidated')} ({journals.length})
                 </span>
               </div>
             </div>
 
             {selectedJournalId === 'all' && (
               <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EF233C]/15 text-[#EF233C] border border-[#EF233C]/30">
-                {language === 'fa' ? 'انتخاب فعلی' : 'Active'}
+                {t('journals.currentSelectionBadge')}
               </span>
             )}
           </div>
@@ -667,9 +663,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                       )}
                     </div>
                     <div className="text-[11px] text-[#98A1AD] flex items-center gap-3 mt-0.5 font-mono">
-                      <span>{language === 'fa' ? 'موجودی' : 'Balance'}: {formatCurrency(j.currentBalance, j.currency)}</span>
+                      <span>{t('journals.balanceShort')}: {formatCurrency(j.currentBalance, j.currency)}</span>
                       <span>•</span>
-                      <span>{language === 'fa' ? 'سرمایه اولیه' : 'Initial'}: {formatCurrency(j.initialBalance, j.currency)}</span>
+                      <span>{t('journals.initialShort')}: {formatCurrency(j.initialBalance, j.currency)}</span>
                     </div>
                   </div>
                 </div>
@@ -677,14 +673,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
                   {isSelected && (
                     <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EF233C]/15 text-[#EF233C] border border-[#EF233C]/30">
-                      {language === 'fa' ? 'ژورنال فعال' : 'Active'}
+                      {t('journals.activeBadge')}
                     </span>
                   )}
                   {onEditJournal && (
                     <button
                       type="button"
                       onClick={() => onEditJournal(j)}
-                      title={language === 'fa' ? 'ویرایش ژورنال' : 'Edit Journal'}
+                      title={t('journals.editJournalTooltip')}
                       className="p-1.5 text-[#98A1AD] hover:text-[#EF233C] rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
                     >
                       <Edit2 className="h-3.5 w-3.5" />
@@ -694,7 +690,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                     <button
                       type="button"
                       onClick={() => setDeletingJournalId(j.id)}
-                      title={language === 'fa' ? 'حذف ژورنال' : 'Delete Journal'}
+                      title={t('journals.deleteJournalTooltip')}
                       className="p-1.5 text-[#98A1AD] hover:text-rose-400 rounded-lg hover:bg-[#20232C] transition-colors cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -728,7 +724,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 type="text"
                 value={traderName}
                 onChange={(e) => setTraderName(e.target.value)}
-                placeholder="Trader"
+                placeholder={t('settings.traderPlaceholder')}
                 className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none"
               />
             </div>
@@ -758,7 +754,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               rows={2}
               value={tradingBio}
               onChange={(e) => setTradingBio(e.target.value)}
-              placeholder={language === 'fa' ? 'اهداف، پلن و سبک معاملاتی خود را بنویسید (اختیاری)...' : 'Write your trading goals and edge (optional)...'}
+              placeholder={t('settings.bioPlaceholder')}
               className="w-full rounded-lg border border-[#2D313E] bg-[#0D0E12] px-3 py-2 text-[#DFE5EB] focus:border-[#EF233C] focus:outline-none resize-none leading-relaxed"
             />
           </div>
@@ -825,7 +821,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 >
                   {TIMEZONE_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
-                      {opt.label} ({opt.offsetLabel})
+                      {t(`economicCalendar.tzLabels.${opt.labelKey}`)} ({opt.offsetLabel})
                     </option>
                   ))}
                   {!TIMEZONE_OPTIONS.some((o) => o.id === timeZone) && (
@@ -848,11 +844,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <Save className="h-3.5 w-3.5" />
               )}
               <span>
-                {isSavingPrefs
-                  ? language === 'fa'
-                    ? 'در حال ذخیره...'
-                    : 'Saving...'
-                  : t('settings.saveChanges')}
+                {isSavingPrefs ? t('settings.saving') : t('settings.saveChanges')}
               </span>
             </button>
           </div>
@@ -867,13 +859,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="flex items-center gap-2.5">
             <Shield className="h-4 w-4 text-[#EF233C]" />
             <h2 className="text-sm font-semibold text-[#DFE5EB]">
-              {language === 'fa' ? 'حساب کاربری و وضعیت ورود' : 'Account & Session'}
+              {t('settings.cloudProfileSection')}
             </h2>
           </div>
 
           {currentUser && (
             <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              {language === 'fa' ? 'متصل به حساب ابری' : 'Cloud Active'}
+              {t('settings.cloudActiveBadge')}
             </span>
           )}
         </div>
@@ -881,10 +873,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
           <div>
             <span className="text-[#98A1AD] block mb-0.5">
-              {language === 'fa' ? 'ایمیل ثبت‌نام‌شده:' : 'Registered Email:'}
+              {t('settings.registeredEmailLabel')}:
             </span>
             <span className="font-mono text-[#DFE5EB] font-semibold text-sm">
-              {currentUser?.email || (language === 'fa' ? 'حساب دمو محلی' : 'Local Demo Session')}
+              {currentUser?.email || t('settings.localDemoSession')}
             </span>
           </div>
 
@@ -895,7 +887,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-rose-600 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-xl transition-colors cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>{language === 'fa' ? 'خروج از حساب کاربری' : 'Sign Out'}</span>
+              <span>{t('settings.signOutAction')}</span>
             </button>
           )}
         </div>
@@ -1145,13 +1137,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* Confirmation Modals */}
       <ConfirmationModal
         isOpen={!!deletingJournalId}
-        title={language === 'fa' ? 'حذف ژورنال معاملاتی' : 'Delete Journal'}
-        message={
-          language === 'fa'
-            ? 'آیا از حذف این ژورنال و تمام سوابق معاملاتی مربوط به آن اطمینان دارید؟'
-            : 'Are you sure you want to permanently delete this journal and its trades?'
-        }
-        confirmLabel={language === 'fa' ? 'حذف دائمی' : 'Delete Permanently'}
+        title={t('settings.deleteJournalTitle')}
+        message={t('settings.deleteJournalMsg', {
+          name: journals.find((j) => j.id === deletingJournalId)?.name || '',
+        })}
+        confirmLabel={t('settings.deletePermanentBtn')}
         isDestructive={true}
         onConfirm={async () => {
           if (deletingJournalId && onDeleteJournal) {
@@ -1164,13 +1154,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       <ConfirmationModal
         isOpen={isSignOutConfirmOpen}
-        title={language === 'fa' ? 'خروج از حساب کاربری' : 'Sign Out Confirmation'}
-        message={
-          language === 'fa'
-            ? 'آیا از خروج از حساب کاربری اطمینان دارید؟'
-            : 'Are you sure you want to sign out of your account?'
-        }
-        confirmLabel={language === 'fa' ? 'خروج از حساب' : 'Sign Out'}
+        title={t('settings.signOutConfirmTitle')}
+        message={t('settings.signOutConfirmMsg')}
+        confirmLabel={t('settings.signOutBtn')}
         isDestructive={true}
         onConfirm={async () => {
           if (onSignOut) await onSignOut();
@@ -1227,6 +1213,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 type="button"
                 disabled={isRestoringZip}
                 onClick={() => setPendingRestore(null)}
+                aria-label={t('common.close')}
                 className="text-[#6C7482] hover:text-[#DFE5EB] p-1 disabled:opacity-40 cursor-pointer"
               >
                 <X className="h-4 w-4" />

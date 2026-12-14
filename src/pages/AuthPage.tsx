@@ -22,8 +22,7 @@ import {
   signUpOnLeastLoadedServer,
 } from '../lib/supabase';
 import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../i18n';
-import { en } from '../i18n/locales/en';
-import { fa } from '../i18n/locales/fa';
+import { translateForLanguage } from '../i18n/staticTranslate';
 import { BackgroundWaves } from '../components/common/BackgroundWaves';
 
 interface AuthPageProps {
@@ -39,15 +38,7 @@ export function formatAuthError(
   const t: (key: string) => string =
     typeof tOrLang === 'function'
       ? tOrLang
-      : (keyPath: string) => {
-          const dict = tOrLang === 'fa' ? fa : en;
-          const parts = keyPath.split('.');
-          let val: any = dict;
-          for (const p of parts) {
-            val = val?.[p];
-          }
-          return typeof val === 'string' ? val : keyPath;
-        };
+      : (keyPath: string) => translateForLanguage(tOrLang, keyPath);
 
   const msg = (error?.message || '').toLowerCase();
   const code = (error?.code || '').toLowerCase();
@@ -182,7 +173,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             onAuthSuccess();
           }, 300);
         } else {
-          throw new Error('No session returned from login');
+          throw new Error(t('auth.noSessionReturned'));
         }
       } else if (mode === 'signup') {
         const { data, error } = await signUpOnLeastLoadedServer(cleanEmail, password, {
@@ -307,7 +298,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           <button
             onClick={onToggleTheme}
             title={currentTheme === 'dark' ? t('header.switchToLight') : t('header.switchToDark')}
-            aria-label="Toggle Theme"
+            aria-label={t('auth.toggleThemeAria')}
             className="p-1.5 text-[#98A1AD] hover:text-[#DFE5EB] rounded-lg hover:bg-[#20232C] border border-[#252833] transition-colors cursor-pointer"
           >
             {currentTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -407,7 +398,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     required
                     value={traderName}
                     onChange={(e) => setTraderName(e.target.value)}
-                    placeholder="Trader"
+                    placeholder={t('auth.traderPlaceholder')}
                     className="w-full ps-9 pe-3 py-2 text-xs rounded-xl border border-[#2D313E] bg-[#0D0E12] text-[#DFE5EB] placeholder:text-[#6C7482] focus:border-[#EF233C] focus:outline-none transition-colors"
                   />
                 </div>

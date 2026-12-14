@@ -38,7 +38,8 @@ import { JournalFormModal } from './components/journals/JournalFormModal';
 import { ReplayModal } from './components/replay/ReplayModal';
 import { SEED_USER_SETTINGS } from './services/seedData';
 import { applyTheme, getInitialTheme, isDarkTheme } from './utils/theme';
-import { LanguageProvider, applyLanguage, getInitialLanguage, Language } from './i18n';
+import { LanguageProvider, applyLanguage, getInitialLanguage, Language, useTranslation } from './i18n';
+import { translateStatic } from './i18n/staticTranslate';
 import { TimezoneProvider } from './contexts/TimezoneContext';
 import { AlertCircle, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { mt5DeliveryService } from './services/mt5DeliveryService';
@@ -46,6 +47,38 @@ import { BackgroundWaves } from './components/common/BackgroundWaves';
 import { useAnnouncements } from './hooks/useAnnouncements';
 import { AnnouncementHeaderBar } from './components/announcements/AnnouncementHeaderBar';
 import { AnnouncementModal } from './components/announcements/AnnouncementModal';
+
+const LoadingWorkspaceScreen: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+      <BackgroundWaves />
+      <div className="relative z-10 flex flex-col items-center gap-3">
+        <div className="h-10 w-10 animate-spin rounded-full border-3 border-[#EF233C] border-t-transparent" />
+        <span className="font-mono text-xs text-[#98A1AD]">{t('common.loadingWorkspace')}</span>
+      </div>
+    </div>
+  );
+};
+
+const FetchErrorBanner: React.FC<{ error: string; onRetry: () => void }> = ({ error, onRetry }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="relative z-10 mx-4 sm:mx-6 mt-3 p-3.5 rounded-xl border border-[#EF233C]/40 bg-[#EF233C]/10 flex items-center justify-between text-xs text-rose-400 dark:text-[#FCA5A5]">
+      <div className="flex items-center gap-2">
+        <AlertCircle className="h-4 w-4 shrink-0 text-[#EF233C]" />
+        <span>{error}</span>
+      </div>
+      <button
+        onClick={onRetry}
+        className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#EF233C] hover:bg-[#D90429] text-white font-medium transition-colors cursor-pointer"
+      >
+        <RefreshCw className="h-3 w-3" />
+        <span>{t('common.retry')}</span>
+      </button>
+    </div>
+  );
+};
 
 export default function App() {
   const [mainSection, setMainSection] = useState<MainSection>('journal');
@@ -118,7 +151,7 @@ export default function App() {
       }
     } catch (e: any) {
       console.error('Failed to load TradeJournal repository data:', e);
-      setFetchError(e?.message || 'Error communicating with Supabase database.');
+      setFetchError(e?.message || translateStatic('repoErrors.loadDataFailed'));
     } finally {
       setLoading(false);
     }
@@ -155,7 +188,7 @@ export default function App() {
 
       const symbol = msg.payload?.symbol || '';
       const evType = msg.payload?.event_type || 'TRADE';
-      setMt5SyncToast(`رویداد MT5 دریافت شد: ${symbol} (${evType})`);
+      setMt5SyncToast(translateStatic('mt5Sync.toastReceived', { symbol, event: evType }));
       setTimeout(() => setMt5SyncToast(null), 4500);
     });
 
@@ -276,7 +309,7 @@ export default function App() {
         currentBalance: data.initialBalance,
         accountType: data.accountType,
         broker: data.broker,
-        accountLabel: data.broker || data.accountType || 'Trading Account',
+        accountLabel: data.broker || data.accountType || translateStatic('repoErrors.defaultAccountName'),
         description: data.description,
         currency: 'USD',
         status: 'active',
@@ -284,7 +317,7 @@ export default function App() {
       });
       await loadData();
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to create initial trading account');
+      setFetchError(err?.message || translateStatic('repoErrors.createInitialAccountFailed'));
       setLoading(false);
     }
   };
@@ -307,7 +340,7 @@ export default function App() {
       setIsTradeModalOpen(false);
       await loadData();
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to save trade');
+      setFetchError(err?.message || translateStatic('repoErrors.saveTradeFailed'));
     }
   };
 
@@ -320,7 +353,7 @@ export default function App() {
       }
       await loadData();
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to delete trade');
+      setFetchError(err?.message || translateStatic('repoErrors.deleteTradeFailed'));
     }
   };
 
@@ -331,7 +364,7 @@ export default function App() {
       setInspectingTrade(updated);
       await loadData();
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to update trade review');
+      setFetchError(err?.message || translateStatic('repoErrors.updateReviewFailed'));
     }
   };
 
@@ -344,7 +377,7 @@ export default function App() {
       await tradeRepository.createJournal(data);
       await loadData();
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to create journal');
+      setFetchError(err?.message || translateStatic('repoErrors.createJournalFailed'));
     }
   };
 
@@ -354,7 +387,7 @@ export default function App() {
       await tradeRepository.updateJournal(id, updates);
       await loadData();
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to update journal');
+      setFetchError(err?.message || translateStatic('repoErrors.updateJournalFailed'));
     }
   };
 
@@ -367,7 +400,7 @@ export default function App() {
       }
       await loadData();
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to delete journal');
+      setFetchError(err?.message || translateStatic('repoErrors.deleteAccountFailed'));
     }
   };
 
@@ -385,7 +418,7 @@ export default function App() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to export JSON data');
+      setFetchError(err?.message || translateStatic('repoErrors.exportJsonFailed'));
     }
   };
 
@@ -402,7 +435,7 @@ export default function App() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      setFetchError(err?.message || 'Failed to export CSV trades');
+      setFetchError(err?.message || translateStatic('repoErrors.exportCsvFailed'));
     }
   };
 
@@ -432,20 +465,14 @@ export default function App() {
   };
 
   const getActiveJournalName = (jId: string) => {
-    return journals.find((j) => j.id === jId)?.name || 'Default Account';
+    return journals.find((j) => j.id === jId)?.name || translateStatic('journals.defaultAccountName');
   };
 
   // 1. Initial Loading Screen
   if (loading) {
     return (
       <LanguageProvider initialLang={settings.language} onLanguageChange={handleLanguageChange}>
-        <div className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
-          <BackgroundWaves />
-          <div className="relative z-10 flex flex-col items-center gap-3">
-            <div className="h-10 w-10 animate-spin rounded-full border-3 border-[#EF233C] border-t-transparent" />
-            <span className="font-mono text-xs text-[#98A1AD]">Loading TradeJournal...</span>
-          </div>
-        </div>
+        <LoadingWorkspaceScreen />
       </LanguageProvider>
     );
   }
@@ -514,21 +541,7 @@ export default function App() {
           />
 
           {/* Error Banner when database query fails */}
-          {fetchError && (
-            <div className="relative z-10 mx-4 sm:mx-6 mt-3 p-3.5 rounded-xl border border-[#EF233C]/40 bg-[#EF233C]/10 flex items-center justify-between text-xs text-rose-400 dark:text-[#FCA5A5]">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 shrink-0 text-[#EF233C]" />
-                <span>{fetchError}</span>
-              </div>
-              <button
-                onClick={loadData}
-                className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#EF233C] hover:bg-[#D90429] text-white font-medium transition-colors cursor-pointer"
-              >
-                <RefreshCw className="h-3 w-3" />
-                <span>Retry</span>
-              </button>
-            </div>
-          )}
+          {fetchError && <FetchErrorBanner error={fetchError} onRetry={loadData} />}
 
           {/* Server Header Announcements */}
           <AnnouncementHeaderBar announcements={headerAnnouncements} />
@@ -750,7 +763,7 @@ export default function App() {
 
         {/* MT5 Sync Real-time Notification Toast */}
         {mt5SyncToast && (
-          <div className="fixed top-4 right-4 z-50 flex items-center gap-2.5 px-4 py-3 bg-[#181A21]/95 dark:bg-[#181A21]/95 border border-[#EF233C]/40 text-[#DFE5EB] rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="fixed top-4 end-4 z-50 flex items-center gap-2.5 px-4 py-3 bg-[#181A21]/95 dark:bg-[#181A21]/95 border border-[#EF233C]/40 text-[#DFE5EB] rounded-xl shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
             <CheckCircle2 className="w-5 h-5 text-[#EF233C] shrink-0" />
             <span className="text-sm font-medium">{mt5SyncToast}</span>
           </div>

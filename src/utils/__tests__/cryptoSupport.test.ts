@@ -9,7 +9,6 @@ import { copyTextToClipboard } from '../clipboard';
 import { en } from '../../i18n/locales/en';
 import { fa } from '../../i18n/locales/fa';
 import { ar } from '../../i18n/locales/ar';
-import { fr } from '../../i18n/locales/fr';
 import { zhCN } from '../../i18n/locales/zh-CN';
 
 export async function runCryptoSupportTests() {
@@ -177,12 +176,11 @@ export async function runCryptoSupportTests() {
     });
   }
 
-  // 4. Multilingual Localization Completeness (en, fa, ar, fr, zh-CN)
+  // 4. Multilingual Localization Completeness (en, fa, ar, zh-CN)
   const locales = [
     { code: 'en', data: en },
     { code: 'fa', data: fa },
     { code: 'ar', data: ar },
-    { code: 'fr', data: fr },
     { code: 'zh-CN', data: zhCN },
   ];
 

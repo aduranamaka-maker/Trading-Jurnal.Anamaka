@@ -13,6 +13,17 @@ import { CandleBar, ReplayTimeframe } from '../../types';
 import { formatPrice } from '../../utils/calculations';
 import { getTimeframeDurationSeconds } from '../../utils/replayEngine';
 
+export interface ReplayPositionLabels {
+  target: string;
+  stop: string;
+  long: string;
+  short: string;
+  durationDay: (count: number) => string;
+  durationHour: (count: number) => string;
+  durationMinute: (count: number) => string;
+  durationSecond: (count: number) => string;
+}
+
 export interface ReplayPositionData {
   enabled: boolean;
   direction: 'LONG' | 'SHORT';
@@ -28,6 +39,8 @@ export interface ReplayPositionData {
   timeframe: ReplayTimeframe;
   currentReplayTime: number;
   theme: 'dark' | 'light';
+  fontFamily?: string;
+  labels?: ReplayPositionLabels;
 }
 
 interface ComputedGeometry {
@@ -42,7 +55,18 @@ interface ComputedGeometry {
   isPreviewOnly: boolean;
 }
 
-function formatDurationCompact(seconds: number): string {
+const DEFAULT_LABELS: ReplayPositionLabels = {
+  target: 'Target',
+  stop: 'Stop',
+  long: 'LONG',
+  short: 'SHORT',
+  durationDay: (c) => `${c}d`,
+  durationHour: (c) => `${c}h`,
+  durationMinute: (c) => `${c}m`,
+  durationSecond: (c) => `${c}s`,
+};
+
+function formatDurationCompact(seconds: number, labels: ReplayPositionLabels): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '';
   const totalSec = Math.floor(seconds);
   const days = Math.floor(totalSec / 86400);
@@ -50,10 +74,10 @@ function formatDurationCompact(seconds: number): string {
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
 
-  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
-  if (hours > 0) return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
-  if (mins > 0) return `${mins}m`;
-  return `${secs}s`;
+  if (days > 0) return hours > 0 ? `${labels.durationDay(days)} ${labels.durationHour(hours)}` : labels.durationDay(days);
+  if (hours > 0) return mins > 0 ? `${labels.durationHour(hours)} ${labels.durationMinute(mins)}` : labels.durationHour(hours);
+  if (mins > 0) return labels.durationMinute(mins);
+  return labels.durationSecond(secs);
 }
 
 function drawRoundedRect(
@@ -378,12 +402,14 @@ class PositionOverlayRenderer implements IPrimitivePaneRenderer {
       }
 
       // Compute TradingView-style stats
+      const labels = this._data.labels || DEFAULT_LABELS;
+      const fontFamily = this._data.fontFamily || "'JetBrains Mono', monospace";
       const riskDiff = Math.abs(this._data.entryPrice - this._data.stopLoss);
       const rewardDiff = Math.abs(this._data.takeProfit - this._data.entryPrice);
       const rrRatio = riskDiff > 0 ? rewardDiff / riskDiff : 0;
       const riskPct = (riskDiff / this._data.entryPrice) * 100;
       const rewardPct = (rewardDiff / this._data.entryPrice) * 100;
-      const durationStr = formatDurationCompact(durationSec);
+      const durationStr = formatDurationCompact(durationSec, labels);
 
       const drawPill = (
         text: string,
@@ -393,7 +419,7 @@ class PositionOverlayRenderer implements IPrimitivePaneRenderer {
         textColor: string,
         borderColor?: string
       ) => {
-        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.font = `600 10px ${fontFamily}`;
         const metrics = ctx.measureText(text);
         const padX = 6;
         const pillH = 17;
@@ -417,8 +443,8 @@ class PositionOverlayRenderer implements IPrimitivePaneRenderer {
 
         ctx.fillStyle = textColor;
         ctx.textBaseline = 'middle';
-        ctx.textAlign = 'left';
-        ctx.fillText(text, px + padX, py + pillH / 2 + 0.5);
+        ctx.textAlign = 'center';
+        ctx.fillText(text, px + pillW / 2, py + pillH / 2 + 0.5);
       };
 
       const clampedLeft = Math.max(0, xLeft);
@@ -432,7 +458,7 @@ class PositionOverlayRenderer implements IPrimitivePaneRenderer {
 
       // Target Label (placed just outside the TP boundary so candles inside box stay clear)
       if (hasVerticalSpaceForTP) {
-        const tpText = `Target ${formatPrice(this._data.takeProfit, this._data.symbol)} (+${rewardPct.toFixed(2)}%)`;
+        const tpText = `${labels.target} ${formatPrice(this._data.takeProfit, this._data.symbol)} (+${rewardPct.toFixed(2)}%)`;
         const tpY = tpAboveEntry ? yTarget - 11 : yTarget + 11;
         drawPill(
           tpText,
@@ -445,7 +471,7 @@ class PositionOverlayRenderer implements IPrimitivePaneRenderer {
 
       // Stop Label (placed just outside the SL boundary)
       if (hasVerticalSpaceForSL) {
-        const slText = `Stop ${formatPrice(this._data.stopLoss, this._data.symbol)} (-${riskPct.toFixed(2)}%)`;
+        const slText = `${labels.stop} ${formatPrice(this._data.stopLoss, this._data.symbol)} (-${riskPct.toFixed(2)}%)`;
         const slY = slAboveEntry ? yStop - 11 : yStop + 11;
         drawPill(
           slText,
@@ -457,7 +483,8 @@ class PositionOverlayRenderer implements IPrimitivePaneRenderer {
       }
 
       // Center Entry / Risk-Reward Badge
-      const rrText = `${this._data.direction} · R:R ${rrRatio > 0 ? `1:${rrRatio.toFixed(2)}` : '—'}${
+      const directionLabel = this._data.direction === 'LONG' ? labels.long : labels.short;
+      const rrText = `${directionLabel} · R:R ${rrRatio > 0 ? `1:${rrRatio.toFixed(2)}` : '—'}${
         durationStr ? ` · ${durationStr}` : ''
       }`;
       drawPill(
