@@ -379,61 +379,23 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
       ? (pnlType === 'PROFIT' ? Math.abs(absPnl) : -Math.abs(absPnl))
       : 0;
 
-    // Calculate R-Multiple using canonical calculator
     const rMultiple = calculateTradeRMultiple(direction, numEntry, numExit, numSl, numTp, status);
-
     const ratingScore = gradeToScore(setupGrade);
 
-    const tradeData: Partial<Trade> = {
-      journalId,
-      symbol: symbol.toUpperCase().trim(),
-      direction,
-      status,
-      entryTime: fromDateTimeLocalString(entryTime),
-      exitTime: status === 'CLOSED' && exitTime ? fromDateTimeLocalString(exitTime) : undefined,
-      entryPrice: numEntry,
-      exitPrice: numExit,
-      volume: numVol,
-      stopLoss: numSl,
-      takeProfit: numTp,
-      commission: numComm,
-      swap: numSwap,
-      grossPnl: numNet,
-      netPnl: numNet,
-      rMultiple,
+    const isEditingAutoTrade = editingTrade?.source === 'MT5_EA';
+    const baseReviewFields: Partial<Trade> = {
       notes: notes.trim() || undefined,
       exitReason: status === 'CLOSED' ? exitReason : undefined,
       rating: ratingScore,
       setupGrade,
-      reviewComplete: Boolean(strategy?.trim() || notes.trim()),
-      source: 'MANUAL',
-      events: editingTrade?.events || [
-        {
-          id: `ev-${Date.now()}-1`,
-          timestamp: fromDateTimeLocalString(entryTime),
-          type: 'ORDER_OPEN',
-          price: numEntry,
-          volume: numVol,
-          sl: numSl,
-          tp: numTp,
-          note: 'Manual trade logged',
-        },
-        ...(status === 'CLOSED' && exitTime
-          ? [
-              {
-                id: `ev-${Date.now()}-2`,
-                timestamp: fromDateTimeLocalString(exitTime),
-                type: 'POSITION_CLOSED' as const,
-                price: numExit,
-                realizedPnl: numNet,
-                note: 'Position closed',
-              },
-            ]
-          : []),
-      ],
+      reviewComplete: Boolean(strategy?.trim() || notes.trim() || exitReason || setupGrade),
+      source: editingTrade?.source || 'MANUAL',
+      mt5Ticket: editingTrade?.mt5Ticket,
+      mt5Account: editingTrade?.mt5Account,
+      brokerServer: editingTrade?.brokerServer,
       screenshots: screenshots,
       review: {
-        isComplete: Boolean(strategy?.trim() || notes.trim()),
+        isComplete: Boolean(strategy?.trim() || notes.trim() || exitReason || setupGrade),
         strategy,
         setupGrade,
         exitReason: status === 'CLOSED' ? exitReason : undefined,
@@ -445,6 +407,89 @@ export const TradeFormModal: React.FC<TradeFormModalProps> = ({
         rating: ratingScore,
       },
     };
+
+    let tradeData: Partial<Trade>;
+
+    if (isEditingAutoTrade && editingTrade) {
+      // Only include execution overrides if the user actually changed them in the form,
+      // preserving exact MT5 timestamps & letting future live MT5 updates flow through.
+      tradeData = { ...baseReviewFields };
+
+      if (journalId !== editingTrade.journalId) tradeData.journalId = journalId;
+      if (symbol.toUpperCase().trim() !== editingTrade.symbol) tradeData.symbol = symbol.toUpperCase().trim();
+      if (direction !== editingTrade.direction) tradeData.direction = direction;
+      if (status !== editingTrade.status) tradeData.status = status;
+
+      const initEntryStr = editingTrade.entryTime ? toDateTimeLocalString(editingTrade.entryTime) : '';
+      if (entryTime !== initEntryStr) tradeData.entryTime = fromDateTimeLocalString(entryTime);
+
+      const initExitStr = editingTrade.exitTime ? toDateTimeLocalString(editingTrade.exitTime) : '';
+      if (status === 'CLOSED' && exitTime && exitTime !== initExitStr) {
+        tradeData.exitTime = fromDateTimeLocalString(exitTime);
+      } else if (status === 'OPEN' && editingTrade.status === 'CLOSED') {
+        tradeData.exitTime = undefined;
+      }
+
+      if (entryPrice !== (editingTrade.entryPrice?.toString() || '')) tradeData.entryPrice = numEntry;
+      if (status === 'CLOSED' && exitPrice !== (editingTrade.exitPrice?.toString() || '')) {
+        tradeData.exitPrice = numExit;
+      }
+      if (volume !== (editingTrade.volume?.toString() || '1.0')) tradeData.volume = numVol;
+      if (stopLoss !== (editingTrade.stopLoss?.toString() || '')) tradeData.stopLoss = numSl;
+      if (takeProfit !== (editingTrade.takeProfit?.toString() || '')) tradeData.takeProfit = numTp;
+
+      const initRawPnl = editingTrade.netPnl ?? 0;
+      const initPnlType = initRawPnl >= 0 ? 'PROFIT' : 'LOSS';
+      const initPnlAmt = initRawPnl >= 0 ? (initRawPnl !== 0 ? Math.abs(initRawPnl).toString() : '0') : Math.abs(initRawPnl).toString();
+      if (pnlType !== initPnlType || pnlAmount !== initPnlAmt) {
+        tradeData.netPnl = numNet;
+        tradeData.grossPnl = numNet;
+      }
+    } else {
+      tradeData = {
+        ...baseReviewFields,
+        journalId,
+        symbol: symbol.toUpperCase().trim(),
+        direction,
+        status,
+        entryTime: fromDateTimeLocalString(entryTime),
+        exitTime: status === 'CLOSED' && exitTime ? fromDateTimeLocalString(exitTime) : undefined,
+        entryPrice: numEntry,
+        exitPrice: numExit,
+        volume: numVol,
+        stopLoss: numSl,
+        takeProfit: numTp,
+        commission: numComm,
+        swap: numSwap,
+        grossPnl: numNet,
+        netPnl: numNet,
+        rMultiple,
+        events: editingTrade?.events || [
+          {
+            id: `ev-${Date.now()}-1`,
+            timestamp: fromDateTimeLocalString(entryTime),
+            type: 'ORDER_OPEN',
+            price: numEntry,
+            volume: numVol,
+            sl: numSl,
+            tp: numTp,
+            note: 'Manual trade logged',
+          },
+          ...(status === 'CLOSED' && exitTime
+            ? [
+                {
+                  id: `ev-${Date.now()}-2`,
+                  timestamp: fromDateTimeLocalString(exitTime),
+                  type: 'POSITION_CLOSED' as const,
+                  price: numExit,
+                  realizedPnl: numNet,
+                  note: 'Position closed',
+                },
+              ]
+            : []),
+        ],
+      };
+    }
 
     setIsSaving(true);
     try {

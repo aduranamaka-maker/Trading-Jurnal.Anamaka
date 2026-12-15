@@ -4,6 +4,7 @@ import { ITradeRepository } from './tradeRepository';
 import { SEED_USER_SETTINGS } from './seedData';
 import { calculateTradeRMultiple, gradeToScore, scoreToGrade } from '../utils/calculations';
 import { translateStatic } from '../i18n/staticTranslate';
+import { localTradeStore } from './localTradeStore';
 
 export interface AccountDashboardStatsRecord {
   userId: string;
@@ -193,12 +194,21 @@ export function resolveTradeFinancials(
  */
 export class SupabaseTradeRepository implements ITradeRepository {
   private client: SupabaseClient;
+  private serverTradeCache = new Map<string, Trade>();
 
   constructor(client: SupabaseClient) {
     this.client = client;
   }
 
   private async getUserId(): Promise<string> {
+    try {
+      const { data: sessionData } = await this.client.auth.getSession();
+      if (sessionData?.session?.user?.id) {
+        return sessionData.session.user.id;
+      }
+    } catch {
+      // fall through to getUser
+    }
     const { data: { user }, error } = await this.client.auth.getUser();
     if (error || !user) {
       throw new Error(translateStatic('repoErrors.unauthenticated'));
@@ -225,29 +235,55 @@ export class SupabaseTradeRepository implements ITradeRepository {
       return [];
     }
 
-    // Calculate currentBalance accurately: sum of closed trades' net_pnl + initialBalance
+    // Calculate currentBalance accurately: sum of closed server trades (excluding deleted / accounting for local overrides)
+    // PLUS 100% local manual closed trades.
     const accountClosedPnlMap = new Map<string, number>();
-    try {
-      const { data: closedTrades } = await this.client
-        .from('trades')
-        .select('account_id, net_pnl, net_pnl_usd, status')
-        .eq('user_id', userId)
-        .eq('status', 'closed');
+    const deletedIds = localTradeStore.getDeletedTradeIds(userId);
+    const annotationsMap = localTradeStore.getAnnotationsMap(userId);
 
-      if (closedTrades) {
-        for (const t of closedTrades) {
-          if (t.account_id) {
-            const pnl = Number(
-              t.net_pnl_usd !== null && t.net_pnl_usd !== undefined
-                ? t.net_pnl_usd
-                : (t.net_pnl !== null && t.net_pnl !== undefined ? t.net_pnl : 0)
-            );
-            accountClosedPnlMap.set(t.account_id, (accountClosedPnlMap.get(t.account_id) || 0) + pnl);
-          }
+    try {
+      const { data: closedOrAllTrades } = await this.client
+        .from('trades')
+        .select('id, account_id, net_pnl, net_pnl_usd, status, mt5_ticket')
+        .eq('user_id', userId);
+
+      if (closedOrAllTrades) {
+        for (const t of closedOrAllTrades as any[]) {
+          if (!t?.id || deletedIds.has(t.id)) continue;
+          const ann = localTradeStore.findAnnotationForTrade(annotationsMap, {
+            id: t.id,
+            mt5Ticket: t.mt5_ticket ? String(t.mt5_ticket) : undefined,
+          });
+          const exec = ann?.executionOverrides;
+          const effectiveStatus = (exec?.status || String(t.status || 'closed').toUpperCase()) as 'OPEN' | 'CLOSED';
+          if (effectiveStatus !== 'CLOSED') continue;
+
+          const effectiveAccountId = exec?.journalId || t.account_id;
+          if (!effectiveAccountId) continue;
+
+          const basePnl = Number(
+            t.net_pnl_usd !== null && t.net_pnl_usd !== undefined
+              ? t.net_pnl_usd
+              : (t.net_pnl !== null && t.net_pnl !== undefined ? t.net_pnl : 0)
+          );
+          const effectivePnl = exec?.netPnl !== undefined ? Number(exec.netPnl) : basePnl;
+          accountClosedPnlMap.set(
+            effectiveAccountId,
+            (accountClosedPnlMap.get(effectiveAccountId) || 0) + (Number.isFinite(effectivePnl) ? effectivePnl : 0)
+          );
         }
       }
     } catch (e) {
       console.warn('Could not query closed trades for balance calculation:', e);
+    }
+
+    // Include 100% local manual closed trades in account currentBalance
+    const localManualTrades = localTradeStore.getRawManualTrades(userId);
+    for (const lt of localManualTrades) {
+      if (lt.status === 'CLOSED' && lt.journalId) {
+        const pnl = Number(lt.netPnl) || 0;
+        accountClosedPnlMap.set(lt.journalId, (accountClosedPnlMap.get(lt.journalId) || 0) + pnl);
+      }
     }
 
     return accounts.map((row: any) => {
@@ -379,6 +415,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (error) {
       throw new Error(`${translateStatic('repoErrors.deleteAccountFailed')} (${error.message})`);
     }
+    await localTradeStore.deleteManualTradesForJournal(userId, id);
     return true;
   }
 
@@ -655,38 +692,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
     };
   }
 
-  async getTrades(): Promise<Trade[]> {
-    const userId = await this.getUserId();
-
-    const { data: tradesData, error } = await this.client
-      .from('trades')
-      .select('*')
-      .eq('user_id', userId)
-      .order('opened_at', { ascending: false });
-
-    if (error) {
-      throw new Error(`${translateStatic('repoErrors.loadTradesFailed')} (${error.message})`);
-    }
-
-    const tradeList = tradesData || [];
-    const tradeIds = tradeList.map((t: any) => t.id).filter(Boolean);
-    const [screenshotsByTradeId, eventsByTradeId] = await Promise.all([
-      this.fetchScreenshotsForTrades(userId, tradeIds),
-      this.fetchEventsForTrades(userId, tradeIds),
-    ]);
-
-    return tradeList.map((t: any) =>
-      this.mapTradeRecordToTrade(
-        t,
-        screenshotsByTradeId.get(t.id) || [],
-        eventsByTradeId.get(t.id)
-      )
-    );
-  }
-
-  async getTradeById(id: string): Promise<Trade | null> {
-    const userId = await this.getUserId();
-
+  private async fetchRawServerTradeById(userId: string, id: string): Promise<Trade | null> {
     const { data: t, error } = await this.client
       .from('trades')
       .select('*')
@@ -704,18 +710,89 @@ export class SupabaseTradeRepository implements ITradeRepository {
       this.fetchScreenshotsForTrades(userId, [t.id]),
       this.fetchEventsForTrades(userId, [t.id]),
     ]);
-    return this.mapTradeRecordToTrade(t, screenshotsMap.get(t.id) || [], eventsMap.get(t.id));
+    const mapped = this.mapTradeRecordToTrade(t, screenshotsMap.get(t.id) || [], eventsMap.get(t.id));
+    this.serverTradeCache.set(mapped.id, mapped);
+    return mapped;
+  }
+
+  async getTrades(): Promise<Trade[]> {
+    const userId = await this.getUserId();
+
+    const { data: tradesData, error } = await this.client
+      .from('trades')
+      .select('*')
+      .eq('user_id', userId)
+      .order('opened_at', { ascending: false });
+
+    if (error) {
+      throw new Error(`${translateStatic('repoErrors.loadTradesFailed')} (${error.message})`);
+    }
+
+    const deletedIds = localTradeStore.getDeletedTradeIds(userId);
+    const annotationsMap = localTradeStore.getAnnotationsMap(userId);
+
+    const tradeList = (tradesData || []).filter((t: any) => t?.id && !deletedIds.has(t.id));
+    const tradeIds = tradeList.map((t: any) => t.id).filter(Boolean);
+    const [screenshotsByTradeId, eventsByTradeId, localManualTrades] = await Promise.all([
+      this.fetchScreenshotsForTrades(userId, tradeIds),
+      this.fetchEventsForTrades(userId, tradeIds),
+      localTradeStore.getManualTrades(userId),
+    ]);
+
+    this.serverTradeCache.clear();
+    const serverTrades = await Promise.all(
+      tradeList.map(async (t: any) => {
+        const mapped = this.mapTradeRecordToTrade(
+          t,
+          screenshotsByTradeId.get(t.id) || [],
+          eventsByTradeId.get(t.id)
+        );
+        this.serverTradeCache.set(mapped.id, mapped);
+        const ann = localTradeStore.findAnnotationForTrade(annotationsMap, mapped);
+        const merged = localTradeStore.applyAnnotationToTradeSync(mapped, ann);
+        return localTradeStore.hydrateTrade(merged);
+      })
+    );
+
+    const combined = [...localManualTrades, ...serverTrades];
+    combined.sort((a, b) => new Date(b.entryTime).getTime() - new Date(a.entryTime).getTime());
+    return combined;
+  }
+
+  async getTradeById(id: string): Promise<Trade | null> {
+    const userId = await this.getUserId();
+
+    // 1. Check 100% local manual trades first (zero server calls)
+    const localManual = await localTradeStore.getManualTradeById(userId, id);
+    if (localManual) {
+      return localManual;
+    }
+
+    if (localTradeStore.getDeletedTradeIds(userId).has(id)) {
+      return null;
+    }
+
+    // 2. Otherwise read server trade and merge any local review/annotation overlay
+    const baseTrade = await this.fetchRawServerTradeById(userId, id);
+    if (!baseTrade) return null;
+
+    return localTradeStore.applyAnnotationToTrade(userId, baseTrade);
   }
 
   async createTrade(data: Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>): Promise<Trade> {
     const userId = await this.getUserId();
+
+    // Manual trades are stored 100% locally and never sent to Supabase
+    if (data.source !== 'MT5_EA') {
+      return localTradeStore.createManualTrade(userId, data);
+    }
 
     // Harmonize direction to database lowercase ('long' | 'short')
     const dbDirection = data.direction.toLowerCase() === 'short' ? 'short' : 'long';
     // Harmonize status to database lowercase ('open' | 'closed')
     const dbStatus = data.status.toLowerCase() === 'open' ? 'open' : 'closed';
 
-    // Map UI trade fields to real `trades` table columns.
+    // Core guaranteed columns payload (safe fallback if optional columns differ across servers)
     const payload: any = {
       user_id: userId,
       account_id: data.journalId,
@@ -731,9 +808,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
       closed_at: dbStatus === 'closed' ? (data.exitTime || new Date().toISOString()) : null,
       setup: data.review?.strategy || '',
       notes: data.notes || data.review?.followUpNotes || '',
-      exit_reason: data.exitReason || data.review?.exitReason || null,
       mt5_ticket: (data as any).mt5Ticket || null,
-      source: data.source === 'MT5_EA' ? 'MT5' : 'MANUAL',
+      source: 'MT5',
     };
 
     const resolvedGrade = data.setupGrade || data.review?.setupGrade;
@@ -763,7 +839,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (!err1 && res1) {
       insertedTrade = res1;
     } else {
-      // Fallback in case remote DB does not yet have net_pnl/commission/swap columns
+      // Fallback using core columns only
       const { data: res2, error: err2 } = await this.client
         .from('trades')
         .insert(payload)
@@ -776,12 +852,11 @@ export class SupabaseTradeRepository implements ITradeRepository {
       insertedTrade = res2;
     }
 
-    const insStatus = insertedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
-    const insDirection = insertedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
+    const mapped = this.mapTradeRecordToTrade(insertedTrade, data.screenshots || [], []);
     const { netPnl, grossPnl, commission, swap } = resolveTradeFinancials(
       insertedTrade,
-      insStatus,
-      insDirection,
+      mapped.status,
+      mapped.direction,
       {
         netPnl: data.netPnl,
         grossPnl: data.grossPnl,
@@ -789,223 +864,79 @@ export class SupabaseTradeRepository implements ITradeRepository {
         swap: data.swap,
       }
     );
-    const isReviewComplete = insertedTrade.review_complete !== undefined && insertedTrade.review_complete !== null
-      ? Boolean(insertedTrade.review_complete)
-      : Boolean(insertedTrade.notes || insertedTrade.setup);
-    const ratingNum = insertedTrade.rating !== null && insertedTrade.rating !== undefined
-      ? Number(insertedTrade.rating)
-      : (resolvedRating || 4);
-    const setupGrade = scoreToGrade(ratingNum, insertedTrade.setup_grade || resolvedGrade);
-    const notesStr = insertedTrade.notes || '';
-    const exitReasonStr = insertedTrade.exit_reason || data.exitReason || data.review?.exitReason || undefined;
 
-    const numEntry = Number(insertedTrade.entry_price);
-    const numExit = insertedTrade.exit_price ? Number(insertedTrade.exit_price) : undefined;
-    const numSl = insertedTrade.stop_loss ? Number(insertedTrade.stop_loss) : undefined;
-    const numTp = insertedTrade.take_profit ? Number(insertedTrade.take_profit) : undefined;
-
-    const rMultiple = data.rMultiple !== undefined
-      ? data.rMultiple
-      : calculateTradeRMultiple(insDirection, numEntry, numExit, numSl, numTp, insStatus);
-
-    return {
-      id: insertedTrade.id,
-      journalId: insertedTrade.account_id,
-      symbol: insertedTrade.instrument,
-      direction: insDirection,
-      status: insStatus,
-      entryTime: insertedTrade.opened_at,
-      exitTime: insertedTrade.closed_at || undefined,
-      entryPrice: numEntry,
-      exitPrice: numExit,
-      volume: Number(insertedTrade.quantity),
-      stopLoss: numSl,
-      takeProfit: numTp,
+    const baseCreated: Trade = {
+      ...mapped,
       commission,
       swap,
       grossPnl,
       netPnl,
-      rMultiple,
-      mt5Ticket: insertedTrade.mt5_ticket ? String(insertedTrade.mt5_ticket) : undefined,
-      source: insertedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL',
-      events: [],
-      screenshots: data.screenshots || [],
-      review: {
-        isComplete: isReviewComplete,
-        strategy: insertedTrade.setup || '',
-        marketConditions: 'Trending Bullish',
-        ruleAdherence: 'Strictly Followed',
-        mistakes: '',
-        lessonsLearned: '',
-        followUpNotes: '',
-        rating: ratingNum,
-        setupGrade,
-        exitReason: exitReasonStr,
-      },
-      notes: notesStr || undefined,
-      rating: ratingNum,
-      setupGrade,
-      reviewComplete: isReviewComplete,
-      exitReason: exitReasonStr,
-      createdAt: insertedTrade.created_at,
-      updatedAt: insertedTrade.updated_at,
+      rMultiple: data.rMultiple !== undefined ? data.rMultiple : mapped.rMultiple,
     };
+
+    // Persist any review/annotation metadata locally so it never depends on optional server columns
+    const hasAnnotationData = Boolean(
+      data.review?.strategy ||
+        data.notes ||
+        data.exitReason ||
+        data.review?.exitReason ||
+        data.setupGrade ||
+        data.rating !== undefined
+    );
+    if (hasAnnotationData) {
+      return localTradeStore.saveAnnotation(userId, baseCreated, {
+        notes: data.notes,
+        exitReason: data.exitReason || data.review?.exitReason,
+        rating: resolvedRating,
+        setupGrade: resolvedGrade,
+        reviewComplete: data.reviewComplete ?? data.review?.isComplete,
+        review: data.review,
+      });
+    }
+
+    return baseCreated;
   }
 
   async updateTrade(id: string, updates: Partial<Trade>): Promise<Trade> {
     const userId = await this.getUserId();
 
-    const payload: any = {
-      updated_at: new Date().toISOString(),
-    };
-
-    if (updates.journalId !== undefined) payload.account_id = updates.journalId;
-    if (updates.symbol !== undefined) payload.instrument = updates.symbol.toUpperCase().trim();
-    if (updates.direction !== undefined) {
-      payload.direction = updates.direction.toLowerCase() === 'short' ? 'short' : 'long';
-    }
-    if (updates.status !== undefined) {
-      payload.status = updates.status.toLowerCase() === 'open' ? 'open' : 'closed';
-    }
-    if (updates.entryPrice !== undefined) payload.entry_price = updates.entryPrice;
-    if (updates.exitPrice !== undefined) payload.exit_price = updates.exitPrice;
-    if (updates.volume !== undefined) payload.quantity = updates.volume;
-    if (updates.stopLoss !== undefined) payload.stop_loss = updates.stopLoss;
-    if (updates.takeProfit !== undefined) payload.take_profit = updates.takeProfit;
-    if (updates.entryTime !== undefined) payload.opened_at = updates.entryTime;
-    if (updates.exitTime !== undefined) payload.closed_at = updates.exitTime;
-    if (updates.review?.strategy !== undefined) payload.setup = updates.review.strategy;
-    if (updates.notes !== undefined) payload.notes = updates.notes;
-    if (updates.exitReason !== undefined) payload.exit_reason = updates.exitReason;
-    if (updates.review?.exitReason !== undefined) payload.exit_reason = updates.review.exitReason;
-
-    const resolvedGrade = updates.setupGrade || updates.review?.setupGrade;
-    const resolvedRating = updates.rating ?? updates.review?.rating ?? (resolvedGrade ? gradeToScore(resolvedGrade) : undefined);
-
-    const enhancedPayload: any = { ...payload };
-    if (updates.netPnl !== undefined) enhancedPayload.net_pnl = updates.netPnl;
-    if (updates.commission !== undefined) enhancedPayload.commission = updates.commission;
-    if (updates.swap !== undefined) enhancedPayload.swap = updates.swap;
-    if (updates.exitReason !== undefined || updates.review?.exitReason !== undefined) {
-      enhancedPayload.exit_reason = updates.exitReason || updates.review?.exitReason;
-    }
-    if (resolvedRating !== undefined) enhancedPayload.rating = resolvedRating;
-    if (updates.reviewComplete !== undefined) {
-      enhancedPayload.review_complete = updates.reviewComplete;
+    // 1. Local manual trades update 100% locally (zero Supabase calls)
+    if (localTradeStore.hasManualTrade(userId, id)) {
+      return localTradeStore.updateManualTrade(userId, id, updates);
     }
 
-    let updatedTrade: any = null;
-    const { data: res1, error: err1 } = await this.client
-      .from('trades')
-      .update(enhancedPayload)
-      .eq('id', id)
-      .eq('user_id', userId)
-      .select()
-      .single();
-
-    if (!err1 && res1) {
-      updatedTrade = res1;
-    } else {
-      // Fallback if net_pnl/commission/swap columns not available yet
-      const { data: res2, error: err2 } = await this.client
-        .from('trades')
-        .update(payload)
-        .eq('id', id)
-        .eq('user_id', userId)
-        .select()
-        .single();
-
-      if (err2 || !res2) {
-        throw new Error(`${translateStatic('repoErrors.updateTradeFailed')} (${err2?.message || err1?.message || ''})`);
-      }
-      updatedTrade = res2;
+    // 2. Auto-synced MT5 or legacy cloud trades: save all review/annotation/screenshot/edit updates locally
+    // NEVER send UPDATE to Supabase `trades` table.
+    const cachedBase = this.serverTradeCache.get(id);
+    const baseTrade = cachedBase || (await this.fetchRawServerTradeById(userId, id));
+    if (!baseTrade) {
+      throw new Error(`${translateStatic('repoErrors.updateTradeFailed')} (Trade not found)`);
     }
 
-    const updStatus = updatedTrade.status.toUpperCase() as 'OPEN' | 'CLOSED';
-    const updDirection = updatedTrade.direction.toUpperCase() as 'LONG' | 'SHORT';
-    const { netPnl, grossPnl, commission, swap } = resolveTradeFinancials(
-      updatedTrade,
-      updStatus,
-      updDirection,
-      {
-        netPnl: updates.netPnl,
-        grossPnl: updates.grossPnl,
-        commission: updates.commission,
-        swap: updates.swap,
-      }
-    );
-    const isReviewComplete = updatedTrade.review_complete !== undefined && updatedTrade.review_complete !== null
-      ? Boolean(updatedTrade.review_complete)
-      : Boolean(updatedTrade.notes || updatedTrade.setup);
-    const ratingNum = updatedTrade.rating !== null && updatedTrade.rating !== undefined
-      ? Number(updatedTrade.rating)
-      : (resolvedRating || 4);
-    const setupGrade = scoreToGrade(ratingNum, updatedTrade.setup_grade || resolvedGrade);
-    const notesStr = updatedTrade.notes || '';
-    const exitReasonStr = updatedTrade.exit_reason || updates.exitReason || updates.review?.exitReason || undefined;
-
-    const numEntry = Number(updatedTrade.entry_price);
-    const numExit = updatedTrade.exit_price ? Number(updatedTrade.exit_price) : undefined;
-    const numSl = updatedTrade.stop_loss ? Number(updatedTrade.stop_loss) : undefined;
-    const numTp = updatedTrade.take_profit ? Number(updatedTrade.take_profit) : undefined;
-
-    const rMultiple = updates.rMultiple !== undefined
-      ? updates.rMultiple
-      : calculateTradeRMultiple(updDirection, numEntry, numExit, numSl, numTp, updStatus);
-
-    const [screenshotsMap, eventsMap] = await Promise.all([
-      this.fetchScreenshotsForTrades(userId, [id]),
-      this.fetchEventsForTrades(userId, [id]),
-    ]);
-    const screenshots = updates.screenshots || screenshotsMap.get(id) || [];
-    const events = eventsMap.get(id) || updates.events || [];
-
-    return {
-      id: updatedTrade.id,
-      journalId: updatedTrade.account_id,
-      symbol: updatedTrade.instrument,
-      direction: updDirection,
-      status: updStatus,
-      entryTime: updatedTrade.opened_at,
-      exitTime: updatedTrade.closed_at || undefined,
-      entryPrice: numEntry,
-      exitPrice: numExit,
-      volume: Number(updatedTrade.quantity),
-      stopLoss: numSl,
-      takeProfit: numTp,
-      commission,
-      swap,
-      grossPnl,
-      netPnl,
-      rMultiple,
-      mt5Ticket: updatedTrade.mt5_ticket ? String(updatedTrade.mt5_ticket) : undefined,
-      source: (updatedTrade.source === 'MT5' ? 'MT5_EA' : 'MANUAL') as TradeSource,
-      events,
-      screenshots,
-      review: {
-        isComplete: isReviewComplete,
-        strategy: updatedTrade.setup || '',
-        marketConditions: 'Trending Bullish',
-        ruleAdherence: 'Strictly Followed',
-        mistakes: '',
-        lessonsLearned: '',
-        followUpNotes: '',
-        rating: ratingNum,
-        setupGrade,
-        exitReason: exitReasonStr,
-      },
-      notes: notesStr || undefined,
-      rating: ratingNum,
-      setupGrade,
-      reviewComplete: isReviewComplete,
-      exitReason: exitReasonStr,
-      createdAt: updatedTrade.created_at,
-      updatedAt: updatedTrade.updated_at,
-    };
+    return localTradeStore.saveAnnotation(userId, baseTrade, updates);
   }
 
   async deleteTrade(id: string): Promise<boolean> {
     const userId = await this.getUserId();
+
+    // 1. Local manual trades delete 100% locally (zero Supabase calls)
+    if (localTradeStore.hasManualTrade(userId, id)) {
+      return localTradeStore.deleteManualTrade(userId, id);
+    }
+
+    // 2. Check if legacy server row is MANUAL; if so, hide/delete purely locally without touching server
+    try {
+      const existing = this.serverTradeCache.get(id) || (await this.fetchRawServerTradeById(userId, id));
+      if (existing && existing.source === 'MANUAL') {
+        localTradeStore.markTradeDeletedLocally(userId, id);
+        this.serverTradeCache.delete(id);
+        await localTradeStore.removeAnnotation(userId, id);
+        return true;
+      }
+    } catch {
+      // fall through if read fails
+    }
+
     const { error } = await this.client
       .from('trades')
       .delete()
@@ -1015,6 +946,8 @@ export class SupabaseTradeRepository implements ITradeRepository {
     if (error) {
       throw new Error(`${translateStatic('repoErrors.deleteTradeFailed')} (${error.message})`);
     }
+    this.serverTradeCache.delete(id);
+    await localTradeStore.removeAnnotation(userId, id);
     return true;
   }
 
@@ -1228,6 +1161,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
     const userId = await this.getUserId();
     await this.client.from('trades').delete().eq('user_id', userId);
     await this.client.from('trading_accounts').delete().eq('user_id', userId);
+    await localTradeStore.clearUserLocalData(userId);
   }
 
   // --- MT5 CONNECTIONS ---

@@ -322,23 +322,42 @@ export default function App() {
     }
   };
 
-  // Trade actions
+  const recalculateJournalsLocally = useCallback((prevJournals: Journal[], nextTrades: Trade[]) => {
+    const pnlByJournal = new Map<string, number>();
+    for (const t of nextTrades) {
+      if (t.status === 'CLOSED' && t.journalId) {
+        pnlByJournal.set(t.journalId, (pnlByJournal.get(t.journalId) || 0) + (Number(t.netPnl) || 0));
+      }
+    }
+    return prevJournals.map((j) => ({
+      ...j,
+      currentBalance: j.initialBalance + (pnlByJournal.get(j.id) || 0),
+    }));
+  }, []);
+
+  // Trade actions (manual trades & trade reviews persist 100% locally)
   const handleSaveTrade = async (tradeData: Partial<Trade>) => {
     setFetchError(null);
     try {
+      let nextTrades: Trade[];
       if (editingTrade) {
         const updated = await tradeRepository.updateTrade(editingTrade.id, tradeData);
+        nextTrades = trades.map((t) => (t.id === updated.id ? updated : t));
         if (inspectingTrade?.id === editingTrade.id) {
           setInspectingTrade(updated);
         }
         setEditingTrade(null);
       } else {
-        await tradeRepository.createTrade(
+        const created = await tradeRepository.createTrade(
           tradeData as Omit<Trade, 'id' | 'createdAt' | 'updatedAt'>
         );
+        nextTrades = [created, ...trades].sort(
+          (a, b) => new Date(b.entryTime).getTime() - new Date(a.entryTime).getTime()
+        );
       }
+      setTrades(nextTrades);
+      setJournals((prev) => recalculateJournalsLocally(prev, nextTrades));
       setIsTradeModalOpen(false);
-      await loadData();
     } catch (err: any) {
       setFetchError(err?.message || translateStatic('repoErrors.saveTradeFailed'));
     }
@@ -348,10 +367,12 @@ export default function App() {
     setFetchError(null);
     try {
       await tradeRepository.deleteTrade(id);
+      const nextTrades = trades.filter((t) => t.id !== id);
+      setTrades(nextTrades);
+      setJournals((prev) => recalculateJournalsLocally(prev, nextTrades));
       if (inspectingTrade?.id === id) {
         setInspectingTrade(null);
       }
-      await loadData();
     } catch (err: any) {
       setFetchError(err?.message || translateStatic('repoErrors.deleteTradeFailed'));
     }
@@ -361,8 +382,9 @@ export default function App() {
     setFetchError(null);
     try {
       const updated = await tradeRepository.updateTrade(tradeId, updates);
+      const nextTrades = trades.map((t) => (t.id === updated.id ? updated : t));
+      setTrades(nextTrades);
       setInspectingTrade(updated);
-      await loadData();
     } catch (err: any) {
       setFetchError(err?.message || translateStatic('repoErrors.updateReviewFailed'));
     }

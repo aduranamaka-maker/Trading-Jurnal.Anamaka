@@ -820,6 +820,8 @@ export async function restoreFullBackupZip(
       filename: string;
     }> = [];
 
+    const shouldUploadShotsToCloud = isSupabaseMode && oldTrade.source === 'MT5_EA';
+
     if (Array.isArray(oldTrade.screenshots)) {
       for (let sIdx = 0; sIdx < oldTrade.screenshots.length; sIdx++) {
         const sc = oldTrade.screenshots[sIdx];
@@ -847,7 +849,7 @@ export async function restoreFullBackupZip(
           continue;
         }
 
-        if (isSupabaseMode) {
+        if (shouldUploadShotsToCloud) {
           pendingStorageShots.push({ meta: sc, bytes, mime, filename });
         } else {
           localRestoredShots.push({
@@ -886,7 +888,7 @@ export async function restoreFullBackupZip(
       brokerServer: oldTrade.brokerServer,
       source: oldTrade.source === 'MT5_EA' ? 'MT5_EA' : 'MANUAL',
       events: Array.isArray(oldTrade.events) ? oldTrade.events : [],
-      screenshots: isSupabaseMode ? [] : localRestoredShots,
+      screenshots: shouldUploadShotsToCloud ? [] : localRestoredShots,
       review: {
         ...mergedReview,
         isComplete: resolvedReviewComplete,
@@ -906,8 +908,8 @@ export async function restoreFullBackupZip(
       reviewsRestored++;
     }
 
-    // Upload screenshots to Supabase Storage & link in `trade_screenshots`
-    if (isSupabaseMode && supabase && pendingStorageShots.length > 0) {
+    // Upload screenshots to Supabase Storage & link in `trade_screenshots` only for cloud-backed MT5_EA trades
+    if (shouldUploadShotsToCloud && supabase && pendingStorageShots.length > 0 && !createdTrade.id.startsWith('local-tr-')) {
       for (let pIdx = 0; pIdx < pendingStorageShots.length; pIdx++) {
         const item = pendingStorageShots[pIdx];
         try {
