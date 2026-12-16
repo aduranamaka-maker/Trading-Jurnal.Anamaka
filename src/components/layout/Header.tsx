@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  TrendingUp,
   Sun,
   Moon,
   User,
@@ -13,6 +12,7 @@ import { Journal, UserSettings } from '../../types';
 import { NavPage } from './Sidebar';
 import { MainSection } from './BottomNav';
 import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../../i18n';
+import { BrandLogo } from '../common/BrandLogo';
 
 interface HeaderProps {
   currentPage: NavPage;
@@ -88,9 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Left / Start: Brand Logo & Page Title */}
       <div className="flex items-center gap-3 sm:gap-4 min-w-0">
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EF233C] text-white shadow-[0_2px_10px_rgba(239,35,60,0.35)]">
-            <TrendingUp className="h-4.5 w-4.5 stroke-[2.25]" />
-          </div>
+          <BrandLogo size="sm" />
           <span className="hidden sm:inline font-bold text-base tracking-tight text-[#DFE5EB] font-sans">
             {t('app.name')}
           </span>

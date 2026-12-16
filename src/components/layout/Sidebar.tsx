@@ -8,9 +8,9 @@ import {
   Cable,
   Settings,
   X,
-  TrendingUp,
 } from 'lucide-react';
 import { useTranslation } from '../../i18n';
+import { BrandLogo } from '../common/BrandLogo';
 
 export type NavPage =
   | 'overview'
@@ -67,9 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Brand Zone */}
         <div className="flex h-16 items-center justify-between border-b border-[#252833] px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/30">
-              <TrendingUp className="h-4 w-4" />
-            </div>
+            <BrandLogo size="sm" />
             <div className="flex flex-col">
               <span className="font-bold text-base tracking-tight text-[#DFE5EB] font-sans">
                 {t('app.name')}

@@ -289,6 +289,140 @@ html.light .tj-chart-well {
 }
 
 /* ==========================================================================
+   TradeJournal Precision Loading Animations
+   ========================================================================== */
+@keyframes tj-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tj-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes tj-logo-breathe {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+@keyframes tj-candle-pulse {
+  0%, 100% {
+    transform: scaleY(0.36);
+    opacity: 0.52;
+  }
+  42% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  72% {
+    transform: scaleY(0.64);
+    opacity: 0.82;
+  }
+}
+
+@keyframes tj-sweep-line {
+  0% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+
+@keyframes tj-skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.tj-orbit-cw {
+  animation: tj-orbit-cw 3.2s linear infinite;
+}
+
+.tj-orbit-ccw {
+  animation: tj-orbit-ccw 5s linear infinite;
+}
+
+.tj-logo-breathe {
+  animation: tj-logo-breathe 2.6s ease-in-out infinite;
+}
+
+.tj-candle-bar {
+  transform-origin: center bottom;
+  animation: tj-candle-pulse 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.tj-candle-delay-1 { animation-delay: 0ms; }
+.tj-candle-delay-2 { animation-delay: 130ms; }
+.tj-candle-delay-3 { animation-delay: 260ms; }
+.tj-candle-delay-4 { animation-delay: 390ms; }
+.tj-candle-delay-5 { animation-delay: 520ms; }
+.tj-candle-delay-6 { animation-delay: 650ms; }
+.tj-candle-delay-7 { animation-delay: 780ms; }
+
+.tj-sweep-beam {
+  animation: tj-sweep-line 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tj-skeleton-wave {
+  position: relative;
+  overflow: hidden;
+}
+
+.tj-skeleton-wave::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(223, 229, 235, 0.08) 45%,
+    rgba(239, 35, 60, 0.09) 52%,
+    transparent 100%
+  );
+  animation: tj-skeleton-shimmer 1.65s ease-in-out infinite;
+}
+
+html.light .tj-skeleton-wave::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.78) 48%,
+    rgba(239, 35, 60, 0.07) 54%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tj-orbit-cw,
+  .tj-orbit-ccw,
+  .tj-logo-breathe,
+  .tj-candle-bar,
+  .tj-sweep-beam,
+  .tj-skeleton-wave::after {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
    Light Mode Theme Overrides (Red & Gray 60 / 30 / 10)
    Maps neutral dark tokens cleanly to #EEF2F6 / #FFFFFF / #DFE5EB / #111217 / #EF233C
    ========================================================================== */

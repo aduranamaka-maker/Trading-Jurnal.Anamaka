@@ -6,6 +6,7 @@ import { useTranslation } from '../../i18n';
 import { resolveDateLocale } from '../../i18n/staticTranslate';
 import { resolveEventTitle } from '../../utils/economicEventAbbreviations';
 import { AlertTriangle, Calendar as CalendarIcon, Info } from 'lucide-react';
+import { EconomicCalendarSkeleton } from '../common/TradingLoader';
 
 interface EconomicCalendarTableProps {
   events: EconomicCalendarEvent[];
@@ -151,12 +152,7 @@ export const EconomicCalendarTable: React.FC<EconomicCalendarTableProps> = ({
   }, [events, timeZone, language]);
 
   if (isLoading && events.length === 0) {
-    return (
-      <div className="tj-card flex flex-col items-center justify-center p-12 rounded-2xl border border-[#252833] bg-[#161820] text-[#98A1AD]">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#EF233C] border-t-transparent mb-3" />
-        <span className="text-xs font-mono">{t('economicCalendar.loadingData')}</span>
-      </div>
-    );
+    return <EconomicCalendarSkeleton label={t('economicCalendar.loadingData')} />;
   }
 
   if (events.length === 0) {

@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  ShieldCheck,
   Mail,
   Lock,
   User,
@@ -24,6 +23,7 @@ import {
 import { useTranslation, SUPPORTED_LANGUAGES, Language } from '../i18n';
 import { translateForLanguage } from '../i18n/staticTranslate';
 import { BackgroundWaves } from '../components/common/BackgroundWaves';
+import { BrandLogo } from '../components/common/BrandLogo';
 
 interface AuthPageProps {
   onAuthSuccess: () => void;
@@ -217,9 +217,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       {/* Top Navigation Strip */}
       <header className="relative z-20 w-full border-b border-[#252833] px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EF233C] text-white font-bold font-mono shadow-[0_2px_10px_rgba(239,35,60,0.3)]">
-            TJ
-          </div>
+          <BrandLogo size="md" />
           <div>
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-[#DFE5EB] flex items-center gap-2">
               {t('app.name')}
@@ -311,8 +309,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         <div className="tj-card w-full max-w-md rounded-2xl border border-[#252833] bg-[#161820] p-6 sm:p-8 shadow-xl animate-in fade-in duration-200">
           {/* Heading */}
           <div className="text-center mb-6">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25 mb-3">
-              <ShieldCheck className="h-6 w-6" />
+            <div className="inline-flex items-center justify-center mb-3">
+              <BrandLogo size="lg" />
             </div>
             <h2 className="text-xl font-bold text-[#DFE5EB] tracking-tight">
               {mode === 'signin' ? t('auth.signInTitle') : t('auth.signUpTitle')}

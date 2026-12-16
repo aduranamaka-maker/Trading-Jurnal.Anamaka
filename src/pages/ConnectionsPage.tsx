@@ -30,6 +30,7 @@ import {
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { SupabaseTradeRepository, MT5ConnectionRecord } from '../services/supabaseTradeRepository';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
+import { ConnectionsSkeleton } from '../components/common/TradingLoader';
 import { useTranslation } from '../i18n';
 
 interface ConnectionsPageProps {
@@ -323,9 +324,7 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
 
         {/* Connections List */}
         {loading && connections.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#98A1AD] rounded-xl border border-[#252833] bg-[#0D0E12]/60">
-            {t('common.loading')}
-          </div>
+          <ConnectionsSkeleton label={t('common.loading')} />
         ) : connections.length === 0 ? (
           <div className="p-8 text-center text-[#6C7482] rounded-xl border border-dashed border-[#2D313E] space-y-2.5">
             <Unplug className="h-8 w-8 mx-auto text-[#6C7482]" />

@@ -15,6 +15,7 @@ import {
 import { ReelsIcon, InstagramMessageIcon } from '../common/SocialIcons';
 import { MainSection } from './BottomNav';
 import { useTranslation } from '../../i18n';
+import { BrandLogo } from '../common/BrandLogo';
 
 export type JournalSubPage =
   | 'overview'
@@ -61,8 +62,23 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
     return (
       <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
-          {/* Subtabs list */}
+          {/* Brand mark + Subtabs list */}
           <div className="flex items-center gap-1.5 min-w-max">
+            <button
+              type="button"
+              onClick={() => {
+                if (isInspectingTrade && onBackFromTradeDetail) {
+                  onBackFromTradeDetail();
+                }
+                onSelectJournalSubPage('overview');
+              }}
+              title={t('app.name')}
+              aria-label={t('app.name')}
+              className="flex items-center shrink-0 rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+            >
+              <BrandLogo size="sm" />
+            </button>
+            <div className="h-4 w-px bg-[#252833] mx-1 shrink-0" aria-hidden="true" />
             {JOURNAL_SUBTABS.map((tab) => {
               const isActive = !isInspectingTrade && journalSubPage === tab.id;
               const Icon = tab.icon;
@@ -112,6 +128,8 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
     return (
       <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
+          <BrandLogo size="sm" />
+          <div className="h-4 w-px bg-[#252833] shrink-0" aria-hidden="true" />
           <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
             <SettingsIcon className="h-3.5 w-3.5" />
             <span>{t('nav.settings')}</span>
@@ -129,6 +147,8 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
       <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
         <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
+            <BrandLogo size="sm" />
+            <div className="h-4 w-px bg-[#252833] shrink-0" aria-hidden="true" />
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
               <Newspaper className="h-3.5 w-3.5" />
               <span>{t('bottomNav.news')}</span>
@@ -162,6 +182,8 @@ export const SubNavBar: React.FC<SubNavBarProps> = ({
   return (
     <div className="relative z-20 w-full border-b border-[#252833] bg-[#111217]/90 backdrop-blur-xs px-4 sm:px-6 py-2">
       <div className="flex items-center gap-2.5 text-xs font-medium text-[#C8D0DA]">
+        <BrandLogo size="sm" />
+        <div className="h-4 w-px bg-[#252833] shrink-0" aria-hidden="true" />
         <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EF233C] text-white shadow-[0_2px_12px_rgba(239,35,60,0.32)] font-semibold whitespace-nowrap shrink-0">
           <SectionIcon className="h-3.5 w-3.5" />
           <span>{currentConfig ? t(currentConfig.titleKey) : activeSection}</span>

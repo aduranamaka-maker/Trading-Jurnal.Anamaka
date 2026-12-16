@@ -30,6 +30,7 @@ import {
 } from '../../utils/replayEngine';
 import { historicalCandleService } from '../../services/historicalCandleService';
 import { ReplayCandleChart } from './ReplayCandleChart';
+import { TradingSectionLoader } from '../common/TradingLoader';
 import { useTranslation } from '../../i18n';
 
 interface ReplayModalProps {
@@ -333,9 +334,11 @@ export const ReplayModal: React.FC<ReplayModalProps> = ({
         {/* Center Canvas Area */}
         <div className="relative flex-1 bg-[#111217] p-4 flex flex-col overflow-hidden">
           {loading ? (
-            <div className="flex flex-1 flex-col items-center justify-center space-y-3 font-mono text-xs text-[#98A1AD]">
-              <div className="h-7 w-7 border-2 border-[#EF233C] border-t-transparent rounded-full animate-spin" />
-              <span>{t('replay.loadingHistoricalCandles')}</span>
+            <div className="flex flex-1 flex-col items-center justify-center">
+              <TradingSectionLoader
+                label={t('replay.loadingHistoricalCandles')}
+                size="md"
+              />
             </div>
           ) : fetchError === 'NO_LIVE_CANDLES' || allBars.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center space-y-3 font-sans">

@@ -47,16 +47,13 @@ import { BackgroundWaves } from './components/common/BackgroundWaves';
 import { useAnnouncements } from './hooks/useAnnouncements';
 import { AnnouncementHeaderBar } from './components/announcements/AnnouncementHeaderBar';
 import { AnnouncementModal } from './components/announcements/AnnouncementModal';
+import { WorkspaceBootLoader } from './components/common/TradingLoader';
 
 const LoadingWorkspaceScreen: React.FC = () => {
-  const { t } = useTranslation();
   return (
     <div className="relative flex h-screen w-full items-center justify-center overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       <BackgroundWaves />
-      <div className="relative z-10 flex flex-col items-center gap-3">
-        <div className="h-10 w-10 animate-spin rounded-full border-3 border-[#EF233C] border-t-transparent" />
-        <span className="font-mono text-xs text-[#98A1AD]">{t('common.loadingWorkspace')}</span>
-      </div>
+      <WorkspaceBootLoader />
     </div>
   );
 };

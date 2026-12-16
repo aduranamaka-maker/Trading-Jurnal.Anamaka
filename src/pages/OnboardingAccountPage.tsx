@@ -3,6 +3,7 @@ import { DollarSign, Layers, ArrowRight, Building, FileText, AlertCircle, Sun, M
 import { useTranslation } from '../i18n';
 import { AccountType } from '../types';
 import { BackgroundWaves } from '../components/common/BackgroundWaves';
+import { BrandLogo } from '../components/common/BrandLogo';
 import {
   BackupInspectionResult,
   inspectFullBackupZip,
@@ -122,9 +123,7 @@ export const OnboardingAccountPage: React.FC<OnboardingAccountPageProps> = ({
       {/* Top Header */}
       <header className="relative z-20 w-full border-b border-[#252833] px-4 sm:px-8 py-3.5 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EF233C] text-white font-bold font-mono shadow-[0_2px_10px_rgba(239,35,60,0.3)]">
-            TJ
-          </div>
+          <BrandLogo size="md" />
           <div>
             <h1 className="text-sm sm:text-base font-bold tracking-tight text-[#DFE5EB]">
               {t('app.name')}

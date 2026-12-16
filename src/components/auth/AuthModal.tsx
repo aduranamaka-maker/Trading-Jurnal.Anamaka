@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Lock, Mail, User, AlertCircle, CheckCircle2, ArrowRight, ShieldCheck } from 'lucide-react';
+import { X, Lock, Mail, User, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
 import {
   supabase,
   isSupabaseConfigured,
@@ -10,6 +10,7 @@ import {
 } from '../../lib/supabase';
 import { formatAuthError } from '../../pages/AuthPage';
 import { useTranslation } from '../../i18n';
+import { BrandLogo } from '../common/BrandLogo';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -114,9 +115,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-[#252833]">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EF233C]/12 text-[#EF233C] border border-[#EF233C]/25">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
+            <BrandLogo size="md" />
             <div>
               <h2 className="text-base font-bold text-[#DFE5EB] font-sans">
                 {mode === 'signin'
