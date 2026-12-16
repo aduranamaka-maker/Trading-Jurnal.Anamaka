@@ -235,17 +235,18 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
           {/* Download EA Action Button */}
           <div className="flex flex-col items-stretch sm:items-end gap-2 shrink-0">
             <a
-              href="/TradeJournalConnector.mq5"
-              download="TradeJournalConnector.mq5"
+              href="https://tradingcity.mr-anamaka.workers.dev/"
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl bg-[#EF233C] hover:bg-[#D90429] text-white font-semibold text-xs sm:text-sm transition-all shadow-[0_2px_12px_rgba(239,35,60,0.32)]"
             >
               <Download className="h-4 w-4 shrink-0" />
               <span>{t('connections.downloadEa')}</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-85" />
             </a>
             <div className="flex items-center sm:justify-end gap-1.5 text-[11px] text-[#98A1AD]">
-              <span>{t('connections.sourceFile')}</span>
-              <span className="font-mono text-[#DFE5EB] font-semibold" dir="ltr">
-                TradeJournalConnector.mq5 (v3.52 · ~31 KB)
+              <span className="font-mono text-[#DFE5EB]/85 font-medium" dir="ltr">
+                tradingcity.mr-anamaka.workers.dev
               </span>
             </div>
           </div>
