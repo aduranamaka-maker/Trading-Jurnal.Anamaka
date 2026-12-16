@@ -653,17 +653,25 @@ export function formatRMultiple(r?: number): string {
 }
 
 export function formatDuration(minutes: number): string {
-  if (minutes < 60) {
-    return `${minutes}m`;
+  if (!Number.isFinite(minutes) || minutes <= 0) {
+    return '0s';
   }
-  const hours = Math.floor(minutes / 60);
-  const remMinutes = minutes % 60;
+  const totalSeconds = Math.round(minutes * 60);
+  if (totalSeconds < 60) {
+    return `${totalSeconds}s`;
+  }
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  if (totalMinutes < 60) {
+    return `${totalMinutes}m`;
+  }
+  const hours = Math.floor(totalMinutes / 60);
+  const remMinutes = totalMinutes % 60;
   if (hours < 24) {
-    return `${hours}h ${remMinutes}m`;
+    return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`;
   }
   const days = Math.floor(hours / 24);
   const remHours = hours % 24;
-  return `${days}d ${remHours}h`;
+  return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
 }
 
 export const TRADE_GRADES: { grade: TradeGrade; score: number }[] = [

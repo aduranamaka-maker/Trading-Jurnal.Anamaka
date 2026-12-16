@@ -218,21 +218,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       {/* Chart and Overview Breakdown Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Equity Curve (8 cols) */}
-        <div className="lg:col-span-8 space-y-3 tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-[#DFE5EB] flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-[#EF233C]" />
-                {t('overview.equityCurve')}
-              </h2>
-              <p className="text-xs text-[#98A1AD] mt-0.5">
-                {t('overview.equityCurveSubtitle')}
-              </p>
-            </div>
-            <span className="text-xs font-mono tabular-nums text-[#6C7482]">
-              {t('overview.startingBalance')}: {formatCurrency(initialBalance)}
-            </span>
-          </div>
+        <div className="lg:col-span-8 space-y-3 tj-card rounded-2xl border border-[#252833] bg-[#161820] p-3.5 sm:p-5">
+          <h2 className="text-sm font-semibold text-[#DFE5EB] flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-[#EF233C]" />
+            {t('overview.equityCurve')}
+          </h2>
 
           <EquityCurveChart data={equityPoints} initialBalance={initialBalance} height={260} />
         </div>

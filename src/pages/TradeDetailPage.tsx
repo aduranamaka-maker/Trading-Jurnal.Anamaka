@@ -145,30 +145,30 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
       </div>
 
       {/* Main Trade Summary Banner */}
-      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 sm:p-6 shadow-md">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-4 sm:p-6 shadow-md space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="flex items-start gap-3 sm:gap-4 min-w-0 flex-1">
             <div
-              className={`flex h-12 w-12 items-center justify-center rounded-xl border ${
+              className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl border ${
                 trade.direction === 'LONG'
                   ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                   : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
               }`}
             >
               {trade.direction === 'LONG' ? (
-                <TrendingUp className="h-6 w-6 stroke-[2.5]" />
+                <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.5]" />
               ) : (
-                <TrendingDown className="h-6 w-6 stroke-[2.5]" />
+                <TrendingDown className="h-5 w-5 sm:h-6 sm:w-6 stroke-[2.5]" />
               )}
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-mono text-2xl font-black tracking-tight text-[#DFE5EB]">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h1 className="font-mono text-xl sm:text-2xl font-black tracking-tight text-[#DFE5EB]">
                   {trade.symbol}
                 </h1>
                 <span
-                  className={`px-2 py-0.5 text-xs font-mono font-bold rounded-md ${
+                  className={`px-2 py-0.5 text-[11px] sm:text-xs font-mono font-bold rounded-md ${
                     trade.direction === 'LONG'
                       ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                       : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
@@ -176,67 +176,52 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
                 >
                   {trade.direction === 'LONG' ? t('common.long') : t('common.short')}
                 </span>
-                <span className="text-xs px-2 py-0.5 rounded-md bg-[#20232C] text-[#C8D0DA] font-mono font-medium">
+                <span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-md bg-[#20232C] text-[#C8D0DA] font-mono font-medium">
                   {trade.status === 'OPEN' ? t('tradeDetail.statusOpen') : t('tradeDetail.statusClosed')}
                 </span>
 
                 {isIncomplete ? (
                   <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-500/90 text-[#111217] shadow-xs flex items-center gap-1">
-                    <AlertCircle className="h-3 w-3" />
+                    <AlertCircle className="h-3 w-3 shrink-0" />
                     <span>{t('trades.incompleteBadge')}</span>
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                    <CheckCircle2 className="h-3 w-3" />
+                    <CheckCircle2 className="h-3 w-3 shrink-0" />
                     <span>{t('trades.reviewed')}</span>
                   </span>
                 )}
-
-                <span className="text-xs text-[#98A1AD]">· {journalName}</span>
               </div>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-[#98A1AD] font-mono">
-                <span>
-                  {t('tradeDetail.entryTime')}: {tzFormatDateTime(trade.entryTime)}
-                </span>
-                {trade.exitTime && (
-                  <>
-                    <span>·</span>
-                    <span>
-                      {t('tradeDetail.exitTime')}: {tzFormatDateTime(trade.exitTime)}
-                    </span>
-                    <span>·</span>
-                    <span>
-                      {t('tradeDetail.duration')}: {formatDuration(durationMin)}
-                    </span>
-                  </>
-                )}
+              <div className="text-xs text-[#98A1AD] truncate">
+                {journalName}
               </div>
             </div>
           </div>
 
           {/* Realized Financial Result / Open Trade State */}
-          <div className="text-end">
+          <div className="w-full sm:w-auto flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 rounded-xl sm:rounded-none border border-[#252833] sm:border-0 bg-[#0D0E12] sm:bg-transparent px-3.5 py-2.5 sm:p-0 shrink-0">
             {trade.status === 'OPEN' ? (
-              <div>
-                <span className="font-mono text-xl font-bold tracking-tight text-sky-600 dark:text-cyan-400 bg-sky-500/10 px-3 py-1 rounded-lg border border-sky-500/25">
+              <>
+                <span className="font-mono text-base sm:text-xl font-bold tracking-tight text-sky-600 dark:text-cyan-400 bg-sky-500/10 px-2.5 py-1 rounded-lg border border-sky-500/25">
                   {t('trades.holdingOpenPlaceholder')}
                 </span>
-                <div className="mt-1 text-xs font-mono text-[#98A1AD]">
+                <div className="text-[11px] sm:text-xs font-mono text-[#98A1AD]">
                   {t('common.open')} · {t('tradeDetail.executionDetails')}
                 </div>
-              </div>
+              </>
             ) : (
               <>
                 <div
-                  className={`font-mono text-3xl font-black tracking-tight tabular-nums ${
+                  dir="ltr"
+                  className={`font-mono text-2xl sm:text-3xl font-black tracking-tight tabular-nums ${
                     isWin ? 'text-emerald-400' : isLoss ? 'text-rose-400' : 'text-[#C8D0DA]'
                   }`}
                 >
                   {trade.netPnl >= 0 ? '+' : ''}
                   {formatCurrency(trade.netPnl)}
                 </div>
-                <div className="mt-1 flex items-center justify-end gap-2 text-xs font-mono text-[#98A1AD]">
+                <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-[#98A1AD]" dir="ltr">
                   <span>{formatRMultiple(calculatedRMultiple)}</span>
                   {trade.pips !== undefined && (
                     <>
@@ -250,39 +235,77 @@ export const TradeDetailPage: React.FC<TradeDetailPageProps> = ({
           </div>
         </div>
 
-        {/* Quick Stats Strip */}
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 pt-4 border-t border-[#252833] font-mono text-xs">
-          <div>
-            <span className="text-[10px] text-[#6C7482] block uppercase">{t('replay.entryPrice')}</span>
-            <span className="text-[#DFE5EB] font-semibold">{formatPrice(trade.entryPrice, trade.symbol)}</span>
+        {/* Clean Entry / Exit / Duration Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-3.5 border-t border-[#252833]/80 text-xs">
+          <div className="flex items-center justify-between sm:block gap-2 rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/60 sm:bg-transparent px-3 py-2 sm:p-0">
+            <span className="text-[11px] text-[#6C7482] sm:block sm:mb-0.5">
+              {t('tradeDetail.entryTime')}
+            </span>
+            <span className="font-mono tabular-nums text-[#DFE5EB] font-medium" dir="ltr">
+              {tzFormatDateTime(trade.entryTime)}
+            </span>
           </div>
-          <div>
-            <span className="text-[10px] text-[#6C7482] block uppercase">{t('replay.exitPrice')}</span>
-            <span className="text-[#DFE5EB] font-semibold">
+
+          {trade.exitTime && (
+            <>
+              <div className="flex items-center justify-between sm:block gap-2 rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/60 sm:bg-transparent px-3 py-2 sm:p-0">
+                <span className="text-[11px] text-[#6C7482] sm:block sm:mb-0.5">
+                  {t('tradeDetail.exitTime')}
+                </span>
+                <span className="font-mono tabular-nums text-[#DFE5EB] font-medium" dir="ltr">
+                  {tzFormatDateTime(trade.exitTime)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between sm:block gap-2 rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/60 sm:bg-transparent px-3 py-2 sm:p-0">
+                <span className="text-[11px] text-[#6C7482] sm:block sm:mb-0.5">
+                  {t('tradeDetail.duration')}
+                </span>
+                <span className="font-mono tabular-nums text-[#DFE5EB] font-semibold" dir="ltr">
+                  {formatDuration(durationMin)}
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Quick Stats Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 pt-3.5 border-t border-[#252833] font-mono text-xs">
+          <div className="rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/50 sm:bg-transparent px-3 py-2 sm:p-0">
+            <span className="text-[10px] text-[#6C7482] block uppercase mb-0.5">{t('replay.entryPrice')}</span>
+            <span className="text-[#DFE5EB] font-semibold tabular-nums block" dir="ltr">
+              {formatPrice(trade.entryPrice, trade.symbol)}
+            </span>
+          </div>
+          <div className="rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/50 sm:bg-transparent px-3 py-2 sm:p-0">
+            <span className="text-[10px] text-[#6C7482] block uppercase mb-0.5">{t('replay.exitPrice')}</span>
+            <span className="text-[#DFE5EB] font-semibold tabular-nums block" dir="ltr">
               {trade.exitPrice ? formatPrice(trade.exitPrice, trade.symbol) : `— (${t('common.open')})`}
             </span>
           </div>
-          <div>
-            <span className="text-[10px] text-[#6C7482] block uppercase">{t('trades.volume')}</span>
-            <span className="text-[#DFE5EB] font-semibold">{trade.volume.toFixed(2)} {t('common.lotsUnit')}</span>
+          <div className="rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/50 sm:bg-transparent px-3 py-2 sm:p-0">
+            <span className="text-[10px] text-[#6C7482] block uppercase mb-0.5">{t('trades.volume')}</span>
+            <span className="text-[#DFE5EB] font-semibold tabular-nums block">
+              {trade.volume.toFixed(2)} {t('common.lotsUnit')}
+            </span>
           </div>
-          <div>
-            <span className="text-[10px] text-[#6C7482] block uppercase">{t('trades.stopLoss')}</span>
-            <span className="text-rose-400 font-semibold">
+          <div className="rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/50 sm:bg-transparent px-3 py-2 sm:p-0">
+            <span className="text-[10px] text-[#6C7482] block uppercase mb-0.5">{t('trades.stopLoss')}</span>
+            <span className="text-rose-400 font-semibold tabular-nums block" dir="ltr">
               {trade.stopLoss ? formatPrice(trade.stopLoss, trade.symbol) : '—'}
             </span>
           </div>
-          <div>
-            <span className="text-[10px] text-[#6C7482] block uppercase">{t('trades.takeProfit')}</span>
-            <span className="text-emerald-400 font-semibold">
+          <div className="rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/50 sm:bg-transparent px-3 py-2 sm:p-0">
+            <span className="text-[10px] text-[#6C7482] block uppercase mb-0.5">{t('trades.takeProfit')}</span>
+            <span className="text-emerald-400 font-semibold tabular-nums block" dir="ltr">
               {trade.takeProfit ? formatPrice(trade.takeProfit, trade.symbol) : '—'}
             </span>
           </div>
-          <div>
-            <span className="text-[10px] text-[#6C7482] block uppercase">
+          <div className="rounded-lg border border-[#252833]/70 sm:border-0 bg-[#0D0E12]/50 sm:bg-transparent px-3 py-2 sm:p-0">
+            <span className="text-[10px] text-[#6C7482] block uppercase mb-0.5 truncate">
               {t('tradeDetail.commission')} / {t('tradeDetail.swap')}
             </span>
-            <span className="text-[#98A1AD] font-semibold">
+            <span className="text-[#98A1AD] font-semibold tabular-nums block truncate" dir="ltr">
               -{formatCurrency(trade.commission)} / {formatCurrency(trade.swap)}
             </span>
           </div>

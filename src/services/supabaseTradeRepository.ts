@@ -1088,7 +1088,7 @@ export class SupabaseTradeRepository implements ITradeRepository {
       {
         version: '2.0',
         exportedAt: new Date().toISOString(),
-        source: 'TradeJournal Supabase Cloud',
+        source: 'TradingCity Cloud',
         journals,
         trades,
         settings,

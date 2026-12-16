@@ -458,7 +458,7 @@ export async function exportFullBackupZip(options: {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt,
-    app: 'TradeJournal',
+    app: 'TradingCity',
     sourceMode,
     counts: {
       journals: journals.length,
@@ -509,7 +509,7 @@ export async function exportFullBackupZip(options: {
 
   options.onProgress?.('done', 100);
 
-  const filename = `tradejournal-full-backup-${exportedAt.slice(0, 10)}.zip`;
+  const filename = `tradingcity-full-backup-${exportedAt.slice(0, 10)}.zip`;
   return { blob, filename, manifest };
 }
 

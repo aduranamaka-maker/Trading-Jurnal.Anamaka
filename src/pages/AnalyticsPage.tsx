@@ -9,7 +9,6 @@ import {
   Layers,
   ArrowUpRight,
   ArrowDownRight,
-  Info,
 } from 'lucide-react';
 import { Journal, Trade, DateRangePreset } from '../types';
 import {
@@ -154,17 +153,6 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-150">
-      {/* Demo notice banner */}
-      <div className="tj-card rounded-xl border border-[#252833] bg-[#161820] px-4 py-3 flex items-center justify-between text-xs text-[#98A1AD]">
-        <div className="flex items-center gap-2">
-          <Info className="h-4 w-4 text-[#EF233C] shrink-0" />
-          <span>
-            <strong className="text-[#DFE5EB]">{t('analytics.demoEngine')}: </strong>
-            {t('analytics.demoNotice', { count: filteredTrades.length })}
-          </span>
-        </div>
-      </div>
-
       {/* Filter Row */}
       <div className="tj-card grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-2xl border border-[#252833] bg-[#161820] p-4 text-xs">
         <div>
@@ -284,20 +272,13 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         />
       </div>
 
-      {/* Equity & Drawdown Chart */}
-      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-[#DFE5EB] flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-[#EF233C]" />
-              {t('analytics.equityCurveTitle')}
-            </h2>
-            <p className="text-xs text-[#98A1AD]">
-              {t('analytics.equityCurveSubtitle')}
-            </p>
-          </div>
-        </div>
-        <EquityCurveChart data={equityPoints} height={250} />
+      {/* Equity Curve */}
+      <div className="tj-card rounded-2xl border border-[#252833] bg-[#161820] p-3.5 sm:p-5 space-y-3">
+        <h2 className="text-sm font-semibold text-[#DFE5EB] flex items-center gap-2">
+          <TrendingUp className="h-4 w-4 text-[#EF233C]" />
+          {t('analytics.equityCurveTitle')}
+        </h2>
+        <EquityCurveChart data={equityPoints} initialBalance={initialBalance} height={260} />
       </div>
 
       {/* 2-Column: Long vs Short & Day of Week */}

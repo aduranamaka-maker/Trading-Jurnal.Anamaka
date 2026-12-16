@@ -141,7 +141,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     if (loading) return; // Prevent double submit
 
     if (!isConfigured || !supabase) {
-      setErrorMsg(configState.detail || t('auth.errors.notConfigured'));
+      setErrorMsg(t('auth.errors.notConfigured'));
       return;
     }
 
@@ -324,8 +324,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-500" />
                 <div className="space-y-1">
                   <p className="font-semibold">{t('auth.configIncomplete')}</p>
-                  <p className="text-[11px] opacity-85 leading-relaxed font-mono">
-                    {configState.detail}
+                  <p className="text-[11px] opacity-85 leading-relaxed">
+                    {t('auth.errors.notConfigured')}
                   </p>
                 </div>
               </div>

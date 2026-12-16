@@ -199,7 +199,7 @@ export async function runCryptoSupportTests() {
 
   assert(
     fa.settings.supportTitle === 'حمایت از توسعه پروژه' &&
-      en.settings.supportTitle === 'Support TradeJournal' &&
+      en.settings.supportTitle === 'Support TradingCity' &&
       fa.support.chooseCurrencyCta === 'انتخاب ارز پرداختی' &&
       en.support.addressCopiedMessage === 'Address copied successfully' &&
       fa.support.addressCopiedMessage === 'آدرس کیف پول کپی شد.',

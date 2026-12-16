@@ -252,24 +252,14 @@ export const ConnectionsPage: React.FC<ConnectionsPageProps> = ({
           </div>
         </div>
 
-        {/* Cloud Ingestion Environment Diagnostics */}
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4 border-t border-[#252833] text-xs">
+        {/* Sync Protocol & Account Diagnostics */}
+        <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-[#252833] text-xs">
           <div className="p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-1">
             <span className="text-[10px] font-medium text-[#6C7482] block">
               {t('connections.syncProtocol')}
             </span>
             <span className="text-[#C8D0DA] font-semibold truncate block">
               {t('connections.directEaProtocol')}
-            </span>
-          </div>
-          <div className="p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-1">
-            <span className="text-[10px] font-medium text-[#6C7482] block">
-              {t('connections.environmentState')}
-            </span>
-            <span className={`font-semibold block truncate ${isConfigured ? 'text-emerald-400' : 'text-amber-500 dark:text-amber-400'}`}>
-              {isConfigured
-                ? t('connections.supabaseProjectActive')
-                : t('connections.localDemoFallback')}
             </span>
           </div>
           <div className="p-3.5 rounded-xl border border-[#252833] bg-[#0D0E12] space-y-1">
